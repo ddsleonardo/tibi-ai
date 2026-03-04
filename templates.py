@@ -22,8 +22,8 @@ def _similarity(a: str, b: str) -> float:
 # ("var", "name", "flag")   -> variable: optional text (True if present)
 
 TEMPLATES = [
+    # --- Damage dealt (you) ---
     ("damage_dealt", [
-        ("fixed", "A "),
         ("var", "creature", "text"),
         ("fixed", " loses "),
         ("var", "amount", "number"),
@@ -31,6 +31,18 @@ TEMPLATES = [
         ("var", "critical", "flag"),
         ("fixed", "attack."),
     ]),
+    # --- Damage dealt (other player -> creature) ---
+    ("damage_dealt_by_player", [
+        ("var", "creature", "text"),
+        ("fixed", " loses "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints due to a"),
+        ("var", "critical", "flag"),
+        ("fixed", "n attack by "),
+        ("var", "player", "text"),
+        ("fixed", "."),
+    ]),
+    # --- Damage taken (you, with source) ---
     ("damage_taken", [
         ("fixed", "You lose "),
         ("var", "amount", "number"),
@@ -38,41 +50,159 @@ TEMPLATES = [
         ("var", "creature", "text"),
         ("fixed", "."),
     ]),
+    # --- Damage taken (you, no source) ---
+    ("damage_taken_no_source", [
+        ("fixed", "You lose "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints."),
+    ]),
+    # --- Damage taken (other player, with source) ---
+    ("damage_taken_by_player", [
+        ("var", "player", "text"),
+        ("fixed", " loses "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints due to an attack by a "),
+        ("var", "creature", "text"),
+        ("fixed", "."),
+    ]),
+    # --- Damage taken (other player, no source) ---
+    ("damage_taken_by_player_no_source", [
+        ("var", "player", "text"),
+        ("fixed", " loses "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints."),
+    ]),
+    # --- Mana drain (you) ---
+    ("mana_drain", [
+        ("fixed", "You lose "),
+        ("var", "amount", "number"),
+        ("fixed", " mana due to an attack by a "),
+        ("var", "creature", "text"),
+        ("fixed", "."),
+    ]),
+    # --- Mana drain (other player) ---
+    ("mana_drain_by_player", [
+        ("var", "player", "text"),
+        ("fixed", " loses "),
+        ("var", "amount", "number"),
+        ("fixed", " mana due to an attack by a "),
+        ("var", "creature", "text"),
+        ("fixed", "."),
+    ]),
+    # --- Mana loss (you, no source) ---
+    ("mana_loss", [
+        ("fixed", "You lose "),
+        ("var", "amount", "number"),
+        ("fixed", " mana."),
+    ]),
+    # --- Self heal (you) ---
     ("self_heal", [
         ("fixed", "You healed yourself for "),
         ("var", "amount", "number"),
         ("fixed", " hitpoints."),
     ]),
+    # --- Self heal (other player) ---
+    ("self_heal_by_player", [
+        ("var", "player", "text"),
+        ("fixed", " healed himself for "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints."),
+    ]),
+    # --- Passive heal (you) ---
     ("passive_heal", [
         ("fixed", "You were healed for "),
         ("var", "amount", "number"),
         ("fixed", " hitpoints."),
     ]),
+    # --- Passive heal (other player) ---
+    ("passive_heal_by_player", [
+        ("var", "player", "text"),
+        ("fixed", " was healed for "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints."),
+    ]),
+    # --- Heal other player ---
+    ("heal_other", [
+        ("fixed", "You heal "),
+        ("var", "player", "text"),
+        ("fixed", " for "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints."),
+    ]),
+    # --- Creature self-heal ---
+    ("creature_heal", [
+        ("fixed", "A"),
+        ("var", "creature", "text"),
+        ("fixed", " healed itself for "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints."),
+    ]),
+    # --- Mana gained ---
     ("mana_gained", [
         ("fixed", "You gained "),
         ("var", "amount", "number"),
         ("fixed", " mana."),
     ]),
+    # --- Experience gained (you) ---
     ("experience_gained", [
         ("fixed", "You gained "),
         ("var", "amount", "number"),
         ("fixed", " experience points."),
     ]),
+    # --- Experience gained (other player) ---
     ("player_experience", [
         ("var", "player", "text"),
         ("fixed", " gained "),
         ("var", "amount", "number"),
-        ("fixed", " experience points ("),
-        ("var", "reason", "text"),
-        ("fixed", ")."),
+        ("fixed", " experience points."),
     ]),
+    # --- Level up ---
+    ("level_up", [
+        ("fixed", "You advanced from Level "),
+        ("var", "from_level", "number"),
+        ("fixed", " to Level "),
+        ("var", "to_level", "number"),
+        ("fixed", "."),
+    ]),
+    # --- Poisoned ---
+    ("poisoned", [
+        ("fixed", "You are poisoned."),
+    ]),
+    # --- Item use ---
     ("item_use", [
         ("fixed", "Using one of "),
         ("var", "count", "number"),
         ("fixed", " "),
         ("var", "item", "text"),
+        ("fixed", "..."),
+    ]),
+    # --- Loot ---
+    ("loot", [
+        ("fixed", "Loot of a "),
+        ("var", "creature", "text"),
+        ("fixed", ": "),
+        ("var", "items", "text"),
         ("fixed", "."),
     ]),
+]
+
+
+def _build_keywords(segments: list) -> list[str]:
+    """Extract lowercase keywords from fixed segments for quick pre-filtering."""
+    keywords = []
+    for seg in segments:
+        if seg[0] == "fixed":
+            # Pick the longest word from each anchor as a keyword
+            words = seg[1].strip().split()
+            if words:
+                keywords.append(max(words, key=len).lower().rstrip(".,"))
+    return keywords
+
+
+# Pre-compute keywords for each template at module load
+_TEMPLATES_WITH_KEYWORDS = [
+    (name, segments, _build_keywords(segments))
+    for name, segments in TEMPLATES
 ]
 
 
@@ -161,17 +291,25 @@ def _try_match(body: str, segments: list) -> tuple[dict, str, float] | None:
                 # Search from current pos, with enough room for variable content
                 search_end = len(body)
                 result = _find_anchor(body, next_anchor, pos, search_end)
-                if result is None:
+
+                if result is None and next_i == len(segments) - 1 and len(next_anchor) <= 3:
+                    # Last anchor is short (e.g. "." or "...") and missing —
+                    # treat var as consuming everything, append the anchor anyway
+                    var_text = body[pos:]
+                    pos = len(body)
+                    corrected_parts_anchor = next_anchor
+                    i = next_i
+                elif result is None:
                     return None
+                else:
+                    na_start, na_end, na_score = result
+                    var_text = body[pos:na_start]
 
-                na_start, na_end, na_score = result
-                var_text = body[pos:na_start]
-
-                # Consume the next anchor too (skip it in the main loop)
-                anchor_scores.append(na_score)
-                corrected_parts_anchor = next_anchor
-                pos = na_end
-                i = next_i  # will be incremented at end of loop
+                    # Consume the next anchor too (skip it in the main loop)
+                    anchor_scores.append(na_score)
+                    corrected_parts_anchor = next_anchor
+                    pos = na_end
+                    i = next_i  # will be incremented at end of loop
             else:
                 # Last segment — take everything remaining
                 var_text = body[pos:]
@@ -213,13 +351,14 @@ def _try_match(body: str, segments: list) -> tuple[dict, str, float] | None:
 
 def is_garbled(text: str) -> bool:
     """Detect lines that are too corrupted to be useful."""
-    m = re.match(r"^(\d{2}):(\d{2})\s", text)
+    m = re.match(r"^(\d{1,2}):(\d{2})\s", text)
     if not m:
         return True
     hour, minute = int(m.group(1)), int(m.group(2))
     if hour > 23 or minute > 59:
         return True
-    if ":" in text[5:]:
+    timestamp_end = m.end()
+    if ":" in text[timestamp_end:]:
         return True
     alpha = [c for c in text if c.isalpha()]
     if alpha:
@@ -238,26 +377,64 @@ def match_line(raw_text: str) -> dict | None:
     if is_garbled(raw_text):
         return None
 
-    m = re.match(r"^(\d{2}:\d{2})\s(.+)$", raw_text)
+    m = re.match(r"^(\d{1,2}:\d{2})\s(.+)$", raw_text)
     if not m:
         return None
 
     game_time = m.group(1)
+    # Zero-pad single-digit hours (e.g. "8:11" -> "08:11")
+    if len(game_time) == 4:
+        game_time = "0" + game_time
     body = m.group(2)
 
+    # Extract trailing bonus suffix like (increased damage by Expose Weakness)
+    bonus = None
+    bonus_match = re.search(r"\s*(\([^)]+\))\s*$", body)
+    if bonus_match:
+        bonus = bonus_match.group(1)
+        body_stripped = body[:bonus_match.start()]
+    else:
+        body_stripped = body
+
+    body_lower = body.lower()
+
+    # Try matching with bonus stripped first, then without stripping
     best_result = None
     best_score = 0.0
+    matched_bonus = None
 
-    for name, segments in TEMPLATES:
-        result = _try_match(body, segments)
-        if result is not None:
-            variables, corrected_body, avg_score = result
-            if avg_score > best_score:
-                best_score = avg_score
-                best_result = (name, variables, corrected_body)
+    for try_body, try_bonus in [(body_stripped, bonus), (body, None)]:
+        for name, segments, keywords in _TEMPLATES_WITH_KEYWORDS:
+            # Quick keyword pre-filter
+            if not all(kw in body_lower for kw in keywords):
+                continue
+            result = _try_match(try_body, segments)
+            if result is not None:
+                variables, corrected_body, avg_score = result
+                if avg_score > best_score:
+                    best_score = avg_score
+                    best_result = (name, variables, corrected_body)
+                    matched_bonus = try_bonus
+                    # Early exit on high-confidence match
+                    if best_score > 0.85:
+                        break
+        if best_score > 0.85:
+            break
 
     if best_result is not None and best_score >= 0.5:
         name, variables, corrected_body = best_result
+        if matched_bonus:
+            corrected_body += f" {matched_bonus}"
+            variables["bonus"] = matched_bonus
+
+        # Strip OCR-garbled article prefix from creature names
+        # e.g. "A demon outcast", "& demon outcast", "4 frazzlemaw", "An energy elemental"
+        if "creature" in variables:
+            creature = variables["creature"]
+            creature = re.sub(r"^[A&@4]\s+", "", creature)
+            creature = re.sub(r"^[Aa]n?\s+", "", creature)
+            variables["creature"] = creature
+
         return {
             "type": name,
             "raw": raw_text,
