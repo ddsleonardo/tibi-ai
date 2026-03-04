@@ -1,22 +1,33 @@
 """
 Server Log extraction pipeline.
-Reads a video, detects changes in the Server Log region, OCRs the full
-region, and uses overlap detection to label lines as "old" or "new".
+Reads a video, detects changes in the Server Log region, OCRs the new
+region, and saves results to a JSON file.
+
+Two-phase approach:
+  Phase 1 (sequential): Scan video, detect changes, save crops to disk.
+  Phase 2 (parallel):   OCR all saved crops across multiple workers.
 
 Usage:
-    python extract_log.py <video_path> [--calibration calibration.json] [--output log.json]
+    python extract_log.py <video_path> [--calibration calibration.json]
 """
 
 import argparse
 import json
 import re
+import shutil
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from multiprocessing import cpu_count
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytesseract
+
+
+# Resolve tessdata_best path at module level (relative to this script)
+_TESSDATA_DIR = str(Path(__file__).parent / "tessdata_best")
 
 
 def load_calibration(path: str) -> dict:
@@ -76,7 +87,7 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat") -> int | None:
     return best_shift
 
 
-def preprocess_for_ocr(crop: "cv2.Mat", scale: int = 3) -> "cv2.Mat":
+def preprocess_for_ocr(crop: "cv2.Mat", scale: int = 4) -> "cv2.Mat":
     """Upscale and binarize the crop for better OCR accuracy."""
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     upscaled = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
@@ -84,20 +95,9 @@ def preprocess_for_ocr(crop: "cv2.Mat", scale: int = 3) -> "cv2.Mat":
     return binary
 
 
-def ocr_region(crop: "cv2.Mat", scale: int = 3) -> list[dict]:
-    """OCR the full log region and return lines with confidence and y-position.
-
-    Returns a list of dicts with keys: text, confidence (0-100), y (top pixel
-    in original image coordinates).
-    """
-    if crop.shape[0] < 3:
-        return []
-    processed = preprocess_for_ocr(crop, scale)
-    data = pytesseract.image_to_data(processed, output_type=pytesseract.Output.DICT)
-
-    # Group words by Tesseract's line number (block_num, par_num, line_num)
-    # Track the y-position (top) of each line from the first word
-    raw_lines = {}  # key -> {"words": [(word, conf)], "top": int}
+def _parse_ocr_data(data: dict, scale: int) -> list[dict]:
+    """Parse pytesseract output into lines with confidence and y-position."""
+    raw_lines = {}
     for i in range(len(data["text"])):
         word = data["text"][i].strip()
         if not word:
@@ -109,10 +109,8 @@ def ocr_region(crop: "cv2.Mat", scale: int = 3) -> list[dict]:
         if key not in raw_lines:
             raw_lines[key] = {"words": [], "top": data["top"][i]}
         raw_lines[key]["words"].append((word, float(conf)))
-        # Use the minimum top value for this line
         raw_lines[key]["top"] = min(raw_lines[key]["top"], data["top"][i])
 
-    # Build lines sorted by position
     sorted_keys = sorted(raw_lines.keys())
     lines = []
     for key in sorted_keys:
@@ -120,7 +118,6 @@ def ocr_region(crop: "cv2.Mat", scale: int = 3) -> list[dict]:
         words_confs = entry["words"]
         text = " ".join(w for w, _ in words_confs)
         avg_conf = sum(c for _, c in words_confs) / len(words_confs)
-        # Convert y from upscaled coordinates back to original
         y_original = entry["top"] / scale
         lines.append({
             "text": text,
@@ -143,11 +140,24 @@ def ocr_region(crop: "cv2.Mat", scale: int = 3) -> list[dict]:
                 (prev["confidence"] * prev_words + line["confidence"] * cur_words) / total, 1
             )
             prev["text"] += " " + line["text"]
-            # Keep the y of the first (topmost) part
         else:
             merged.append(line)
 
     return merged
+
+
+def ocr_job(png_path: str, scale: int) -> list[dict]:
+    """OCR a single crop from disk. Runs in a worker process."""
+    crop = cv2.imread(png_path)
+    if crop is None or crop.shape[0] < 3:
+        return []
+    processed = preprocess_for_ocr(crop, scale)
+    data = pytesseract.image_to_data(
+        processed,
+        config=f"--psm 6 --tessdata-dir {_TESSDATA_DIR}",
+        output_type=pytesseract.Output.DICT,
+    )
+    return _parse_ocr_data(data, scale)
 
 
 def format_timestamp(frame_number: int, fps: float) -> str:
@@ -173,18 +183,25 @@ def main():
                         help="Save every changed frame as a snapshot")
     parser.add_argument("--diff-threshold", type=float, default=5.0,
                         help="Mean pixel difference threshold to trigger processing (default: 5.0)")
-    parser.add_argument("--scale", type=int, default=3,
-                        help="Upscale factor for OCR preprocessing (default: 3)")
+    parser.add_argument("--scale", type=int, default=4,
+                        help="Upscale factor for OCR preprocessing (default: 4)")
+    parser.add_argument("--workers", type=int, default=None,
+                        help="Number of OCR worker processes (default: cpu_count)")
     args = parser.parse_args()
 
     # Derive output directory from video filename
     video_name = Path(args.video).stem
     output_dir = Path(args.output_dir) if args.output_dir else Path("output") / video_name
     if args.clean and output_dir.exists():
-        import shutil
         shutil.rmtree(output_dir)
         print(f"Cleaned {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Temp directory for OCR crops (cleaned up at the end)
+    crops_dir = output_dir / "_crops"
+    if crops_dir.exists():
+        shutil.rmtree(crops_dir)
+    crops_dir.mkdir()
 
     # Load calibration
     cal = load_calibration(args.calibration)
@@ -214,12 +231,14 @@ def main():
         debug_dir = output_dir / "debug_frames"
         debug_dir.mkdir(exist_ok=True)
 
-    # Process frames
+    # ── Phase 1: Scan frames, detect changes, save crops to disk ──
     t_start = time.time()
-    log_entries = []
+    # Each job: (frame_number, shift, timestamp, crop_path)
+    job_manifest = []
     prev_crop_gray = None
-    ocr_count = 0
     frame_number = start_frame
+
+    print("Phase 1: Scanning for changes...")
     while frame_number < end_frame:
         ret, frame = cap.read()
         if not ret:
@@ -230,37 +249,20 @@ def main():
         h = crop_gray.shape[0]
 
         if prev_crop_gray is None or frames_differ(crop_gray, prev_crop_gray, args.diff_threshold):
-            # Find overlap with previous frame
             shift = None
             if prev_crop_gray is not None:
                 shift = find_overlap(prev_crop_gray, crop_gray)
 
-            # Only OCR the new region (bottom `shift` pixels), or full region if no overlap
             if shift is not None:
                 ocr_crop = crop[h - shift:, :]
             else:
                 ocr_crop = crop
 
-            ocr_count += 1
-            lines = ocr_region(ocr_crop, args.scale)
             timestamp = format_timestamp(frame_number, fps)
+            crop_path = str(crops_dir / f"{frame_number:06d}.png")
+            cv2.imwrite(crop_path, ocr_crop)
 
-            for line_num, line in enumerate(lines, start=1):
-                status = "new" if shift is not None else "full"
-
-                entry = {
-                    "timestamp": timestamp,
-                    "frame": frame_number,
-                    "line": line_num,
-                    "text": line["text"],
-                    "confidence": line["confidence"],
-                    "status": status,
-                }
-                log_entries.append(entry)
-                print(f"  [{timestamp}] (L{line_num} {status} {line['confidence']:.0f}%) {line['text']}")
-
-            if shift is not None:
-                print(f"    ^ scroll={shift}px, new_region={shift}px")
+            job_manifest.append((frame_number, shift, timestamp, crop_path))
 
             if debug_dir is not None:
                 cv2.imwrite(str(debug_dir / f"frame_{frame_number:06d}.png"), crop)
@@ -268,21 +270,69 @@ def main():
         prev_crop_gray = crop_gray
         frame_number += 1
 
-        # Progress
-        if frame_number % 600 == 0:
+        if frame_number % 3000 == 0:
             elapsed = time.time() - t_start
             pct = (frame_number - start_frame) / (end_frame - start_frame) * 100
-            print(f"  Progress: {pct:.0f}% ({frame_number}/{end_frame}) — {ocr_count} OCR calls — {elapsed:.1f}s elapsed")
+            print(f"  {pct:.0f}% ({frame_number}/{end_frame}) — {len(job_manifest)} changes — {elapsed:.1f}s")
 
     cap.release()
-    elapsed = time.time() - t_start
+    scan_elapsed = time.time() - t_start
+    print(f"  Scan complete: {len(job_manifest)} changes in {scan_elapsed:.1f}s")
+
+    # ── Phase 2: Parallel OCR from disk ──
+    n_workers = args.workers or cpu_count()
+    total_jobs = len(job_manifest)
+    print(f"Phase 2: OCR on {total_jobs} crops across {n_workers} workers...")
+    t_ocr = time.time()
+
+    ocr_results = [None] * total_jobs
+    completed = 0
+
+    with ProcessPoolExecutor(max_workers=n_workers) as pool:
+        futures = {}
+        for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
+            future = pool.submit(ocr_job, crop_path, args.scale)
+            futures[future] = idx
+
+        for future in as_completed(futures):
+            idx = futures[future]
+            ocr_results[idx] = future.result()
+            completed += 1
+            if completed % 50 == 0 or completed == total_jobs:
+                elapsed = time.time() - t_ocr
+                rate = completed / elapsed if elapsed > 0 else 0
+                eta = (total_jobs - completed) / rate if rate > 0 else 0
+                print(f"  OCR: {completed}/{total_jobs} ({completed*100//total_jobs}%) — {elapsed:.0f}s elapsed — ~{eta:.0f}s remaining")
+
+    ocr_elapsed = time.time() - t_ocr
+    print(f"  OCR complete in {ocr_elapsed:.1f}s")
+
+    # Clean up temp crops
+    shutil.rmtree(crops_dir)
+
+    # ── Assemble results ──
+    log_entries = []
+    for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
+        lines = ocr_results[idx]
+        status = "new" if shift is not None else "full"
+        for line_num, line in enumerate(lines, start=1):
+            log_entries.append({
+                "timestamp": timestamp,
+                "frame": frame_num,
+                "line": line_num,
+                "text": line["text"],
+                "confidence": line["confidence"],
+                "status": status,
+            })
 
     # Save output
     output_path = output_dir / "log.json"
     with open(output_path, "w") as f:
         json.dump(log_entries, f, indent=2)
 
-    print(f"\nDone in {elapsed:.1f}s. {len(log_entries)} log entries extracted with {ocr_count} OCR calls.")
+    total_elapsed = time.time() - t_start
+    print(f"\nDone in {total_elapsed:.1f}s (scan: {scan_elapsed:.1f}s, OCR: {ocr_elapsed:.1f}s)")
+    print(f"{len(log_entries)} log entries from {total_jobs} OCR calls.")
     print(f"Output saved to {output_path}")
 
 
