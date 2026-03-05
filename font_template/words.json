@@ -1,0 +1,86 @@
+{
+  "You gained": {
+    "file": "words/You_gained.png",
+    "width": 76,
+    "height": 13,
+    "source": "frame_032976.png"
+  },
+  "hitpoints due to your": {
+    "file": "words/hitpoints_due_to_your.png",
+    "width": 135,
+    "height": 12,
+    "source": "178119.png"
+  },
+  "hitpoints.": {
+    "file": "words/hitpointsdot.png",
+    "width": 57,
+    "height": 12,
+    "source": "178119.png"
+  },
+  "hitpoints": {
+    "file": "words/hitpoints.png",
+    "width": 55,
+    "height": 12,
+    "source": "178119.png"
+  },
+  "mana.": {
+    "file": "words/manadot.png",
+    "width": 38,
+    "height": 13,
+    "source": "frame_032976.png"
+  },
+  "attack.": {
+    "file": "words/attackdot.png",
+    "width": 41,
+    "height": 10,
+    "source": "178119.png"
+  },
+  "loses": {
+    "file": "words/loses.png",
+    "width": 33,
+    "height": 10,
+    "source": "178119.png"
+  },
+  "gained": {
+    "file": "words/gained.png",
+    "width": 42,
+    "height": 13,
+    "source": "178119.png"
+  },
+  "increased damage by": {
+    "file": "words/increased_damage_by.png",
+    "width": 138,
+    "height": 13,
+    "source": "178119.png"
+  },
+  "experience points.": {
+    "file": "words/experience_pointsdot.png",
+    "width": 117,
+    "height": 15,
+    "source": "007608.png"
+  },
+  "hitpoints due to a": {
+    "file": "words/hitpoints_due_to_a.png",
+    "width": 112,
+    "height": 13,
+    "source": "042831.png"
+  },
+  "n attack by": {
+    "file": "words/n_attack_by.png",
+    "width": 71,
+    "height": 13,
+    "source": "042831.png"
+  },
+  "critical": {
+    "file": "words/critical.png",
+    "width": 41,
+    "height": 10,
+    "source": "102052.png"
+  },
+  "Using one of": {
+    "file": "words/Using_one_of.png",
+    "width": 86,
+    "height": 13,
+    "source": "frame_032976.png"
+  }
+}
