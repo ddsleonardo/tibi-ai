@@ -13,6 +13,7 @@ import pandas as pd
 
 
 DAMAGE_TYPES = {"damage_dealt", "damage_dealt_by_player"}
+EXP_GAINED = "experience_gained"
 
 
 def build_damage_df(entries: list[dict]) -> pd.DataFrame:
@@ -22,8 +23,16 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
     prev_frame = None
     prev_player = None
 
+
     for e in entries:
         if e["type"] not in DAMAGE_TYPES:
+            # If this entry reports experience gain, then the last attack
+            # must have been a killing blow
+            # We only consider own experience gain to avoid accidentally reacting
+            # to non-party members' events around us
+            if e["type"] == EXP_GAINED:
+                rows[-1]["kill"] = True
+            
             continue
 
         player = "you" if e["type"] == "damage_dealt" else e.get("player", "unknown")
@@ -45,6 +54,7 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
             "amount": e["amount"],
             "critical": e.get("critical", False),
             "bonus": e.get("bonus", None),
+            "kill": False
         })
 
     return pd.DataFrame(rows)
