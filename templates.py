@@ -22,27 +22,7 @@ def _similarity(a: str, b: str) -> float:
 # ("var", "name", "flag")   -> variable: optional text (True if present)
 
 TEMPLATES = [
-    # --- Damage dealt (you) ---
-    ("damage_dealt", [
-        ("var", "creature", "text"),
-        ("fixed", " loses "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints due to your "),
-        ("var", "critical", "flag"),
-        ("fixed", "attack."),
-    ]),
-    # --- Damage dealt (other player -> creature) ---
-    ("damage_dealt_by_player", [
-        ("var", "creature", "text"),
-        ("fixed", " loses "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints due to a"),
-        ("var", "critical", "flag"),
-        ("fixed", "n attack by "),
-        ("var", "player", "text"),
-        ("fixed", "."),
-    ]),
-    # --- Damage taken (you, with source) ---
+    # --- Damage taken (you, with source) --- [fixed "You" anchor first]
     ("damage_taken", [
         ("fixed", "You lose "),
         ("var", "amount", "number"),
@@ -56,34 +36,9 @@ TEMPLATES = [
         ("var", "amount", "number"),
         ("fixed", " hitpoints."),
     ]),
-    # --- Damage taken (other player, with source) ---
-    ("damage_taken_by_player", [
-        ("var", "player", "text"),
-        ("fixed", " loses "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints due to an attack by a "),
-        ("var", "creature", "text"),
-        ("fixed", "."),
-    ]),
-    # --- Damage taken (other player, no source) ---
-    ("damage_taken_by_player_no_source", [
-        ("var", "player", "text"),
-        ("fixed", " loses "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
     # --- Mana drain (you) ---
     ("mana_drain", [
         ("fixed", "You lose "),
-        ("var", "amount", "number"),
-        ("fixed", " mana due to an attack by a "),
-        ("var", "creature", "text"),
-        ("fixed", "."),
-    ]),
-    # --- Mana drain (other player) ---
-    ("mana_drain_by_player", [
-        ("var", "player", "text"),
-        ("fixed", " loses "),
         ("var", "amount", "number"),
         ("fixed", " mana due to an attack by a "),
         ("var", "creature", "text"),
@@ -95,15 +50,53 @@ TEMPLATES = [
         ("var", "amount", "number"),
         ("fixed", " mana."),
     ]),
+    # --- Damage dealt (you) ---
+    ("damage_dealt", [
+        ("var", "creature", "text"),
+        ("fixed", " loses "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints due to your "),
+        ("var", "critical", "flag"),
+        ("fixed", "attack."),
+    ]),
+    # --- Third-party damage (creature<->player, ambiguous direction) ---
+    # Both "X loses N hitpoints due to an attack by Y" patterns match this.
+    # Entity resolution in postprocess determines which is player vs creature.
+    ("third_party_damage", [
+        ("var", "target", "text"),
+        ("fixed", " loses "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints due to a"),
+        ("var", "critical", "flag"),
+        ("fixed", "n attack by "),
+        ("var", "source", "text"),
+        ("fixed", "."),
+    ]),
+    # --- Damage taken/dealt (other, no source) ---
+    ("third_party_damage_no_source", [
+        ("var", "entity", "text"),
+        ("fixed", " loses "),
+        ("var", "amount", "number"),
+        ("fixed", " hitpoints."),
+    ]),
+    # --- Mana drain (other entity) ---
+    ("third_party_mana_drain", [
+        ("var", "target", "text"),
+        ("fixed", " loses "),
+        ("var", "amount", "number"),
+        ("fixed", " mana due to an attack by a "),
+        ("var", "source", "text"),
+        ("fixed", "."),
+    ]),
     # --- Self heal (you) ---
     ("self_heal", [
         ("fixed", "You healed yourself for "),
         ("var", "amount", "number"),
         ("fixed", " hitpoints."),
     ]),
-    # --- Self heal (other player) ---
-    ("self_heal_by_player", [
-        ("var", "player", "text"),
+    # --- Self heal (other entity) ---
+    ("third_party_self_heal", [
+        ("var", "entity", "text"),
         ("fixed", " healed himself for "),
         ("var", "amount", "number"),
         ("fixed", " hitpoints."),
@@ -114,9 +107,9 @@ TEMPLATES = [
         ("var", "amount", "number"),
         ("fixed", " hitpoints."),
     ]),
-    # --- Passive heal (other player) ---
-    ("passive_heal_by_player", [
-        ("var", "player", "text"),
+    # --- Passive heal (other entity) ---
+    ("third_party_passive_heal", [
+        ("var", "entity", "text"),
         ("fixed", " was healed for "),
         ("var", "amount", "number"),
         ("fixed", " hitpoints."),
@@ -149,9 +142,9 @@ TEMPLATES = [
         ("var", "amount", "number"),
         ("fixed", " experience points."),
     ]),
-    # --- Experience gained (other player) ---
-    ("player_experience", [
-        ("var", "player", "text"),
+    # --- Experience gained (other entity) ---
+    ("third_party_experience", [
+        ("var", "entity", "text"),
         ("fixed", " gained "),
         ("var", "amount", "number"),
         ("fixed", " experience points."),
@@ -195,7 +188,14 @@ def _build_keywords(segments: list) -> list[str]:
             # Pick the longest word from each anchor as a keyword
             words = seg[1].strip().split()
             if words:
-                keywords.append(max(words, key=len).lower().rstrip(".,"))
+                kw = max(words, key=len).lower().rstrip(".,")
+                # Skip very short keywords — too prone to OCR corruption
+                if len(kw) <= 3:
+                    continue
+                # Use stem to handle singular/plural (e.g. hitpoint/hitpoints)
+                if kw.endswith("s") and len(kw) > 4:
+                    kw = kw[:-1]
+                keywords.append(kw)
     return keywords
 
 
@@ -319,7 +319,10 @@ def _try_match(body: str, segments: list) -> tuple[dict, str, float] | None:
             var_text_stripped = var_text.strip()
 
             if var_type == "number":
-                digits = re.sub(r"\D", "", var_text_stripped)
+                # Fix common OCR misreads before extracting digits
+                num_text = var_text_stripped
+                num_text = num_text.replace("S", "5").replace("O", "0").replace("l", "1")
+                digits = re.sub(r"\D", "", num_text)
                 if not digits:
                     return None
                 variables[var_name] = int(digits)
@@ -386,6 +389,25 @@ def match_line(raw_text: str) -> dict | None:
     if len(game_time) == 4:
         game_time = "0" + game_time
     body = m.group(2)
+
+    # Normalize OCR artifacts: { -> (, } -> )
+    body = body.replace("{", "(").replace("}", ")")
+
+    # Strip trailing OCR garbage (junk from adjacent UI elements)
+    # Looks for a sentence-ending (. or ...) optionally followed by a bonus
+    # in parens, then any trailing junk that doesn't look like real text
+    garbage = re.match(
+        r"^(.*\.{1,3}\s*(?:\([^)]+\))?)\s+\S.*$", body
+    )
+    if garbage:
+        clean_part = garbage.group(1)
+        leftover = body[len(clean_part):]
+        # Strip if leftover is short and either: low alpha ratio, or ALL CAPS
+        leftover_stripped = leftover.strip()
+        alpha = sum(c.isalpha() for c in leftover_stripped)
+        is_all_caps = leftover_stripped == leftover_stripped.upper() and alpha > 0
+        if len(leftover_stripped) <= 30 and (alpha == 0 or alpha / len(leftover_stripped) < 0.5 or is_all_caps):
+            body = clean_part
 
     # Extract trailing bonus suffix like (increased damage by Expose Weakness)
     bonus = None

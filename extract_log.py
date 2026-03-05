@@ -87,7 +87,7 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat") -> int | None:
     return best_shift
 
 
-def preprocess_for_ocr(crop: "cv2.Mat", scale: int = 4) -> "cv2.Mat":
+def preprocess_for_ocr(crop: "cv2.Mat", scale: int = 3) -> "cv2.Mat":
     """Upscale and binarize the crop for better OCR accuracy."""
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     upscaled = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
@@ -154,7 +154,9 @@ def ocr_job(png_path: str, scale: int) -> list[dict]:
     processed = preprocess_for_ocr(crop, scale)
     data = pytesseract.image_to_data(
         processed,
-        config=f"--psm 6 --tessdata-dir {_TESSDATA_DIR}",
+        config=f"--psm 6 --tessdata-dir {_TESSDATA_DIR}"
+               " -c tessedit_char_whitelist="
+               "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ().\\',:%-",
         output_type=pytesseract.Output.DICT,
     )
     return _parse_ocr_data(data, scale)
