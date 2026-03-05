@@ -3,3 +3,5 @@ __pycache__/
 output/
 videos/
 *.png
+!font_template/**/*.png
+!font_template/*.png
