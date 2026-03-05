@@ -7,11 +7,17 @@ Usage:
 
 import argparse
 import json
+import re
 import time
+import urllib.request
+from collections import Counter
+from difflib import SequenceMatcher
 from multiprocessing import Pool, cpu_count
 from pathlib import Path
 
 from templates import match_line
+
+TIBIAWIKI_CREATURES_URL = "https://tibiawiki.dev/api/creatures"
 
 
 def _classify_entry(item: dict) -> dict:
@@ -27,6 +33,284 @@ def _classify_entry(item: dict) -> dict:
     if result is None:
         return {"matched": False, **base, "text": item["text"]}
     return {"matched": True, **base, **result}
+
+
+def _normalize_name(name: str) -> str:
+    """Strip article prefix, trailing punctuation, lowercase."""
+    n = name.strip().rstrip(",.")
+    n = re.sub(r"^[Aa]n?\s+", "", n)
+    return n.lower()
+
+
+def _similarity(a: str, b: str) -> float:
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def _fetch_creature_names() -> list[str]:
+    """Fetch all creature names from TibiaWiki API."""
+    print("Fetching creature database from TibiaWiki...")
+    resp = urllib.request.urlopen(TIBIAWIKI_CREATURES_URL)
+    names = json.loads(resp.read())
+    print(f"  {len(names)} creatures loaded")
+    return [n for n in names if isinstance(n, str) and n.strip()]
+
+
+def _group_similar_names(names: list[str], threshold: float = 0.75) -> dict[str, str]:
+    """Group OCR variants by fuzzy similarity. Returns {variant: canonical}."""
+    # Sort by frequency (most common first) to pick best canonical form
+    sorted_names = sorted(names, key=len, reverse=True)
+
+    groups = {}  # canonical -> [members]
+    mapping = {}  # variant -> canonical
+
+    for name in sorted_names:
+        # Try to match against existing group canonicals
+        best_match = None
+        best_score = 0.0
+        for canonical in groups:
+            # Only compare if the name is a plausible substring or similar
+            score = _similarity(name, canonical)
+            if score > best_score:
+                best_score = score
+                best_match = canonical
+
+        if best_match and best_score >= threshold:
+            groups[best_match].append(name)
+            mapping[name] = best_match
+        else:
+            groups[name] = [name]
+            mapping[name] = name
+
+    return mapping
+
+
+def _match_to_creatures(canonical_names: set[str], creature_db: list[str]) -> dict[str, str]:
+    """Match canonical entity names against the creature database.
+
+    Returns {canonical_name: creature_name} for matches.
+    """
+    creature_lower = {c.lower(): c for c in creature_db}
+    matches = {}
+
+    for name in canonical_names:
+        # Exact match first
+        if name in creature_lower:
+            matches[name] = creature_lower[name]
+            continue
+
+        # Fuzzy match
+        best_score = 0.0
+        best_creature = None
+        for cl, original in creature_lower.items():
+            score = _similarity(name, cl)
+            if score > best_score:
+                best_score = score
+                best_creature = original
+
+        if best_score >= 0.80:
+            matches[name] = best_creature
+
+    return matches
+
+
+def _load_entity_map(path: Path) -> dict:
+    """Load saved entity classifications from disk."""
+    if path.exists():
+        with open(path) as f:
+            return json.load(f)
+    return {}
+
+
+def _resolve_entities(clean_entries: list, entity_map_path: Path) -> list:
+    """Automatically classify entities as player or creature using TibiaWiki.
+
+    Steps:
+    1. Collect all entity/creature/player names from entries
+    2. Normalize and group OCR variants
+    3. Match against TibiaWiki creature database
+    4. Unmatched entities shown to user for confirmation
+    5. Apply classification to all entries
+    """
+    # Load cached entity map (allows skipping re-classification on re-runs)
+    entity_map = _load_entity_map(entity_map_path)
+
+    # Collect ALL name references from entries
+    name_counts = Counter()
+    for entry in clean_entries:
+        for field in ("creature", "player", "target", "source", "entity"):
+            name = entry.get(field)
+            if name:
+                norm = _normalize_name(name)
+                if norm:
+                    name_counts[norm] += 1
+
+    all_normalized = list(name_counts.keys())
+    print(f"\n{len(all_normalized)} unique entity names found")
+
+    # Group OCR variants
+    variant_map = _group_similar_names(all_normalized)
+    canonical_names = set(variant_map.values())
+    print(f"  Grouped into {len(canonical_names)} canonical names")
+
+    # Filter out names already in entity_map
+    unknown_canonical = {c for c in canonical_names if c not in entity_map}
+
+    if unknown_canonical:
+        # Fetch creature database
+        creature_db = _fetch_creature_names()
+
+        # Match against creatures
+        creature_matches = _match_to_creatures(unknown_canonical, creature_db)
+
+        # Auto-classify matched creatures
+        for canonical, creature_name in creature_matches.items():
+            entity_map[canonical] = "creature"
+            # Store the corrected creature name for later use
+            entity_map[f"_name:{canonical}"] = creature_name
+
+        matched_creatures = {c for c in unknown_canonical if c in creature_matches}
+        unmatched = unknown_canonical - matched_creatures
+
+        # Filter out garbled junk (all-caps, very short, etc.)
+        garbled = set()
+        plausible = set()
+        for name in unmatched:
+            if len(name) < 3:
+                garbled.add(name)
+            elif name.upper() == name and len(name) > 5:
+                garbled.add(name)
+            else:
+                plausible.add(name)
+
+        if garbled:
+            for name in garbled:
+                entity_map[name] = "unknown"
+            print(f"  {len(garbled)} garbled names auto-skipped")
+
+        # Show auto-classified creatures
+        if matched_creatures:
+            print(f"\nAuto-classified {len(matched_creatures)} creatures:")
+            for name in sorted(matched_creatures):
+                creature_name = entity_map.get(f"_name:{name}", name)
+                count = sum(name_counts[v] for v, c in variant_map.items() if c == name)
+                print(f"  {name} -> {creature_name} ({count}x)")
+
+        # Ask user about unmatched plausible names
+        if plausible:
+            print(f"\n{len(plausible)} unmatched entities. These are likely players.")
+            print("Confirm each as [p]layer, or [c]reature if wrong:")
+            print("  (press Enter to accept player)\n")
+            for name in sorted(plausible):
+                count = sum(name_counts[v] for v, c in variant_map.items() if c == name)
+                while True:
+                    answer = input(f"  '{name}' ({count}x) — [p]layer / [c]reature? ").strip().lower()
+                    if answer in ("", "p", "player"):
+                        entity_map[name] = "player"
+                        break
+                    elif answer in ("c", "creature"):
+                        entity_map[name] = "creature"
+                        break
+                    else:
+                        print("    Please enter 'p' or 'c' (or Enter for player)")
+
+    # Save entity map
+    with open(entity_map_path, "w") as f:
+        json.dump(entity_map, f, indent=2)
+    print(f"\nEntity map saved to {entity_map_path}")
+
+    # Build lookup: raw_name -> (type, corrected_name)
+    def _resolve_name(raw_name: str) -> tuple[str, str]:
+        """Returns (entity_type, corrected_name) for a raw name."""
+        norm = _normalize_name(raw_name)
+        canonical = variant_map.get(norm, norm)
+        entity_type = entity_map.get(canonical, "unknown")
+        corrected = entity_map.get(f"_name:{canonical}", canonical)
+        return entity_type, corrected
+
+    # Apply resolution to ALL entries (not just third_party)
+    for entry in clean_entries:
+        entry_type = entry.get("type", "")
+
+        # Normalize creature names in standard entries
+        if "creature" in entry and not entry_type.startswith("third_party"):
+            _, corrected = _resolve_name(entry["creature"])
+            entry["creature"] = corrected
+
+        # Resolve third-party entries
+        if not entry_type.startswith("third_party"):
+            continue
+
+        if entry_type == "third_party_damage":
+            target = entry.pop("target", "")
+            source = entry.pop("source", "")
+            target_type, target_name = _resolve_name(target)
+            source_type, source_name = _resolve_name(source)
+
+            if target_type == "player" or source_type == "creature":
+                entry["type"] = "damage_taken_by_player"
+                entry["player"] = target_name
+                entry["creature"] = source_name
+            elif target_type == "creature" or source_type == "player":
+                entry["type"] = "damage_dealt_by_player"
+                entry["creature"] = target_name
+                entry["player"] = source_name
+            else:
+                entry["target"] = target_name
+                entry["source"] = source_name
+
+        elif entry_type == "third_party_damage_no_source":
+            entity = entry.pop("entity", "")
+            etype, ename = _resolve_name(entity)
+            if etype == "player":
+                entry["type"] = "damage_taken_by_player_no_source"
+                entry["player"] = ename
+            elif etype == "creature":
+                entry["type"] = "damage_dealt_no_source"
+                entry["creature"] = ename
+            else:
+                entry["entity"] = ename
+
+        elif entry_type == "third_party_mana_drain":
+            target = entry.pop("target", "")
+            source = entry.pop("source", "")
+            target_type, target_name = _resolve_name(target)
+            _, source_name = _resolve_name(source)
+            if target_type == "player":
+                entry["type"] = "mana_drain_by_player"
+                entry["player"] = target_name
+                entry["creature"] = source_name
+            else:
+                entry["target"] = target_name
+                entry["source"] = source_name
+
+        elif entry_type == "third_party_self_heal":
+            entity = entry.pop("entity", "")
+            etype, ename = _resolve_name(entity)
+            if etype == "player":
+                entry["type"] = "self_heal_by_player"
+                entry["player"] = ename
+            else:
+                entry["entity"] = ename
+
+        elif entry_type == "third_party_passive_heal":
+            entity = entry.pop("entity", "")
+            etype, ename = _resolve_name(entity)
+            if etype == "player":
+                entry["type"] = "passive_heal_by_player"
+                entry["player"] = ename
+            else:
+                entry["entity"] = ename
+
+        elif entry_type == "third_party_experience":
+            entity = entry.pop("entity", "")
+            etype, ename = _resolve_name(entity)
+            if etype == "player":
+                entry["type"] = "player_experience"
+                entry["player"] = ename
+            else:
+                entry["entity"] = ename
+
+    return clean_entries
 
 
 def main():
@@ -65,15 +349,22 @@ def main():
     # Split results
     clean_entries = []
     rejected_entries = []
-    type_counts = {}
 
     for r in results:
         if r.pop("matched"):
             clean_entries.append(r)
-            t = r["type"]
-            type_counts[t] = type_counts.get(t, 0) + 1
         else:
             rejected_entries.append(r)
+
+    # Entity resolution
+    entity_map_path = output_dir / "entity_map.json"
+    clean_entries = _resolve_entities(clean_entries, entity_map_path)
+
+    # Count types after resolution
+    type_counts = {}
+    for r in clean_entries:
+        t = r["type"]
+        type_counts[t] = type_counts.get(t, 0) + 1
 
     # Save outputs
     output_path = output_dir / "clean_log.json"
@@ -86,7 +377,7 @@ def main():
 
     # Summary
     elapsed = time.time() - t0
-    print(f"Original: {total} entries")
+    print(f"\nOriginal: {total} entries")
     print(f"Matched: {len(clean_entries)} | Rejected: {len(rejected_entries)}")
     print()
     print("By type:")
