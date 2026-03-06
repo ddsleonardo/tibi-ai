@@ -23,7 +23,7 @@ GLYPH_META = Path("font_template/glyphs.json")
 
 GAME_LINE_STRIDE = 13     # 11 content + 2 gap
 GLYPH_HEIGHT = 11
-MIN_SPACE_GAP = 4         # gap >= 4 px = word space
+MIN_SPACE_GAP = 3         # gap >= 3 px = word space
 BRIGHTNESS_THRESHOLD = 80
 MATCH_THRESHOLD = 0.90     # minimum matchTemplate score
 
@@ -52,12 +52,30 @@ def load_glyphs(meta_path: Path, glyph_dir: Path) -> list[tuple[str, np.ndarray]
 # ---------------------------------------------------------------------------
 # Binarize game frame
 # ---------------------------------------------------------------------------
-def binarize_frame(frame: np.ndarray) -> np.ndarray:
+def binarize_white(frame: np.ndarray) -> np.ndarray:
+    """Binarize for white text: simple grayscale threshold."""
     if len(frame.shape) == 3:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     else:
         gray = frame
     _, bw = cv2.threshold(gray, BRIGHTNESS_THRESHOLD, 255, cv2.THRESH_BINARY)
+    return bw
+
+
+def binarize_colored(frame: np.ndarray) -> np.ndarray:
+    """Binarize for colored text (green/yellow): zero out neutral gray background,
+    then threshold on what remains."""
+    if len(frame.shape) != 3:
+        return binarize_white(frame)
+    # Background is neutral gray ~BGR(70,70,70). Colored text has at least
+    # one channel much brighter than the others. Zero out pixels where all
+    # channels are below 120 (background + dark noise), keeping any pixel
+    # where at least one channel is clearly bright.
+    mask = np.all(frame < 120, axis=2)
+    cleaned = frame.copy()
+    cleaned[mask] = 0
+    gray = cv2.cvtColor(cleaned, cv2.COLOR_BGR2GRAY)
+    _, bw = cv2.threshold(gray, 30, 255, cv2.THRESH_BINARY)
     return bw
 
 
@@ -77,7 +95,6 @@ def detect_lines(bw: np.ndarray) -> list[int]:
         else:
             y += 1
 
-    print(lines)
     return lines
 
 
@@ -125,8 +142,9 @@ def ocr_line(bw_line: np.ndarray,
     # For each x, keep only the best candidate
     best_at_x = {}
     for x, options in by_x.items():
-        # Pick highest score, prefer wider glyphs on tie
-        best = max(options, key=lambda o: (o[2], o[0]))
+        # Prefer wider glyphs when scores are close (within 5%),
+        # since a wider match explains more pixels (e.g. 'm' vs 'n').
+        best = max(options, key=lambda o: (round(o[2] / 0.05) * 0.05, o[0]))
         best_at_x[x] = best  # (width, char, score)
 
     # Greedy non-overlapping selection, left to right
@@ -154,14 +172,11 @@ def ocr_line(bw_line: np.ndarray,
 
 
 # ---------------------------------------------------------------------------
-# Full OCR
+# Prepare glyphs (load once, reuse across frames)
 # ---------------------------------------------------------------------------
-def ocr_frame(frame_path: str, glyph_meta: Path = GLYPH_META,
-              glyph_dir: Path = GLYPH_DIR) -> list[str]:
-    frame = cv2.imread(frame_path)
-    if frame is None:
-        raise FileNotFoundError(f"Cannot load {frame_path}")
-
+def prepare_glyphs(glyph_meta: Path = GLYPH_META,
+                   glyph_dir: Path = GLYPH_DIR) -> list[tuple[str, np.ndarray]]:
+    """Load glyphs and prepare them for matching (padding + ligatures)."""
     glyphs = load_glyphs(glyph_meta, glyph_dir)
 
     r_glyph = None
@@ -182,17 +197,43 @@ def ocr_frame(frame_path: str, glyph_meta: Path = GLYPH_META,
     glyphs.append(rt_glyph)
     glyphs.append(tt_glyph)
 
-    bw = binarize_frame(frame)
-    lines_y = detect_lines(bw)
+    return glyphs
+
+
+# ---------------------------------------------------------------------------
+# Full OCR
+# ---------------------------------------------------------------------------
+def ocr_crop(frame: np.ndarray,
+             glyphs: list[tuple[str, np.ndarray]]) -> list[str]:
+    """OCR a BGR frame crop. Returns list of text lines."""
+    bw_white = binarize_white(frame)
+    bw_color = binarize_colored(frame)
+    lines_y = detect_lines(bw_white)
 
     results = []
     for y in lines_y:
-        y_end = min(y + GLYPH_HEIGHT, bw.shape[0])
-        bw_line = bw[y:y_end, :]
-        text = ocr_line(bw_line, glyphs)
+        y_end = min(y + GLYPH_HEIGHT, bw_white.shape[0])
+
+        # Try white binarization first
+        text_w = ocr_line(bw_white[y:y_end, :], glyphs)
+        # Try colored binarization
+        text_c = ocr_line(bw_color[y:y_end, :], glyphs)
+
+        # Pick the longer result (more characters matched = better)
+        text = text_w if len(text_w) >= len(text_c) else text_c
         if text.strip():
             results.append(text)
     return results
+
+
+def ocr_frame(frame_path: str, glyph_meta: Path = GLYPH_META,
+              glyph_dir: Path = GLYPH_DIR) -> list[str]:
+    """OCR a frame image file. Convenience wrapper around ocr_crop."""
+    frame = cv2.imread(frame_path)
+    if frame is None:
+        raise FileNotFoundError(f"Cannot load {frame_path}")
+    glyphs = prepare_glyphs(glyph_meta, glyph_dir)
+    return ocr_crop(frame, glyphs)
 
 
 def main():
