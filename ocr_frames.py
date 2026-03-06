@@ -1,11 +1,11 @@
 """
 OCR the cropped frames produced by scan_frames.py (or extract_log.py Phase 1).
 
-Reads PNGs from the crops directory, runs Tesseract on each, and assembles
-the final log.json.
+Reads PNGs from the crops directory, runs template-matching OCR on each,
+and assembles the final log.json.
 
 Usage:
-    python ocr_frames.py <output_dir> [--scale 4] [--workers 4]
+    python ocr_frames.py <output_dir> [--workers 4]
 """
 
 import argparse
@@ -15,13 +15,12 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from extract_log import ocr_job
+from ocr_template import prepare_glyphs
 
 
 def main():
     parser = argparse.ArgumentParser(description="OCR cropped frames into log.json")
     parser.add_argument("output_dir", help="Output directory containing _crops/ and manifest.json")
-    parser.add_argument("--scale", type=int, default=3,
-                        help="Upscale factor for OCR preprocessing (default: 3)")
     parser.add_argument("--workers", type=int, default=4,
                         help="Number of OCR worker processes (default: 4)")
     args = parser.parse_args()
@@ -36,6 +35,8 @@ def main():
         job_manifest = json.load(f)
 
     total_jobs = len(job_manifest)
+    print("Loading glyphs...")
+    glyphs = prepare_glyphs()
     print(f"OCR on {total_jobs} crops with {args.workers} workers...")
     t_start = time.time()
 
@@ -45,7 +46,7 @@ def main():
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         futures = {}
         for idx, job in enumerate(job_manifest):
-            future = pool.submit(ocr_job, job["crop_path"], args.scale)
+            future = pool.submit(ocr_job, job["crop_path"], glyphs)
             futures[future] = idx
 
         for future in as_completed(futures):
@@ -65,13 +66,12 @@ def main():
     log_entries = []
     for idx, job in enumerate(job_manifest):
         lines = ocr_results[idx]
-        for line_num, line in enumerate(lines, start=1):
+        for line_num, text in enumerate(lines, start=1):
             log_entries.append({
                 "timestamp": job["timestamp"],
                 "frame": job["frame"],
                 "line": line_num,
-                "text": line["text"],
-                "confidence": line["confidence"],
+                "text": text,
                 "status": job["status"],
             })
 

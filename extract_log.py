@@ -1,7 +1,7 @@
 """
 Server Log extraction pipeline.
 Reads a video, detects changes in the Server Log region, OCRs the new
-region, and saves results to a JSON file.
+region using template-matching, and saves results to a JSON file.
 
 Two-phase approach:
   Phase 1 (sequential): Scan video, detect changes, save crops to disk.
@@ -13,7 +13,6 @@ Usage:
 
 import argparse
 import json
-import re
 import shutil
 import sys
 import time
@@ -23,11 +22,10 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import pytesseract
 
+from ocr_template import prepare_glyphs, ocr_crop
 
-# Resolve tessdata_best path at module level (relative to this script)
-_TESSDATA_DIR = str(Path(__file__).parent / "tessdata_best")
+DIFF_SCALE = 4  # downscale factor for frame diff (speed vs accuracy)
 
 
 def load_calibration(path: str) -> dict:
@@ -40,8 +38,15 @@ def crop_region(frame: "cv2.Mat", region: dict) -> "cv2.Mat":
     return frame[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]]
 
 
+def downscale_gray(crop: "cv2.Mat") -> "cv2.Mat":
+    """Convert BGR crop to small grayscale for fast diff comparison."""
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    return cv2.resize(gray, (gray.shape[1] // DIFF_SCALE, gray.shape[0] // DIFF_SCALE),
+                      interpolation=cv2.INTER_AREA)
+
+
 def frames_differ(a: "cv2.Mat", b: "cv2.Mat", threshold: float = 5.0) -> bool:
-    """Check if two cropped regions differ meaningfully."""
+    """Check if two downscaled grayscale crops differ meaningfully."""
     diff = cv2.absdiff(a, b)
     mean_diff = np.mean(diff)
     return mean_diff > threshold
@@ -87,79 +92,12 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat") -> int | None:
     return best_shift
 
 
-def preprocess_for_ocr(crop: "cv2.Mat", scale: int = 3) -> "cv2.Mat":
-    """Upscale and binarize the crop for better OCR accuracy."""
-    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    upscaled = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-    _, binary = cv2.threshold(upscaled, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    return binary
-
-
-def _parse_ocr_data(data: dict, scale: int) -> list[dict]:
-    """Parse pytesseract output into lines with confidence and y-position."""
-    raw_lines = {}
-    for i in range(len(data["text"])):
-        word = data["text"][i].strip()
-        if not word:
-            continue
-        key = (data["block_num"][i], data["par_num"][i], data["line_num"][i])
-        conf = data["conf"][i]
-        if conf < 0:
-            conf = 0
-        if key not in raw_lines:
-            raw_lines[key] = {"words": [], "top": data["top"][i]}
-        raw_lines[key]["words"].append((word, float(conf)))
-        raw_lines[key]["top"] = min(raw_lines[key]["top"], data["top"][i])
-
-    sorted_keys = sorted(raw_lines.keys())
-    lines = []
-    for key in sorted_keys:
-        entry = raw_lines[key]
-        words_confs = entry["words"]
-        text = " ".join(w for w, _ in words_confs)
-        avg_conf = sum(c for _, c in words_confs) / len(words_confs)
-        y_original = entry["top"] / scale
-        lines.append({
-            "text": text,
-            "confidence": round(avg_conf, 1),
-            "y": round(y_original, 1),
-        })
-
-    # Merge lines that don't start with a game timestamp into the previous line
-    timestamp_pattern = re.compile(r"^\d{1,2}:\d{2}\s")
-    merged = []
-    for line in lines:
-        if timestamp_pattern.match(line["text"]):
-            merged.append(line)
-        elif merged:
-            prev = merged[-1]
-            prev_words = prev["text"].count(" ") + 1
-            cur_words = line["text"].count(" ") + 1
-            total = prev_words + cur_words
-            prev["confidence"] = round(
-                (prev["confidence"] * prev_words + line["confidence"] * cur_words) / total, 1
-            )
-            prev["text"] += " " + line["text"]
-        else:
-            merged.append(line)
-
-    return merged
-
-
-def ocr_job(png_path: str, scale: int) -> list[dict]:
-    """OCR a single crop from disk. Runs in a worker process."""
+def ocr_job(png_path: str, glyphs: list) -> list[str]:
+    """OCR a single crop from disk using template matching."""
     crop = cv2.imread(png_path)
     if crop is None or crop.shape[0] < 3:
         return []
-    processed = preprocess_for_ocr(crop, scale)
-    data = pytesseract.image_to_data(
-        processed,
-        config=f"--psm 6 --tessdata-dir {_TESSDATA_DIR}"
-               " -c tessedit_char_whitelist="
-               "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ().\\',:%-",
-        output_type=pytesseract.Output.DICT,
-    )
-    return _parse_ocr_data(data, scale)
+    return ocr_crop(crop, glyphs)
 
 
 def format_timestamp(frame_number: int, fps: float) -> str:
@@ -185,8 +123,6 @@ def main():
                         help="Save every changed frame as a snapshot")
     parser.add_argument("--diff-threshold", type=float, default=5.0,
                         help="Mean pixel difference threshold to trigger processing (default: 5.0)")
-    parser.add_argument("--scale", type=int, default=4,
-                        help="Upscale factor for OCR preprocessing (default: 4)")
     parser.add_argument("--workers", type=int, default=None,
                         help="Number of OCR worker processes (default: cpu_count)")
     args = parser.parse_args()
@@ -208,6 +144,10 @@ def main():
     # Load calibration
     cal = load_calibration(args.calibration)
     log_region = cal["server_log"]
+
+    # Load glyphs once
+    print("Loading glyphs...")
+    glyphs = prepare_glyphs()
 
     # Open video
     cap = cv2.VideoCapture(args.video)
@@ -237,7 +177,8 @@ def main():
     t_start = time.time()
     # Each job: (frame_number, shift, timestamp, crop_path)
     job_manifest = []
-    prev_crop_gray = None
+    prev_crop_small = None   # downscaled grayscale for fast diff
+    prev_crop_gray = None    # full-res grayscale for overlap (only on changed frames)
     frame_number = start_frame
 
     print("Phase 1: Scanning for changes...")
@@ -247,29 +188,36 @@ def main():
             break
 
         crop = crop_region(frame, log_region)
-        crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-        h = crop_gray.shape[0]
+        crop_small = downscale_gray(crop)
 
-        if prev_crop_gray is None or frames_differ(crop_gray, prev_crop_gray, args.diff_threshold):
+        if prev_crop_small is None or frames_differ(crop_small, prev_crop_small, args.diff_threshold):
+            # Change detected — compute full-res grayscale for overlap
+            crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+            h = crop_gray.shape[0]
+
             shift = None
             if prev_crop_gray is not None:
                 shift = find_overlap(prev_crop_gray, crop_gray)
 
             if shift is not None:
-                ocr_crop = crop[h - shift:, :]
+                ocr_crop_img = crop[h - shift:, :]
             else:
-                ocr_crop = crop
+                ocr_crop_img = crop
 
             timestamp = format_timestamp(frame_number, fps)
             crop_path = str(crops_dir / f"{frame_number:06d}.png")
-            cv2.imwrite(crop_path, ocr_crop)
+            cv2.imwrite(crop_path, ocr_crop_img)
 
             job_manifest.append((frame_number, shift, timestamp, crop_path))
 
             if debug_dir is not None:
                 cv2.imwrite(str(debug_dir / f"frame_{frame_number:06d}.png"), crop)
 
-        prev_crop_gray = crop_gray
+            prev_crop_gray = crop_gray
+        else:
+            prev_crop_gray = None
+
+        prev_crop_small = crop_small
         frame_number += 1
 
         if frame_number % 3000 == 0:
@@ -293,7 +241,7 @@ def main():
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
         futures = {}
         for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
-            future = pool.submit(ocr_job, crop_path, args.scale)
+            future = pool.submit(ocr_job, crop_path, glyphs)
             futures[future] = idx
 
         for future in as_completed(futures):
@@ -317,13 +265,12 @@ def main():
     for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
         lines = ocr_results[idx]
         status = "new" if shift is not None else "full"
-        for line_num, line in enumerate(lines, start=1):
+        for line_num, text in enumerate(lines, start=1):
             log_entries.append({
                 "timestamp": timestamp,
                 "frame": frame_num,
                 "line": line_num,
-                "text": line["text"],
-                "confidence": line["confidence"],
+                "text": text,
                 "status": status,
             })
 
