@@ -15,6 +15,14 @@ import pandas as pd
 DAMAGE_TYPES = {"damage_dealt", "damage_dealt_by_player"}
 EXP_GAINED = "experience_gained"
 
+# Rune item names (substring match) that deal immediate damage
+DAMAGE_RUNES = {
+    "great fireball", "avalanche", "stone shower", "thunderstorm", "sudden death",
+}
+
+# Max frames between a rune use and its attributed hits (observed max is 20 at 60fps)
+RUNE_ATTRIBUTION_FRAMES = 30
+
 
 def build_damage_df(entries: list[dict]) -> pd.DataFrame:
     """Build a DataFrame of all damage dealt events with attack_id grouping."""
@@ -23,20 +31,46 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
     prev_frame = None
     prev_player = None
 
+    # Track the most recently used damage rune for source attribution.
+    # Only hits on the first damage frame after the rune are attributed.
+    pending_rune: str | None = None
+    pending_frame: int = 0
+    rune_attributed_frame: int | None = None  # frame where rune hits land
 
     for e in entries:
+        # A skip frame (status="full") means we lost continuity — any pending
+        # rune attribution is no longer trustworthy.
+        if e.get("status") == "full":
+            pending_rune = None
+
+        # Update pending rune on any damage-rune use
+        if e["type"] == "item_use":
+            item = e.get("item", "").lower().rstrip(". ")
+            if any(r in item for r in DAMAGE_RUNES):
+                pending_rune = item  # normalised, no trailing punct
+                pending_frame = e["frame"]
+
         if e["type"] not in DAMAGE_TYPES:
-            # If this entry reports experience gain, then the last attack
-            # must have been a killing blow
-            # We only consider own experience gain to avoid accidentally reacting
-            # to non-party members' events around us
             if e["type"] == EXP_GAINED:
                 rows[-1]["kill"] = True
-            
             continue
 
         player = "you" if e["type"] == "damage_dealt" else e.get("player", "unknown")
         frame = e["frame"]
+
+        # Attribute to pending rune if it's our damage and within the window.
+        # All hits on the same frame are attributed; clear when frame advances.
+        if rune_attributed_frame is not None and frame != rune_attributed_frame:
+            pending_rune = None
+            rune_attributed_frame = None
+
+        source: str | None = None
+        if player == "you" and pending_rune is not None:
+            if 0 < frame - pending_frame <= RUNE_ATTRIBUTION_FRAMES:
+                source = pending_rune
+                rune_attributed_frame = frame
+            else:
+                pending_rune = None  # window expired
 
         # Same frame + same player = same attack (area spell)
         if frame != prev_frame or player != prev_player:
@@ -44,6 +78,10 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
             prev_frame = frame
             prev_player = player
 
+        bonus = e.get("bonus") or ""
+        bonus_l = bonus.lower()
+        charm_parts = [p.strip("() ") for p in bonus.split(",") if "charm" in p.lower()]
+        charm = charm_parts[0] if charm_parts else None
         rows.append({
             "attack_id": attack_id,
             "timestamp": e["timestamp"],
@@ -53,8 +91,13 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
             "creature": e["creature"],
             "amount": e["amount"],
             "critical": e.get("critical", False),
-            "bonus": e.get("bonus", None),
-            "kill": False
+            "bonus": bonus or None,
+            "is_bounty": "bounty" in bonus_l,
+            "is_prey": "prey" in bonus_l,
+            "is_exposed": "expose" in bonus_l,
+            "charm": charm,
+            "source": source,
+            "kill": False,
         })
 
     return pd.DataFrame(rows)
