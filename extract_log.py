@@ -201,9 +201,8 @@ def main():
 
     # Temp directory for OCR crops (cleaned up at the end)
     crops_dir = output_dir / "_crops"
-    if crops_dir.exists():
-        shutil.rmtree(crops_dir)
-    crops_dir.mkdir()
+    manifest_path = crops_dir / "manifest.json"
+    skip_phase1 = crops_dir.exists() and manifest_path.exists()
 
     # Load calibration
     cal = load_calibration(args.calibration)
@@ -241,59 +240,72 @@ def main():
 
     # ── Phase 1: Scan frames, detect changes, save crops to disk ──
     t_start = time.time()
-    # Each job: (frame_number, shift, timestamp, crop_path)
-    job_manifest = []
-    prev_crop_small = None   # downscaled grayscale for fast diff
-    prev_crop_gray = None    # full-res grayscale for overlap (only on changed frames)
-    frame_number = start_frame
 
-    print("Phase 1: Scanning for changes...")
-    while frame_number < end_frame:
-        ret, frame = cap.read()
-        if not ret:
-            break
+    if skip_phase1:
+        print("Phase 1: Skipping (crops + manifest already exist)")
+        with open(manifest_path) as f:
+            job_manifest = [tuple(entry) for entry in json.load(f)]
+        cap.release()
+        scan_elapsed = 0.0
+    else:
+        crops_dir.mkdir(parents=True, exist_ok=True)
+        # Each job: (frame_number, shift, timestamp, crop_path)
+        job_manifest = []
+        prev_crop_small = None   # downscaled grayscale for fast diff
+        prev_crop_gray = None    # full-res grayscale for overlap (only on changed frames)
+        frame_number = start_frame
 
-        crop = crop_region(frame, log_region)
-        crop_small = downscale_gray(crop)
+        print("Phase 1: Scanning for changes...")
+        while frame_number < end_frame:
+            ret, frame = cap.read()
+            if not ret:
+                break
 
-        if prev_crop_small is None or frames_differ(crop_small, prev_crop_small, args.diff_threshold):
-            # Change detected — compute full-res grayscale for overlap
-            crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-            h = crop_gray.shape[0]
+            crop = crop_region(frame, log_region)
+            crop_small = downscale_gray(crop)
 
-            shift = None
-            if prev_crop_gray is not None:
-                shift = find_overlap(prev_crop_gray, crop_gray, bg_gray)
+            if prev_crop_small is None or frames_differ(crop_small, prev_crop_small, args.diff_threshold):
+                # Change detected — compute full-res grayscale for overlap
+                crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+                h = crop_gray.shape[0]
 
-            if shift is not None:
-                ocr_crop_img = crop[h - shift:, :]
+                shift = None
+                if prev_crop_gray is not None:
+                    shift = find_overlap(prev_crop_gray, crop_gray, bg_gray)
+
+                if shift is not None:
+                    ocr_crop_img = crop[h - shift:, :]
+                else:
+                    ocr_crop_img = crop
+
+                timestamp = format_timestamp(frame_number, fps)
+                crop_path = str(crops_dir / f"{frame_number:06d}.png")
+                cv2.imwrite(crop_path, ocr_crop_img)
+
+                job_manifest.append((frame_number, shift, timestamp, crop_path))
+
+                if debug_dir is not None:
+                    cv2.imwrite(str(debug_dir / f"frame_{frame_number:06d}.png"), crop)
+
+                prev_crop_gray = crop_gray
             else:
-                ocr_crop_img = crop
+                prev_crop_gray = None
 
-            timestamp = format_timestamp(frame_number, fps)
-            crop_path = str(crops_dir / f"{frame_number:06d}.png")
-            cv2.imwrite(crop_path, ocr_crop_img)
+            prev_crop_small = crop_small
+            frame_number += 1
 
-            job_manifest.append((frame_number, shift, timestamp, crop_path))
+            if frame_number % 3000 == 0:
+                elapsed = time.time() - t_start
+                pct = (frame_number - start_frame) / (end_frame - start_frame) * 100
+                print(f"  {pct:.0f}% ({frame_number}/{end_frame}) — {len(job_manifest)} changes — {elapsed:.1f}s")
 
-            if debug_dir is not None:
-                cv2.imwrite(str(debug_dir / f"frame_{frame_number:06d}.png"), crop)
+        cap.release()
+        scan_elapsed = time.time() - t_start
+        print(f"  Scan complete: {len(job_manifest)} changes in {scan_elapsed:.1f}s")
 
-            prev_crop_gray = crop_gray
-        else:
-            prev_crop_gray = None
-
-        prev_crop_small = crop_small
-        frame_number += 1
-
-        if frame_number % 3000 == 0:
-            elapsed = time.time() - t_start
-            pct = (frame_number - start_frame) / (end_frame - start_frame) * 100
-            print(f"  {pct:.0f}% ({frame_number}/{end_frame}) — {len(job_manifest)} changes — {elapsed:.1f}s")
-
-    cap.release()
-    scan_elapsed = time.time() - t_start
-    print(f"  Scan complete: {len(job_manifest)} changes in {scan_elapsed:.1f}s")
+        # Save manifest so Phase 2 can be re-run without re-scanning
+        with open(manifest_path, "w") as f:
+            json.dump(job_manifest, f)
 
     # ── Phase 2: Parallel OCR from disk ──
     n_workers = args.workers or cpu_count()
