@@ -20,12 +20,14 @@ import numpy as np
 # ---------------------------------------------------------------------------
 GLYPH_DIR = Path("font_template/glyphs")
 GLYPH_META = Path("font_template/glyphs.json")
+BG_TEMPLATE = Path("font_template/bg_template.png")
 
 GAME_LINE_STRIDE = 13     # 11 content + 2 gap
 GLYPH_HEIGHT = 11
 MIN_SPACE_GAP = 3         # gap >= 3 px = word space
 BRIGHTNESS_THRESHOLD = 80
 MATCH_THRESHOLD = 0.90     # minimum matchTemplate score
+BG_DIFF_THRESHOLD = 30    # max per-channel distance to count as background
 
 
 # ---------------------------------------------------------------------------
@@ -47,6 +49,25 @@ def load_glyphs(meta_path: Path, glyph_dir: Path) -> list[tuple[str, np.ndarray]
         glyphs.append((char, bw.astype(np.float32) / 255.0))
 
     return glyphs
+
+
+# ---------------------------------------------------------------------------
+# Background removal
+# ---------------------------------------------------------------------------
+def load_bg_template(path: Path = BG_TEMPLATE) -> np.ndarray | None:
+    img = cv2.imread(str(path))
+    return img
+
+
+def remove_background(frame: np.ndarray, bg: np.ndarray) -> np.ndarray:
+    """Zero out pixels that match the background template."""
+    h = min(frame.shape[0], bg.shape[0])
+    w = min(frame.shape[1], bg.shape[1])
+    diff = np.abs(frame[:h, :w].astype(np.int16) - bg[:h, :w].astype(np.int16))
+    mask = np.max(diff, axis=2) <= BG_DIFF_THRESHOLD
+    cleaned = frame.copy()
+    cleaned[:h, :w][mask] = 0
+    return cleaned
 
 
 # ---------------------------------------------------------------------------
@@ -181,21 +202,29 @@ def prepare_glyphs(glyph_meta: Path = GLYPH_META,
 
     r_glyph = None
     t_glyph = None
+    f_glyph = None
     for i, glyph in enumerate(glyphs):
         if glyph[0] == 'r':
             r_glyph = glyph
         if glyph[0] == 't':
             t_glyph = glyph
-        # Add a right border of 1 pixel
-        glyph = (glyph[0], np.pad(glyph[1], ((0, 0), (0, 1)), mode='constant', constant_values=0))
+        if glyph[0] == "f":
+            f_glyph = glyph
+        # Add a right border of 1 pixel (2 for narrow '1' to avoid false spaces)
+        pad = 2 if glyph[0] == '1' else 1
+        glyph = (glyph[0], np.pad(glyph[1], ((0, 0), (0, pad)), mode='constant', constant_values=0))
         glyphs[i] = glyph
 
     # Build the "rt" and "tt" glyphs
     rt_glyph = ("rt", np.concatenate([r_glyph[1], t_glyph[1]], axis=1))
     tt_glyph = ("tt", np.concatenate([t_glyph[1], t_glyph[1]], axis=1))
+    rf_glyph = ("rf", np.concatenate([r_glyph[1], f_glyph[1]], axis=1))
+    ff_glyph = ("ff", np.concatenate([f_glyph[1], f_glyph[1]], axis=1))
 
     glyphs.append(rt_glyph)
     glyphs.append(tt_glyph)
+    glyphs.append(rf_glyph)
+    glyphs.append(ff_glyph)
 
     return glyphs
 
@@ -204,8 +233,11 @@ def prepare_glyphs(glyph_meta: Path = GLYPH_META,
 # Full OCR
 # ---------------------------------------------------------------------------
 def ocr_crop(frame: np.ndarray,
-             glyphs: list[tuple[str, np.ndarray]]) -> list[str]:
+             glyphs: list[tuple[str, np.ndarray]],
+             bg: np.ndarray | None = None) -> list[str]:
     """OCR a BGR frame crop. Returns list of text lines."""
+    if bg is not None:
+        frame = remove_background(frame, bg)
     bw_white = binarize_white(frame)
     bw_color = binarize_colored(frame)
     lines_y = detect_lines(bw_white)
@@ -227,13 +259,15 @@ def ocr_crop(frame: np.ndarray,
 
 
 def ocr_frame(frame_path: str, glyph_meta: Path = GLYPH_META,
-              glyph_dir: Path = GLYPH_DIR) -> list[str]:
+              glyph_dir: Path = GLYPH_DIR,
+              bg_path: Path = BG_TEMPLATE) -> list[str]:
     """OCR a frame image file. Convenience wrapper around ocr_crop."""
     frame = cv2.imread(frame_path)
     if frame is None:
         raise FileNotFoundError(f"Cannot load {frame_path}")
     glyphs = prepare_glyphs(glyph_meta, glyph_dir)
-    return ocr_crop(frame, glyphs)
+    bg = load_bg_template(bg_path)
+    return ocr_crop(frame, glyphs, bg)
 
 
 def main():
