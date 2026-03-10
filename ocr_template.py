@@ -235,23 +235,35 @@ def prepare_glyphs(glyph_meta: Path = GLYPH_META,
 def ocr_crop(frame: np.ndarray,
              glyphs: list[tuple[str, np.ndarray]],
              bg: np.ndarray | None = None) -> list[str]:
-    """OCR a BGR frame crop. Returns list of text lines."""
+    """OCR a BGR frame crop. Returns list of text lines.
+
+    When a background template is provided it is subtracted first, which
+    removes static UI elements and makes the white-text binarization
+    sufficient for both white and coloured (green/yellow) text.  The
+    separate coloured-text pass is only needed when no background template
+    is available.
+    """
     if bg is not None:
         frame = remove_background(frame, bg)
+        bw = binarize_white(frame)
+        lines_y = detect_lines(bw)
+        results = []
+        for y in lines_y:
+            y_end = min(y + GLYPH_HEIGHT, bw.shape[0])
+            text = ocr_line(bw[y:y_end, :], glyphs)
+            if text.strip():
+                results.append(text)
+        return results
+
+    # No background template: fall back to two-pass (white + coloured).
     bw_white = binarize_white(frame)
     bw_color = binarize_colored(frame)
     lines_y = detect_lines(bw_white)
-
     results = []
     for y in lines_y:
         y_end = min(y + GLYPH_HEIGHT, bw_white.shape[0])
-
-        # Try white binarization first
         text_w = ocr_line(bw_white[y:y_end, :], glyphs)
-        # Try colored binarization
         text_c = ocr_line(bw_color[y:y_end, :], glyphs)
-
-        # Pick the longer result (more characters matched = better)
         text = text_w if len(text_w) >= len(text_c) else text_c
         if text.strip():
             results.append(text)
