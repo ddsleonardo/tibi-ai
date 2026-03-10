@@ -14,8 +14,10 @@ import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from extract_log import ocr_job
-from ocr_template import prepare_glyphs
+import re
+
+from extract_log import ocr_job, _GAME_TS_RE
+from ocr_template import prepare_glyphs, load_bg_template
 
 
 def main():
@@ -37,6 +39,7 @@ def main():
     total_jobs = len(job_manifest)
     print("Loading glyphs...")
     glyphs = prepare_glyphs()
+    bg = load_bg_template()
     print(f"OCR on {total_jobs} crops with {args.workers} workers...")
     t_start = time.time()
 
@@ -46,7 +49,7 @@ def main():
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         futures = {}
         for idx, job in enumerate(job_manifest):
-            future = pool.submit(ocr_job, job["crop_path"], glyphs)
+            future = pool.submit(ocr_job, job["crop_path"], glyphs, bg)
             futures[future] = idx
 
         for future in as_completed(futures):
@@ -62,11 +65,20 @@ def main():
     elapsed = time.time() - t_start
     print(f"  OCR complete in {elapsed:.1f}s")
 
-    # Assemble log entries
+    # Assemble log entries, stitching wrapped continuation lines
     log_entries = []
     for idx, job in enumerate(job_manifest):
         lines = ocr_results[idx]
+        found_ts = False
         for line_num, text in enumerate(lines, start=1):
+            text = text.strip()
+            if not text:
+                continue
+            if not _GAME_TS_RE.match(text):
+                if found_ts and log_entries:
+                    log_entries[-1]["text"] += " " + text
+                continue
+            found_ts = True
             log_entries.append({
                 "timestamp": job["timestamp"],
                 "frame": job["frame"],

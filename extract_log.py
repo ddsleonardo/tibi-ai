@@ -13,6 +13,7 @@ Usage:
 
 import argparse
 import json
+import re
 import shutil
 import sys
 import time
@@ -23,7 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ocr_template import prepare_glyphs, ocr_crop
+from ocr_template import prepare_glyphs, ocr_crop, load_bg_template
 
 DIFF_SCALE = 4  # downscale factor for frame diff (speed vs accuracy)
 
@@ -52,14 +53,36 @@ def frames_differ(a: "cv2.Mat", b: "cv2.Mat", threshold: float = 5.0) -> bool:
     return mean_diff > threshold
 
 
-def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat") -> int | None:
+def _binarize_for_overlap(gray: "cv2.Mat", bg_gray: "cv2.Mat | None") -> "cv2.Mat":
+    """Binarize a grayscale crop for overlap detection.
+
+    Mirrors the OCR binarization: subtract background then threshold on
+    brightness, yielding a clean binary image of text pixels only.
+    """
+    BG_DIFF_THRESH = 30
+    BRIGHTNESS_THRESH = 80
+    if bg_gray is not None:
+        fg = cv2.absdiff(gray, bg_gray)
+        fg[fg <= BG_DIFF_THRESH] = 0
+        _, bw = cv2.threshold(fg, BRIGHTNESS_THRESH, 255, cv2.THRESH_BINARY)
+    else:
+        _, bw = cv2.threshold(gray, BRIGHTNESS_THRESH, 255, cv2.THRESH_BINARY)
+    return bw
+
+
+def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat",
+                 bg_gray: "cv2.Mat | None" = None) -> int | None:
     """Find how many pixels the log scrolled up between two frames.
 
-    Tries every possible shift from 1 to h-1 and picks the one with the
-    highest similarity. Returns the shift in pixels, or None if no clear
-    winner is found (e.g. channel switch).
+    Binarizes both crops (background-subtracted then brightness-thresholded)
+    so the comparison is on text pixels only, preventing uniform background
+    regions from inflating scores for incorrect shifts.
+
+    Returns the shift in pixels, or None if no clear winner is found.
     """
-    h, w = prev_gray.shape
+    prev_bw = _binarize_for_overlap(prev_gray, bg_gray)
+    curr_bw = _binarize_for_overlap(curr_gray, bg_gray)
+    h = prev_bw.shape[0]
 
     best_shift = None
     best_score = -1.0
@@ -67,11 +90,16 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat") -> int | None:
 
     edge = 5  # ignore shifts within 5px of either edge
     for shift in range(edge, h - edge):
-        prev_slice = prev_gray[shift:, :]
-        curr_slice = curr_gray[:h - shift, :]
+        prev_slice = prev_bw[shift:, :]
+        curr_slice = curr_bw[:h - shift, :]
 
+        # Only score on pixels that are text in either slice
+        mask = (prev_slice > 0) | (curr_slice > 0)
+        n = mask.sum()
+        if n == 0:
+            continue
         diff = cv2.absdiff(prev_slice, curr_slice)
-        mean_diff = np.mean(diff)
+        mean_diff = diff[mask].mean()
         similarity = 100.0 - (mean_diff / 255.0 * 100.0)
 
         if similarity > best_score:
@@ -92,12 +120,12 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat") -> int | None:
     return best_shift
 
 
-def ocr_job(png_path: str, glyphs: list) -> list[str]:
+def ocr_job(png_path: str, glyphs: list, bg=None) -> list[str]:
     """OCR a single crop from disk using template matching."""
     crop = cv2.imread(png_path)
     if crop is None or crop.shape[0] < 3:
         return []
-    return ocr_crop(crop, glyphs)
+    return ocr_crop(crop, glyphs, bg)
 
 
 def format_timestamp(frame_number: int, fps: float) -> str:
@@ -105,6 +133,42 @@ def format_timestamp(frame_number: int, fps: float) -> str:
     minutes = int(total_seconds // 60)
     seconds = total_seconds % 60
     return f"{minutes:02d}:{seconds:05.2f}"
+
+
+_GAME_TS_RE = re.compile(r'^\d{1,2}:\d{2}')
+
+
+def assemble_entries(job_manifest: list, ocr_results: list) -> list[dict]:
+    """Build log entry dicts, stitching wrapped continuation lines.
+
+    A line that does not start with a game timestamp (HH:MM) is a visual
+    wrap of the previous line — it is appended to that entry's text rather
+    than creating a new entry.
+    """
+    entries = []
+    for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
+        lines = ocr_results[idx]
+        status = "new" if shift is not None else "full"
+        found_ts = False
+        for line_num, text in enumerate(lines, start=1):
+            text = text.strip()
+            if not text:
+                continue
+            if not _GAME_TS_RE.match(text):
+                if found_ts and entries:
+                    # Continuation of previous line — stitch it on
+                    entries[-1]["text"] += " " + text
+                # else: leading non-timestamp line in this crop — discard
+                continue
+            found_ts = True
+            entries.append({
+                "timestamp": timestamp,
+                "frame": frame_num,
+                "line": line_num,
+                "text": text,
+                "status": status,
+            })
+    return entries
 
 
 def main():
@@ -145,9 +209,11 @@ def main():
     cal = load_calibration(args.calibration)
     log_region = cal["server_log"]
 
-    # Load glyphs once
+    # Load glyphs and background template once
     print("Loading glyphs...")
     glyphs = prepare_glyphs()
+    bg = load_bg_template()
+    bg_gray = cv2.cvtColor(bg, cv2.COLOR_BGR2GRAY)
 
     # Open video
     cap = cv2.VideoCapture(args.video)
@@ -197,7 +263,7 @@ def main():
 
             shift = None
             if prev_crop_gray is not None:
-                shift = find_overlap(prev_crop_gray, crop_gray)
+                shift = find_overlap(prev_crop_gray, crop_gray, bg_gray)
 
             if shift is not None:
                 ocr_crop_img = crop[h - shift:, :]
@@ -241,7 +307,7 @@ def main():
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
         futures = {}
         for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
-            future = pool.submit(ocr_job, crop_path, glyphs)
+            future = pool.submit(ocr_job, crop_path, glyphs, bg)
             futures[future] = idx
 
         for future in as_completed(futures):
@@ -261,18 +327,7 @@ def main():
     shutil.rmtree(crops_dir)
 
     # ── Assemble results ──
-    log_entries = []
-    for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
-        lines = ocr_results[idx]
-        status = "new" if shift is not None else "full"
-        for line_num, text in enumerate(lines, start=1):
-            log_entries.append({
-                "timestamp": timestamp,
-                "frame": frame_num,
-                "line": line_num,
-                "text": text,
-                "status": status,
-            })
+    log_entries = assemble_entries(job_manifest, ocr_results)
 
     # Save output
     output_path = output_dir / "log.json"

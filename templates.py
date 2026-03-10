@@ -1,468 +1,415 @@
 """
 Message templates for Tibia server log lines.
 
-Each template is a sequence of fixed anchors and variable slots.
-Matching works left-to-right: for each fixed anchor, we find the best
-fuzzy match in a reasonable window ahead, then extract the variable
-text between anchors.
+Regex-based exact matching. Each template maps a compiled regex to a message
+type. Named capture groups become fields in the returned dict.
+
+Bonus suffixes in parentheses — e.g. (active prey bonus) — are stripped before
+matching and returned separately in the 'bonus' field.
+
+Usage:
+    from templates import match_line
+    result = match_line("00:31:07 A demon outcast loses 42 hitpoints due to your attack.")
+    # -> {"type": "damage_dealt", "game_time": "00:31:07", "creature": "demon outcast",
+    #     "amount": 42, "critical": False, "bonus": None, ...}
 """
 
 import re
-from difflib import SequenceMatcher
+
+# ---------------------------------------------------------------------------
+# Stage 2: vocabulary-guided OCR normalization
+# ---------------------------------------------------------------------------
+
+# All fixed keywords from template patterns (both capitalizations as needed)
+_VOCAB: frozenset[str] = frozenset({
+    "A", "An", "You", "Using",
+    "loses", "lose", "healed", "heal", "gained", "advanced", "poisoned",
+    "hitpoints", "hitpoint", "mana", "experience", "points",
+    "due", "to", "your", "attack", "critical", "an", "by", "a",
+    "yourself", "for", "were", "itself", "himself", "herself",
+    "one", "of", "from", "Level", "was",
+})
 
 
-def _similarity(a: str, b: str) -> float:
-    return SequenceMatcher(None, a.lower(), b.lower()).ratio()
+def _levenshtein(a: str, b: str) -> int:
+    """Standard DP Levenshtein distance."""
+    m, n = len(a), len(b)
+    dp = list(range(n + 1))
+    for i in range(1, m + 1):
+        prev, dp[0] = dp[0], i
+        for j in range(1, n + 1):
+            temp = dp[j]
+            dp[j] = prev if a[i - 1] == b[j - 1] else 1 + min(prev, dp[j], dp[j - 1])
+            prev = temp
+    return dp[n]
 
 
-# Template definitions: list of segments.
-# ("fixed", "text")        -> known text (fuzzy matched, replaced with correct version)
-# ("var", "name", "number") -> variable: extract digits
-# ("var", "name", "text")   -> variable: extract text
-# ("var", "name", "flag")   -> variable: optional text (True if present)
+def _closest_vocab(s: str, max_dist: int = 1) -> str | None:
+    """Return the closest vocab word within max_dist (Levenshtein), or None.
 
-TEMPLATES = [
-    # --- Damage taken (you, with source) --- [fixed "You" anchor first]
-    ("damage_taken", [
-        ("fixed", "You lose "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints due to an attack by a "),
-        ("var", "creature", "text"),
-        ("fixed", "."),
-    ]),
-    # --- Damage taken (you, no source) ---
-    ("damage_taken_no_source", [
-        ("fixed", "You lose "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
-    # --- Mana drain (you) ---
-    ("mana_drain", [
-        ("fixed", "You lose "),
-        ("var", "amount", "number"),
-        ("fixed", " mana due to an attack by a "),
-        ("var", "creature", "text"),
-        ("fixed", "."),
-    ]),
-    # --- Mana loss (you, no source) ---
-    ("mana_loss", [
-        ("fixed", "You lose "),
-        ("var", "amount", "number"),
-        ("fixed", " mana."),
-    ]),
-    # --- Damage dealt (you) ---
-    ("damage_dealt", [
-        ("var", "creature", "text"),
-        ("fixed", " loses "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints due to your "),
-        ("var", "critical", "flag"),
-        ("fixed", "attack."),
-    ]),
-    # --- Third-party damage (creature<->player, ambiguous direction) ---
-    # Both "X loses N hitpoints due to an attack by Y" patterns match this.
-    # Entity resolution in postprocess determines which is player vs creature.
-    ("third_party_damage", [
-        ("var", "target", "text"),
-        ("fixed", " loses "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints due to a"),
-        ("var", "critical", "flag"),
-        ("fixed", "n attack by "),
-        ("var", "source", "text"),
-        ("fixed", "."),
-    ]),
-    # --- Damage taken/dealt (other, no source) ---
-    ("third_party_damage_no_source", [
-        ("var", "entity", "text"),
-        ("fixed", " loses "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
-    # --- Mana drain (other entity) ---
-    ("third_party_mana_drain", [
-        ("var", "target", "text"),
-        ("fixed", " loses "),
-        ("var", "amount", "number"),
-        ("fixed", " mana due to an attack by a "),
-        ("var", "source", "text"),
-        ("fixed", "."),
-    ]),
-    # --- Self heal (you) ---
-    ("self_heal", [
-        ("fixed", "You healed yourself for "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
-    # --- Self heal (other entity) ---
-    ("third_party_self_heal", [
-        ("var", "entity", "text"),
-        ("fixed", " healed himself for "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
-    # --- Passive heal (you) ---
-    ("passive_heal", [
-        ("fixed", "You were healed for "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
-    # --- Passive heal (other entity) ---
-    ("third_party_passive_heal", [
-        ("var", "entity", "text"),
-        ("fixed", " was healed for "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
-    # --- Heal other player ---
-    ("heal_other", [
-        ("fixed", "You heal "),
-        ("var", "player", "text"),
-        ("fixed", " for "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
-    # --- Creature self-heal ---
-    ("creature_heal", [
-        ("fixed", "A"),
-        ("var", "creature", "text"),
-        ("fixed", " healed itself for "),
-        ("var", "amount", "number"),
-        ("fixed", " hitpoints."),
-    ]),
-    # --- Mana gained ---
-    ("mana_gained", [
-        ("fixed", "You gained "),
-        ("var", "amount", "number"),
-        ("fixed", " mana."),
-    ]),
-    # --- Experience gained (you) ---
-    ("experience_gained", [
-        ("fixed", "You gained "),
-        ("var", "amount", "number"),
-        ("fixed", " experience points."),
-    ]),
-    # --- Experience gained (other entity) ---
-    ("third_party_experience", [
-        ("var", "entity", "text"),
-        ("fixed", " gained "),
-        ("var", "amount", "number"),
-        ("fixed", " experience points."),
-    ]),
-    # --- Level up ---
-    ("level_up", [
-        ("fixed", "You advanced from Level "),
-        ("var", "from_level", "number"),
-        ("fixed", " to Level "),
-        ("var", "to_level", "number"),
-        ("fixed", "."),
-    ]),
-    # --- Poisoned ---
-    ("poisoned", [
-        ("fixed", "You are poisoned."),
-    ]),
-    # --- Item use ---
-    ("item_use", [
-        ("fixed", "Using one of "),
-        ("var", "count", "number"),
-        ("fixed", " "),
-        ("var", "item", "text"),
-        ("fixed", "..."),
-    ]),
-    # --- Loot ---
-    ("loot", [
-        ("fixed", "Loot of a "),
-        ("var", "creature", "text"),
-        ("fixed", ": "),
-        ("var", "items", "text"),
-        ("fixed", "."),
-    ]),
-]
-
-
-def _build_keywords(segments: list) -> list[str]:
-    """Extract lowercase keywords from fixed segments for quick pre-filtering."""
-    keywords = []
-    for seg in segments:
-        if seg[0] == "fixed":
-            # Pick the longest word from each anchor as a keyword
-            words = seg[1].strip().split()
-            if words:
-                kw = max(words, key=len).lower().rstrip(".,")
-                # Skip very short keywords — too prone to OCR corruption
-                if len(kw) <= 3:
-                    continue
-                # Use stem to handle singular/plural (e.g. hitpoint/hitpoints)
-                if kw.endswith("s") and len(kw) > 4:
-                    kw = kw[:-1]
-                keywords.append(kw)
-    return keywords
-
-
-# Pre-compute keywords for each template at module load
-_TEMPLATES_WITH_KEYWORDS = [
-    (name, segments, _build_keywords(segments))
-    for name, segments in TEMPLATES
-]
-
-
-def _find_anchor(text: str, anchor: str, search_start: int, search_end: int,
-                 threshold: float = 0.55) -> tuple[int, int, float] | None:
-    """Find best fuzzy match for anchor in text[search_start:search_end].
-
-    Returns (match_start, match_end, score) or None.
+    On ties, prefers the longer word (more specific match, e.g. 'your' over 'for').
     """
-    alen = len(anchor)
-    best_score = 0.0
-    best_start = -1
-    best_end = -1
-
-    # Try windows of varying size around the expected anchor length
-    min_window = max(1, alen - 4)
-    max_window = alen + 5
-
-    for window in range(min_window, max_window + 1):
-        for i in range(search_start, min(search_end, len(text)) - window + 1):
-            candidate = text[i:i + window]
-            score = _similarity(candidate, anchor)
-            if score > best_score:
-                best_score = score
-                best_start = i
-                best_end = i + window
-
-    if best_score >= threshold:
-        return best_start, best_end, best_score
-    return None
+    if s in _VOCAB:
+        return s
+    best_word, best_dist, best_len = None, max_dist + 1, 0
+    for w in _VOCAB:
+        if abs(len(w) - len(s)) <= max_dist:
+            d = _levenshtein(s.lower(), w.lower())
+            if d < best_dist or (d == best_dist and len(w) > best_len):
+                best_dist, best_word, best_len = d, w, len(w)
+    return best_word if best_dist <= max_dist else None
 
 
-def _try_match(body: str, segments: list) -> tuple[dict, str, float] | None:
-    """Try to match body against a template, consuming left to right.
+_PUNCT_RE = re.compile(r'^([A-Za-z\']*)([^A-Za-z\']*)$')
 
-    Returns (variables, corrected_body, avg_anchor_score) or None.
+
+def _split_punct(tok: str) -> tuple[str, str]:
+    """Split a token into (alphabetic core, trailing punctuation)."""
+    m = _PUNCT_RE.match(tok)
+    return (m.group(1), m.group(2)) if m else (tok, "")
+
+
+def _normalize_body(body: str) -> str:
+    """Stage 2 normalization: structural fixes + vocabulary-guided token repair.
+
+    Structural fixes:
+      - Orphaned closing paren with no matching open
+      - Truncated bonus clause (open paren with no close)
+      - Double-dot instead of ellipsis  (.. → ...)
+      - Trailing comma instead of period
+
+    Token repair (edit distance ≤ 1 against _VOCAB):
+      - Skips tokens already in _VOCAB (they are correct)
+      - Merges adjacent tokens when BOTH are out-of-vocab (handles space-insertion
+        OCR errors, e.g. "att ck" → "attck" → "attack")
+      - Falls back to fixing individual tokens
+        (e.g. "heale" → "healed", "himsel" → "himself")
+      - Trailing punctuation is stripped before lookup and reattached after
     """
-    variables = {}
-    corrected_parts = []
-    anchor_scores = []
-    pos = 0
+    # Structural fixes
+    if body.endswith(")") and "(" not in body:
+        body = body[:-1].rstrip()
+    # Strip trailing bonus-fragment words left after orphaned ) removal
+    # e.g. "... hitpoints. Weakness" → "... hitpoints."
+    body = re.sub(r'\.\s+\w[\w\s]*$', '.', body)
+    body = re.sub(r'\s+\([^)]*$', '', body)
+    body = re.sub(r'\.\.(?!\.)', '...', body)
+    # "potions. ." → "potions..." (OCR split ellipsis into `. .`)
+    body = re.sub(r'\.\s+\.$', '...', body)
+    if body.endswith(","):
+        body = body[:-1] + "."
 
+    # Token-level repair
+    tokens = [t for t in body.split(' ') if t]
+    result: list[str] = []
     i = 0
-    while i < len(segments):
-        seg = segments[i]
+    while i < len(tokens):
+        tok = tokens[i]
+        core, suffix = _split_punct(tok)
 
-        if seg[0] == "fixed":
-            anchor = seg[1]
+        if not core:
+            result.append(tok)
+            i += 1
+            continue
 
-            # Search window: current pos + reasonable slack
-            search_end = min(len(body), pos + len(anchor) + 12)
+        # Only attempt merge/fix if this token is not already a valid vocab word
+        if core not in _VOCAB:
+            # Try merging with next token — but only if next is also out-of-vocab
+            if i + 1 < len(tokens):
+                nxt_core, nxt_suffix = _split_punct(tokens[i + 1])
+                if nxt_core and nxt_core not in _VOCAB:
+                    merged_core = core + nxt_core
+                    fixed = _closest_vocab(merged_core)
+                    if fixed is not None:
+                        result.append(fixed + nxt_suffix)
+                        i += 2
+                        continue
 
-            result = _find_anchor(body, anchor, pos, search_end)
-            if result is None:
-                return None
+            # Fix the individual token
+            fixed = _closest_vocab(core)
+            if fixed is not None and fixed != core:
+                tok = fixed + suffix
 
-            match_start, match_end, score = result
-            anchor_scores.append(score)
-
-            # If there's a gap between pos and match_start, that's unexpected
-            # for a fixed segment at the start — but could be a preceding var
-            # that was already handled. Just skip any whitespace.
-            if i == 0 and match_start > pos:
-                # First segment must start near the beginning
-                if match_start > 3:
-                    return None
-
-            corrected_parts.append(anchor)
-            pos = match_end
-
-        elif seg[0] == "var":
-            var_name = seg[1]
-            var_type = seg[2]
-
-            # Find the next fixed anchor to know where this variable ends
-            next_anchor = None
-            next_i = None
-            for j in range(i + 1, len(segments)):
-                if segments[j][0] == "fixed":
-                    next_anchor = segments[j][1]
-                    next_i = j
-                    break
-
-            if next_anchor is not None:
-                # Find where the next anchor starts
-                # Search from current pos, with enough room for variable content
-                search_end = len(body)
-                result = _find_anchor(body, next_anchor, pos, search_end)
-
-                if result is None and next_i == len(segments) - 1 and len(next_anchor) <= 3:
-                    # Last anchor is short (e.g. "." or "...") and missing —
-                    # treat var as consuming everything, append the anchor anyway
-                    var_text = body[pos:]
-                    pos = len(body)
-                    corrected_parts_anchor = next_anchor
-                    i = next_i
-                elif result is None:
-                    return None
-                else:
-                    na_start, na_end, na_score = result
-                    var_text = body[pos:na_start]
-
-                    # Consume the next anchor too (skip it in the main loop)
-                    anchor_scores.append(na_score)
-                    corrected_parts_anchor = next_anchor
-                    pos = na_end
-                    i = next_i  # will be incremented at end of loop
-            else:
-                # Last segment — take everything remaining
-                var_text = body[pos:]
-                pos = len(body)
-
-            # Process the variable
-            var_text_stripped = var_text.strip()
-
-            if var_type == "number":
-                # Fix common OCR misreads before extracting digits
-                num_text = var_text_stripped
-                num_text = num_text.replace("S", "5").replace("O", "0").replace("l", "1")
-                digits = re.sub(r"\D", "", num_text)
-                if not digits:
-                    return None
-                variables[var_name] = int(digits)
-                corrected_parts.append(str(int(digits)))
-            elif var_type == "flag":
-                is_present = _similarity(var_text_stripped, "critical") > 0.5 if var_text_stripped else False
-                variables[var_name] = is_present
-                if is_present:
-                    corrected_parts.append("critical ")
-            elif var_type == "text":
-                if not var_text_stripped:
-                    return None
-                variables[var_name] = var_text_stripped
-                corrected_parts.append(var_text_stripped)
-
-            if next_anchor is not None:
-                corrected_parts.append(corrected_parts_anchor)
-
+        result.append(tok)
         i += 1
 
-    # Check we consumed most of the body (allow a few trailing chars)
-    if pos < len(body) - 3:
-        return None
-
-    avg_score = sum(anchor_scores) / len(anchor_scores) if anchor_scores else 0.0
-    corrected = "".join(corrected_parts)
-    return variables, corrected, avg_score
+    out = ' '.join(result)
+    # Collapse space before trailing period (e.g. "attack ." → "attack.")
+    out = re.sub(r'\s+\.$', '.', out)
+    return out
 
 
-def is_garbled(text: str) -> bool:
-    """Detect lines that are too corrupted to be useful."""
-    m = re.match(r"^(\d{1,2}):(\d{2})\s", text)
+# ---------------------------------------------------------------------------
+# Timestamp parsing
+# ---------------------------------------------------------------------------
+
+_TS_RE = re.compile(r'^(\d{1,2}:\d{2}(?::\d{2})?)\s+(.+)$', re.DOTALL)
+
+
+_SPLIT_SECS_RE = re.compile(r'^(\d{1,2}:\d{2}):\s+(\d{1,2})\s')
+
+
+def _parse_timestamp(text: str) -> tuple[str, str] | None:
+    """Split 'HH:MM[:SS] body' into (normalised_timestamp, body), or None."""
+    # Recover space-split seconds before main parse: "01:06: 3 body" → "01:06:03 body"
+    text = _SPLIT_SECS_RE.sub(lambda m: f"{m.group(1)}:{m.group(2).zfill(2)} ", text)
+    m = _TS_RE.match(text)
     if not m:
-        return True
-    hour, minute = int(m.group(1)), int(m.group(2))
-    if hour > 23 or minute > 59:
-        return True
-    timestamp_end = m.end()
-    if ":" in text[timestamp_end:]:
-        return True
-    alpha = [c for c in text if c.isalpha()]
-    if alpha:
-        upper_ratio = sum(1 for c in alpha if c.isupper()) / len(alpha)
-        if upper_ratio > 0.6 and len(alpha) > 20:
-            return True
-    return False
+        return None
+    ts, body = m.group(1), m.group(2).strip()
 
+    # Recover orphaned seconds: "23:12 09 A lion..." -> "23:12:09 A lion..."
+    if len(ts) <= 5:
+        sec = re.match(r'^(\d{2})\s(.+)$', body, re.DOTALL)
+        if sec and int(sec.group(1)) <= 59:
+            ts += ':' + sec.group(1)
+            body = sec.group(2)
+
+    # Zero-pad single-digit hour: "8:11" -> "08:11"
+    if len(ts.split(':')[0]) == 1:
+        ts = '0' + ts
+
+    return ts, body
+
+
+# ---------------------------------------------------------------------------
+# Bonus suffix stripping
+# ---------------------------------------------------------------------------
+
+# Matches a trailing parenthesised clause, e.g.:
+#   (active prey bonus)
+#   (increased damage by Expose Weakness)
+#   (active prey bonus, increased damage by Expose Weakness)
+#   (-10% damage reduction by Sap Strength)
+_BONUS_RE = re.compile(r'\s*(\([^)]+\))(\.?)\s*$')
+
+
+def _strip_bonus(body: str) -> tuple[str, str | None]:
+    """Remove trailing (bonus) from body. Returns (clean_body, bonus_or_None).
+
+    Handles both:
+      "... your attack. (active prey bonus)"   -> "... your attack."
+      "... experience points (active prey bonus)." -> "... experience points."
+    """
+    m = _BONUS_RE.search(body)
+    if m:
+        clean = body[:m.start()]
+        if m.group(2):   # period was after the bonus — reattach it
+            clean += '.'
+        return clean, m.group(1)
+    return body, None
+
+
+# ---------------------------------------------------------------------------
+# Template definitions
+# ---------------------------------------------------------------------------
+#
+# Each entry: (type_name, regex, extra_fields)
+#   type_name   – string key for the 'type' field in the result
+#   regex       – compiled pattern; named groups become fields
+#   extra_fields – dict merged into the result (e.g. {"critical": True})
+#
+# Integer fields (amount, count, from_level, to_level) are cast to int.
+# Templates are tried in order; first match wins.
+#
+# Key disambiguation rules:
+#   - "You lose …"              → affects you  (damage_taken*)
+#   - "You gained …"            → affects you  (mana_gained / experience_gained)
+#   - "An? [lowercase] loses …" → creature is the target (damage_dealt*)
+#   - "… attack by An? [lower]" → creature is the attacker, named entity is target
+#   - "… attack by [UPPER]"     → named player is the attacker
+# ---------------------------------------------------------------------------
+
+_INT_FIELDS = {"amount", "count", "from_level", "to_level"}
+
+_TEMPLATES: list[tuple[str, re.Pattern, dict]] = [
+
+    # ── Damage dealt by YOU ───────────────────────────────────────────────
+
+    # "A frazzlemaw loses 42 hitpoints due to your attack."
+    ("damage_dealt",
+     re.compile(r'^A(?:n)? (?P<creature>.+?) loses (?P<amount>\d+) hitpoints? due to your attack\.$'),
+     {"critical": False}),
+
+    # "A frazzlemaw loses 42 hitpoints due to your critical attack."
+    ("damage_dealt",
+     re.compile(r'^A(?:n)? (?P<creature>.+?) loses (?P<amount>\d+) hitpoints? due to your critical attack\.$'),
+     {"critical": True}),
+
+    # ── Damage dealt by a PARTY MEMBER ───────────────────────────────────
+    # Creature starts lowercase after article; player starts uppercase (no article).
+
+    # "A demon outcast loses 812 hitpoints due to an attack by The Trooper."
+    ("damage_dealt_by_player",
+     re.compile(r'^A(?:n)? (?P<creature>[a-z].+?) loses (?P<amount>\d+) hitpoints? due to an attack by (?P<player>[A-Z].+?)\.$'),
+     {"critical": False}),
+
+    # "A demon outcast loses 812 hitpoints due to a critical attack by The Trooper."
+    ("damage_dealt_by_player",
+     re.compile(r'^A(?:n)? (?P<creature>[a-z].+?) loses (?P<amount>\d+) hitpoints? due to a critical attack by (?P<player>[A-Z].+?)\.$'),
+     {"critical": True}),
+
+    # ── Damage taken by YOU ───────────────────────────────────────────────
+
+    # "You lose 21 hitpoints due to an attack by a choking fear."
+    ("damage_taken",
+     re.compile(r'^You lose (?P<amount>\d+) hitpoints? due to an attack by a(?:n)? (?P<creature>.+?)\.$'),
+     {}),
+
+    # "You lose 30 hitpoints."
+    ("damage_taken_no_source",
+     re.compile(r'^You lose (?P<amount>\d+) hitpoints?\.$'),
+     {}),
+
+    # ── Damage taken by a PARTY MEMBER ───────────────────────────────────
+    # "… attack by a/an [lowercase creature]" → creature hit the named player.
+
+    # "The Trooper loses 63 hitpoints due to an attack by a demon outcast."
+    ("damage_taken_by_player",
+     re.compile(r'^(?P<player>.+?) loses (?P<amount>\d+) hitpoints? due to an attack by a(?:n)? (?P<creature>[a-z].+?)\.$'),
+     {}),
+
+    # "The Trooper loses 20 hitpoints."  (entity type needs resolution elsewhere)
+    ("entity_damage_no_source",
+     re.compile(r'^(?P<entity>.+?) loses (?P<amount>\d+) hitpoints?\.$'),
+     {}),
+
+    # ── Mana ──────────────────────────────────────────────────────────────
+
+    # "You lose 15 mana due to an attack by a demon outcast."
+    ("mana_drain",
+     re.compile(r'^You lose (?P<amount>\d+) mana due to an attack by a(?:n)? (?P<creature>.+?)\.$'),
+     {}),
+
+    # "You lose 15 mana."
+    ("mana_loss",
+     re.compile(r'^You lose (?P<amount>\d+) mana\.$'),
+     {}),
+
+    # ── Healing ───────────────────────────────────────────────────────────
+
+    # "You healed yourself for 150 hitpoints."
+    ("self_heal",
+     re.compile(r'^You healed yourself for (?P<amount>\d+) hitpoints?\.$'),
+     {}),
+
+    # "You were healed for 150 hitpoints."
+    ("passive_heal",
+     re.compile(r'^You were healed for (?P<amount>\d+) hitpoints?\.$'),
+     {}),
+
+    # "You heal The Trooper for 150 hitpoints."
+    ("heal_other",
+     re.compile(r'^You heal (?P<player>.+?) for (?P<amount>\d+) hitpoints?\.$'),
+     {}),
+
+    # "The Trooper healed himself for 386 hitpoints."
+    ("player_self_heal",
+     re.compile(r'^(?P<player>.+?) healed h(?:im|er)self for (?P<amount>\d+) hitpoints?\.$'),
+     {}),
+
+    # "The Trooper was healed for 40 hitpoints."
+    ("player_passive_heal",
+     re.compile(r'^(?P<player>.+?) was healed for (?P<amount>\d+) hitpoints?\.$'),
+     {}),
+
+    # "A demon outcast healed itself for 210 hitpoints."
+    ("creature_heal",
+     re.compile(r'^A(?:n)? (?P<creature>.+?) healed itself for (?P<amount>\d+) hitpoints?\.$'),
+     {}),
+
+    # ── Experience ────────────────────────────────────────────────────────
+
+    # "You gained 1000 experience points."
+    ("experience_gained",
+     re.compile(r'^You gained (?P<amount>\d+) experience points\.$'),
+     {}),
+
+    # "The Trooper gained 1000 experience points."
+    ("player_experience",
+     re.compile(r'^(?P<player>.+?) gained (?P<amount>\d+) experience points\.$'),
+     {}),
+
+    # ── Mana gained ───────────────────────────────────────────────────────
+
+    # "You gained 200 mana."  — must come after experience_gained (different ending)
+    ("mana_gained",
+     re.compile(r'^You gained (?P<amount>\d+) mana\.$'),
+     {}),
+
+    # ── Item use ──────────────────────────────────────────────────────────
+
+    # "Using one of 40 brown mushrooms..."
+    ("item_use",
+     re.compile(r'^Using one of (?P<count>\d+) (?P<item>.+?)\.{1,3}$'),
+     {}),
+
+    # ── Status / events ───────────────────────────────────────────────────
+
+    ("poisoned",
+     re.compile(r'^You are poisoned\.$'),
+     {}),
+
+    ("level_up",
+     re.compile(r'^You advanced from Level (?P<from_level>\d+) to Level (?P<to_level>\d+)\.$'),
+     {}),
+]
+
+
+# ---------------------------------------------------------------------------
+# match_line
+# ---------------------------------------------------------------------------
 
 def match_line(raw_text: str) -> dict | None:
-    """Try to match a log line against known templates.
+    """Try to match a raw log line against known templates.
 
-    Returns a dict with type, raw, corrected, game_time, and extracted fields,
-    or None if no template matches.
+    Returns a dict with at minimum:
+        type, raw, game_time, bonus
+    Plus any named capture groups (amount as int, creature, player, etc.)
+    Returns None if the line has no valid timestamp or matches no template.
     """
-    if is_garbled(raw_text):
+    parsed = _parse_timestamp(raw_text.strip())
+    if parsed is None:
+        return None
+    game_time, body = parsed
+
+    # Normalise common OCR artifacts
+    body = body.replace('{', '(').replace('}', ')')
+
+    # Strip trailing bonus suffix before matching
+    clean_body, bonus = _strip_bonus(body)
+
+    def _try_match(b: str) -> dict | None:
+        for type_name, pattern, extra in _TEMPLATES:
+            m = pattern.match(b)
+            if m:
+                fields = m.groupdict()
+                for key in _INT_FIELDS:
+                    if key in fields:
+                        fields[key] = int(fields[key])
+                return {
+                    "type": type_name,
+                    "raw": raw_text,
+                    "game_time": game_time,
+                    "bonus": bonus,
+                    **extra,
+                    **fields,
+                }
         return None
 
-    m = re.match(r"^(\d{1,2}:\d{2})\s(.+)$", raw_text)
-    if not m:
-        return None
+    # Stage 1: exact match
+    result = _try_match(clean_body)
+    if result:
+        return result
 
-    game_time = m.group(1)
-    # Zero-pad single-digit hours (e.g. "8:11" -> "08:11")
-    if len(game_time) == 4:
-        game_time = "0" + game_time
-    body = m.group(2)
-
-    # Normalize OCR artifacts: { -> (, } -> )
-    body = body.replace("{", "(").replace("}", ")")
-
-    # Strip trailing OCR garbage (junk from adjacent UI elements)
-    # Looks for a sentence-ending (. or ...) optionally followed by a bonus
-    # in parens, then any trailing junk that doesn't look like real text
-    garbage = re.match(
-        r"^(.*\.{1,3}\s*(?:\([^)]+\))?)\s+\S.*$", body
-    )
-    if garbage:
-        clean_part = garbage.group(1)
-        leftover = body[len(clean_part):]
-        # Strip if leftover is short and either: low alpha ratio, or ALL CAPS
-        leftover_stripped = leftover.strip()
-        alpha = sum(c.isalpha() for c in leftover_stripped)
-        is_all_caps = leftover_stripped == leftover_stripped.upper() and alpha > 0
-        if len(leftover_stripped) <= 30 and (alpha == 0 or alpha / len(leftover_stripped) < 0.5 or is_all_caps):
-            body = clean_part
-
-    # Extract trailing bonus suffix like (increased damage by Expose Weakness)
-    bonus = None
-    bonus_match = re.search(r"\s*(\([^)]+\))\s*$", body)
-    if bonus_match:
-        bonus = bonus_match.group(1)
-        body_stripped = body[:bonus_match.start()]
-    else:
-        body_stripped = body
-
-    body_lower = body.lower()
-
-    # Try matching with bonus stripped first, then without stripping
-    best_result = None
-    best_score = 0.0
-    matched_bonus = None
-
-    for try_body, try_bonus in [(body_stripped, bonus), (body, None)]:
-        for name, segments, keywords in _TEMPLATES_WITH_KEYWORDS:
-            # Quick keyword pre-filter
-            if not all(kw in body_lower for kw in keywords):
-                continue
-            result = _try_match(try_body, segments)
-            if result is not None:
-                variables, corrected_body, avg_score = result
-                if avg_score > best_score:
-                    best_score = avg_score
-                    best_result = (name, variables, corrected_body)
-                    matched_bonus = try_bonus
-                    # Early exit on high-confidence match
-                    if best_score > 0.85:
-                        break
-        if best_score > 0.85:
-            break
-
-    if best_result is not None and best_score >= 0.5:
-        name, variables, corrected_body = best_result
-        if matched_bonus:
-            corrected_body += f" {matched_bonus}"
-            variables["bonus"] = matched_bonus
-
-        # Strip OCR-garbled article prefix from creature names
-        # e.g. "A demon outcast", "& demon outcast", "4 frazzlemaw", "An energy elemental"
-        if "creature" in variables:
-            creature = variables["creature"]
-            creature = re.sub(r"^[A&@4]\s+", "", creature)
-            creature = re.sub(r"^[Aa]n?\s+", "", creature)
-            variables["creature"] = creature
-
-        return {
-            "type": name,
-            "raw": raw_text,
-            "corrected": f"{game_time} {corrected_body}",
-            "game_time": game_time,
-            **variables,
-        }
+    # Stage 2: normalize OCR artifacts and retry
+    norm_body = _normalize_body(clean_body)
+    if norm_body != clean_body:
+        norm_body, bonus2 = _strip_bonus(norm_body)
+        result = _try_match(norm_body)
+        if result:
+            if bonus is None and bonus2 is not None:
+                result["bonus"] = bonus2
+            return result
 
     return None
