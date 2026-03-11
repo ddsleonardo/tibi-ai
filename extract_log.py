@@ -180,7 +180,6 @@ def extract_frames(
     start: float = 0,
     end: float | None = None,
     diff_threshold: float = 5.0,
-    debug: bool = False,
     save_frames: bool = False,
 ) -> list[tuple]:
     """Scan video for log changes, detect overlap, and save crops to disk.
@@ -228,11 +227,6 @@ def extract_frames(
         cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
     print(f"Processing frames {start_frame} to {end_frame} ({start:.0f}s to {end_frame / fps:.0f}s)")
 
-    debug_dir = None
-    if debug:
-        debug_dir = output_dir / "debug_frames"
-        debug_dir.mkdir(exist_ok=True)
-
     manifest = []
     prev_crop_small = None
     prev_crop_gray = None
@@ -265,9 +259,6 @@ def extract_frames(
 
             if frames_dir is not None:
                 cv2.imwrite(str(frames_dir / f"{frame_number:06d}.png"), crop)
-
-            if debug_dir is not None:
-                cv2.imwrite(str(debug_dir / f"frame_{frame_number:06d}.png"), crop)
 
             prev_crop_gray = crop_gray
         else:
@@ -350,8 +341,6 @@ def main():
                         help="End time in seconds (default: end of video)")
     parser.add_argument("--clean", action="store_true",
                         help="Delete previous output directory before running")
-    parser.add_argument("--debug", action="store_true",
-                        help="Save every changed frame as a snapshot")
     parser.add_argument("--diff-threshold", type=float, default=5.0,
                         help="Mean pixel difference threshold to trigger processing (default: 5.0)")
     parser.add_argument("--workers", type=int, default=None,
@@ -380,7 +369,6 @@ def main():
         start=args.start,
         end=args.end,
         diff_threshold=args.diff_threshold,
-        debug=args.debug,
         save_frames=args.save_frames,
     )
 
