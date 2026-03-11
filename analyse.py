@@ -488,7 +488,13 @@ def main():
         print("No damage entries found.")
         return
 
-    print(f"Damage log: {len(df)} hits, {df['attack_id'].nunique()} attacks\n")
+    kills = df[df["kill"]]["creature"].value_counts()
+    total_kills = kills.sum()
+    print(f"Damage log: {len(df)} hits, {df['attack_id'].nunique()} attacks, {total_kills} kills\n")
+    print("Creatures killed:")
+    for creature, count in kills.items():
+        print(f"  {creature}: {count}")
+    print()
 
     for player, pdf in df.groupby("player"):
         total = pdf["amount"].sum()
