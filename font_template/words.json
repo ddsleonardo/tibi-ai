@@ -136,5 +136,23 @@
     "width": 139,
     "height": 11,
     "source": "sample_002799.png"
+  },
+  "Using one of": {
+    "file": "words/Using_one_of.png",
+    "width": 81,
+    "height": 11,
+    "source": "sample_003424.png"
+  },
+  "potions...": {
+    "file": "words/potionsdotdotdot.png",
+    "width": 59,
+    "height": 11,
+    "source": "sample_003424.png"
+  },
+  "runes...": {
+    "file": "words/runesdotdotdot.png",
+    "width": 48,
+    "height": 11,
+    "source": "sample_003424.png"
   }
 }
