@@ -26,6 +26,7 @@ BG_TEMPLATE = Path("font_template/bg_template.png")
 GAME_LINE_STRIDE = 13     # 11 content + 2 gap
 GLYPH_HEIGHT = 11
 MIN_SPACE_GAP = 3         # gap >= 3 px = word space
+MAX_GAP_FILL = 15         # gaps wider than this are not filled (real space or multi-char miss)
 BRIGHTNESS_THRESHOLD = 80
 MATCH_THRESHOLD = 0.90      # minimum score for single-char glyphs
 WORD_MATCH_THRESHOLD = 0.85 # minimum score for word-level glyphs (lower = more tolerant of noise)
@@ -232,18 +233,21 @@ def ocr_line(bw_line: np.ndarray,
     # Phase 2: char glyphs, skipping occupied regions
     # ------------------------------------------------------------------
     candidates: list[tuple[int, int, str, float]] = []
+    glyph_results: list[tuple[int, str, np.ndarray]] = []  # (gw, char, full_row)
 
     for char, glyph_f in glyphs:
         gh, gw = glyph_f.shape
         if gw > line_w or gh > line_h:
             continue
         result = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)
-        for x in np.where(result[0] >= MATCH_THRESHOLD)[0]:
+        row = result[0]
+        glyph_results.append((gw, char, row))
+        for x in np.where(row >= MATCH_THRESHOLD)[0]:
             x_int = int(x)
             x_end = x_int + gw
             if any(x_int < o[1] and x_end > o[0] for o in occupied):
                 continue
-            candidates.append((x_int, gw, char, float(result[0, x])))
+            candidates.append((x_int, gw, char, float(row[x])))
 
     char_selected: list[tuple[int, int, str]] = []
     if candidates:
@@ -264,11 +268,41 @@ def ocr_line(bw_line: np.ndarray,
             occupied_until = x + gw
 
     # ------------------------------------------------------------------
-    # Merge + build text
+    # Merge + gap filling
     # ------------------------------------------------------------------
     all_tokens = sorted(word_selected + char_selected, key=lambda t: t[0])
     if not all_tokens:
         return "", -1
+
+    # Fill false spaces: gaps with white pixels but no matched glyph.
+    # Re-use stored result rows to find the best char (below threshold) that fits.
+    filled = list(all_tokens)
+    i = 0
+    while i < len(filled) - 1:
+        prev_x, prev_gw, _ = filled[i]
+        curr_x = filled[i + 1][0]
+        gap_start = prev_x + prev_gw
+        gap_end = curr_x
+        gap_size = gap_end - gap_start
+        if MIN_SPACE_GAP <= gap_size <= MAX_GAP_FILL and np.any(line_f[:, gap_start:gap_end] > 0):
+            best_score = -1.0
+            best_match: tuple[int, int, str] | None = None
+            for gw, char, row in glyph_results:
+                x_lo = gap_start
+                x_hi = gap_end - gw
+                if x_lo > x_hi or x_hi >= len(row):
+                    continue
+                sub = row[x_lo : x_hi + 1]
+                idx = int(np.argmax(sub))
+                score = float(sub[idx])
+                if score > best_score:
+                    best_score = score
+                    best_match = (x_lo + idx, gw, char)
+            if best_match is not None:
+                filled.insert(i + 1, best_match)
+                continue  # re-check gap before newly inserted token
+        i += 1
+    all_tokens = filled
 
     parts = []
     for i, (x, gw, text) in enumerate(all_tokens):
