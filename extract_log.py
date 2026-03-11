@@ -335,9 +335,6 @@ def main():
     ocr_elapsed = time.time() - t_ocr
     print(f"  OCR complete in {ocr_elapsed:.1f}s")
 
-    # Clean up temp crops
-    shutil.rmtree(crops_dir)
-
     # ── Assemble results ──
     log_entries = assemble_entries(job_manifest, ocr_results)
 
