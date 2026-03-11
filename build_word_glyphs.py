@@ -156,13 +156,17 @@ def find_phrase_bounds(
 
 
 def phrase_to_filename(phrase: str) -> str:
-    return (
+    name = (
         phrase.replace(" ", "_")
               .replace(":", "colon")
-              .replace("(", "")
-              .replace(")", "")
+              .replace("(", "open")
+              .replace(")", "close")
               .replace("'", "")
-    ) + ".png"
+              .replace(".", "dot")
+    )
+    # Avoid leading dots (hidden files on Unix)
+    name = name.lstrip("_")
+    return name + ".png"
 
 
 # ---------------------------------------------------------------------------

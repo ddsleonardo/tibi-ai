@@ -90,13 +90,13 @@
     "source": "sample_002654.png"
   },
   "attack. (": {
-    "file": "words/attack._.png",
+    "file": "words/attack_dot_open.png",
     "width": 54,
     "height": 11,
     "source": "sample_002844.png"
   },
   ". (": {
-    "file": "words/._.png",
+    "file": "words/dot_open.png",
     "width": 13,
     "height": 11,
     "source": "sample_002844.png"
