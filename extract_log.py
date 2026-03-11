@@ -181,11 +181,16 @@ def extract_frames(
     end: float | None = None,
     diff_threshold: float = 5.0,
     debug: bool = False,
+    save_frames: bool = False,
 ) -> list[tuple]:
-    """Scan video for log changes and save full crops to disk.
+    """Scan video for log changes, detect overlap, and save crops to disk.
 
     Skips scanning if _crops/manifest.json already exists.
-    Returns manifest: [(frame_number, timestamp, crop_path), ...]
+
+    When save_frames=True, the full (pre-overlap) crop is also saved to
+    _frames/{frame:06d}.png alongside the overlap-cropped version.
+
+    Returns manifest: [(frame_number, shift, timestamp, crop_path), ...]
     """
     crops_dir = output_dir / "_crops"
     manifest_path = crops_dir / "manifest.json"
@@ -197,8 +202,16 @@ def extract_frames(
 
     crops_dir.mkdir(parents=True, exist_ok=True)
 
+    frames_dir = None
+    if save_frames:
+        frames_dir = output_dir / "_frames"
+        frames_dir.mkdir(exist_ok=True)
+
     cal = load_calibration(calibration_path)
     log_region = cal["server_log"]
+
+    bg = load_bg_template()
+    bg_gray = cv2.cvtColor(bg, cv2.COLOR_BGR2GRAY)
 
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
@@ -222,6 +235,7 @@ def extract_frames(
 
     manifest = []
     prev_crop_small = None
+    prev_crop_gray = None
     frame_number = start_frame
     t_start = time.time()
 
@@ -235,13 +249,29 @@ def extract_frames(
         crop_small = downscale_gray(crop)
 
         if prev_crop_small is None or frames_differ(crop_small, prev_crop_small, diff_threshold):
+            crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+            h = crop_gray.shape[0]
+
+            shift = None
+            if prev_crop_gray is not None:
+                shift = find_overlap(prev_crop_gray, crop_gray, bg_gray)
+
+            ocr_crop_img = crop[h - shift:, :] if shift is not None else crop
+
             timestamp = format_timestamp(frame_number, fps)
             crop_path = str(crops_dir / f"{frame_number:06d}.png")
-            cv2.imwrite(crop_path, crop)  # save full crop — no overlap applied yet
-            manifest.append((frame_number, timestamp, crop_path))
+            cv2.imwrite(crop_path, ocr_crop_img)
+            manifest.append((frame_number, shift, timestamp, crop_path))
+
+            if frames_dir is not None:
+                cv2.imwrite(str(frames_dir / f"{frame_number:06d}.png"), crop)
 
             if debug_dir is not None:
                 cv2.imwrite(str(debug_dir / f"frame_{frame_number:06d}.png"), crop)
+
+            prev_crop_gray = crop_gray
+        else:
+            prev_crop_gray = None
 
         prev_crop_small = crop_small
         frame_number += 1
@@ -269,49 +299,25 @@ def ocr_frames(
     manifest: list[tuple],
     glyphs: list,
     bg,
-    bg_gray,
     workers: int | None = None,
 ) -> tuple[list, list]:
-    """Detect overlap between consecutive crops and OCR new content in parallel.
+    """OCR all crops from the manifest in parallel.
 
-    Returns (job_manifest, ocr_results) where job_manifest entries are
-    (frame_number, shift, timestamp, crop_path) for use by assemble_entries.
+    Returns (manifest, ocr_results) for use by assemble_entries.
     """
-    # Sequential overlap pass: load consecutive crops, compute shifts
-    print("Phase 2a: Computing overlaps...")
-    job_manifest = []  # (frame_num, shift, timestamp, crop_path)
-    ocr_inputs = []    # numpy arrays to OCR (overlap-cropped)
-
-    prev_crop_gray = None
-    for frame_num, timestamp, crop_path in manifest:
-        crop = cv2.imread(crop_path)
-        if crop is None:
-            continue
-        crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-        h = crop_gray.shape[0]
-
-        shift = None
-        if prev_crop_gray is not None:
-            shift = find_overlap(prev_crop_gray, crop_gray, bg_gray)
-
-        ocr_input = crop[h - shift:, :] if shift is not None else crop
-        job_manifest.append((frame_num, shift, timestamp, crop_path))
-        ocr_inputs.append(ocr_input)
-
-        prev_crop_gray = crop_gray
-
-    # Parallel OCR pass
     n_workers = workers or cpu_count()
-    total_jobs = len(job_manifest)
-    print(f"Phase 2b: OCR on {total_jobs} crops across {n_workers} workers...")
+    total_jobs = len(manifest)
+    print(f"Phase 2: OCR on {total_jobs} crops across {n_workers} workers...")
     t_ocr = time.time()
 
     ocr_results = [None] * total_jobs
     completed = 0
 
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
-        futures = {pool.submit(ocr_job, ocr_inputs[i], glyphs, bg): i
-                   for i in range(total_jobs)}
+        futures = {}
+        for idx, (*_, crop_path) in enumerate(manifest):
+            crop = cv2.imread(crop_path)
+            futures[pool.submit(ocr_job, crop, glyphs, bg)] = idx
 
         for future in as_completed(futures):
             idx = futures[future]
@@ -325,7 +331,7 @@ def ocr_frames(
                       f"— {elapsed:.0f}s elapsed — ~{eta:.0f}s remaining")
 
     print(f"  OCR complete in {time.time() - t_ocr:.1f}s")
-    return job_manifest, ocr_results
+    return manifest, ocr_results
 
 
 # ---------------------------------------------------------------------------
@@ -350,6 +356,8 @@ def main():
                         help="Mean pixel difference threshold to trigger processing (default: 5.0)")
     parser.add_argument("--workers", type=int, default=None,
                         help="Number of OCR worker processes (default: cpu_count)")
+    parser.add_argument("--save-frames", action="store_true",
+                        help="Also save the full (pre-overlap) crops to _frames/")
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
@@ -362,7 +370,6 @@ def main():
     print("Loading glyphs...")
     glyphs = prepare_glyphs()
     bg = load_bg_template()
-    bg_gray = cv2.cvtColor(bg, cv2.COLOR_BGR2GRAY)
 
     t_start = time.time()
 
@@ -374,13 +381,13 @@ def main():
         end=args.end,
         diff_threshold=args.diff_threshold,
         debug=args.debug,
+        save_frames=args.save_frames,
     )
 
     job_manifest, ocr_results = ocr_frames(
         manifest=manifest,
         glyphs=glyphs,
         bg=bg,
-        bg_gray=bg_gray,
         workers=args.workers,
     )
 
