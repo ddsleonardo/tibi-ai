@@ -112,5 +112,29 @@
     "width": 54,
     "height": 11,
     "source": "sample_007848.png"
+  },
+  "Expose Weakness": {
+    "file": "words/Expose_Weakness.png",
+    "width": 116,
+    "height": 11,
+    "source": "sample_002799.png"
+  },
+  "Expose": {
+    "file": "words/Expose.png",
+    "width": 46,
+    "height": 11,
+    "source": "sample_002799.png"
+  },
+  "Weakness": {
+    "file": "words/Weakness.png",
+    "width": 65,
+    "height": 11,
+    "source": "sample_002799.png"
+  },
+  "increased damage by": {
+    "file": "words/increased_damage_by.png",
+    "width": 139,
+    "height": 11,
+    "source": "sample_002799.png"
   }
 }
