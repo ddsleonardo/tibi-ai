@@ -260,7 +260,7 @@ RUNE_COLORS = {
 
 def plot_rune_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     """Box + strip plots of observed damage per rune × creature."""
-    rune_df = df[df["source"].notna()].copy()
+    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"]].copy()
     if rune_df.empty:
         print("  No rune hits to plot.")
         return
@@ -299,7 +299,7 @@ def plot_rune_damage(df: pd.DataFrame, plots_dir: Path) -> None:
 
 
 def plot_creature_healing(entries: list[dict], plots_dir: Path) -> None:
-    """Bar chart of total creature self-healing per creature."""
+    """Box + strip plots of creature self-healing per creature."""
     rows = [{"creature": e["creature"], "amount": e["amount"]}
             for e in entries if e["type"] == "creature_heal"]
     if not rows:
@@ -307,21 +307,24 @@ def plot_creature_healing(entries: list[dict], plots_dir: Path) -> None:
         return
 
     hdf = pd.DataFrame(rows)
-    summary = hdf.groupby("creature").agg(total=("amount", "sum"), hits=("amount", "count")).reset_index()
-    summary = summary.sort_values("total", ascending=False)
+    creatures = hdf.groupby("creature")["amount"].sum().sort_values(ascending=False).index.tolist()
 
-    fig, ax = plt.subplots(figsize=(max(6, len(summary) * 1.2), 5))
-    bars = ax.bar(summary["creature"], summary["total"], color=sns.color_palette("muted", len(summary)))
-    ax.set_title("Creature self-healing")
+    fig, ax = plt.subplots(figsize=(max(6, len(creatures) * 1.5), 5))
+    sns.boxplot(data=hdf, x="creature", y="amount", order=creatures,
+                hue="creature", palette="muted", legend=False, ax=ax, fliersize=0, width=0.5)
+    sns.stripplot(data=hdf, x="creature", y="amount", order=creatures,
+                  color="black", alpha=0.3, size=3, jitter=True, ax=ax)
+
+    ax.set_title("Creature self-healing per tick")
     ax.set_xlabel("")
-    ax.set_ylabel("Total HP healed")
+    ax.set_ylabel("HP healed")
     ax.tick_params(axis="x", rotation=20)
 
-    for bar, (_, row) in zip(bars, summary.iterrows()):
-        ax.text(bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + summary["total"].max() * 0.01,
-                f"{row['hits']} hits\navg {row['total'] / row['hits']:.0f}",
-                ha="center", va="bottom", fontsize=8)
+    for i, creature in enumerate(creatures):
+        csub = hdf[hdf["creature"] == creature]
+        ax.text(i, csub["amount"].max() * 1.02,
+                f"n={len(csub)}\nμ={csub['amount'].mean():.0f}",
+                ha="center", va="bottom", fontsize=7)
 
     plt.tight_layout()
     path = plots_dir / "creature_healing.png"
@@ -331,7 +334,7 @@ def plot_creature_healing(entries: list[dict], plots_dir: Path) -> None:
 
 
 def plot_mana_drain(entries: list[dict], plots_dir: Path) -> None:
-    """Grouped bar chart of mana drained per creature × victim."""
+    """Box + strip plots of mana drain per creature × victim."""
     rows = []
     for e in entries:
         if e["type"] == "mana_drain":
@@ -344,26 +347,29 @@ def plot_mana_drain(entries: list[dict], plots_dir: Path) -> None:
         return
 
     mdf = pd.DataFrame(rows)
-    summary = mdf.groupby(["creature", "victim"])["amount"].sum().reset_index()
-    creatures = sorted(summary["creature"].unique())
-    victims = sorted(summary["victim"].unique())
+    creatures = sorted(mdf["creature"].unique())
+    n = len(creatures)
 
-    x = np.arange(len(creatures))
-    width = 0.8 / len(victims)
-    palette = sns.color_palette("muted", len(victims))
+    fig, axes = plt.subplots(1, n, figsize=(max(6, n * 3), 5), squeeze=False)
+    fig.suptitle("Mana drained per event by creature", fontsize=13)
 
-    fig, ax = plt.subplots(figsize=(max(6, len(creatures) * 1.5), 5))
-    for i, victim in enumerate(victims):
-        vsub = summary[summary["victim"] == victim].set_index("creature")
-        vals = [vsub.loc[c, "amount"] if c in vsub.index else 0 for c in creatures]
-        offset = (i - len(victims) / 2 + 0.5) * width
-        ax.bar(x + offset, vals, width, label=victim, color=palette[i])
+    for ax, creature in zip(axes[0], creatures):
+        sub = mdf[mdf["creature"] == creature]
+        victims = sorted(sub["victim"].unique())
+        sns.boxplot(data=sub, x="victim", y="amount", order=victims,
+                    hue="victim", palette="muted", legend=False, ax=ax, fliersize=0, width=0.5)
+        sns.stripplot(data=sub, x="victim", y="amount", order=victims,
+                      color="black", alpha=0.4, size=3, jitter=True, ax=ax)
+        ax.set_title(creature, fontsize=10)
+        ax.set_xlabel("")
+        ax.set_ylabel("Mana drained" if ax == axes[0][0] else "")
+        ax.tick_params(axis="x", rotation=15)
+        for i, victim in enumerate(victims):
+            vsub = sub[sub["victim"] == victim]
+            ax.text(i, vsub["amount"].max() * 1.02,
+                    f"n={len(vsub)}\nμ={vsub['amount'].mean():.0f}",
+                    ha="center", va="bottom", fontsize=7)
 
-    ax.set_xticks(x)
-    ax.set_xticklabels(creatures, rotation=20, ha="right")
-    ax.set_title("Mana drained by creature")
-    ax.set_ylabel("Total mana drained")
-    ax.legend(title="Victim")
     plt.tight_layout()
     path = plots_dir / "mana_drain.png"
     plt.savefig(path, dpi=150, bbox_inches="tight")
@@ -372,41 +378,56 @@ def plot_mana_drain(entries: list[dict], plots_dir: Path) -> None:
 
 
 def plot_true_damage(df: pd.DataFrame, plots_dir: Path) -> None:
-    """Side-by-side box plots of observed vs true damage per rune."""
-    rune_df = df[df["source"].notna() & df["true_damage"].notna()].copy()
+    """Observed vs true damage per rune × creature (one subplot per rune)."""
+    rune_df = df[
+        df["source"].notna() &
+        ~df["source"].str.contains("bomb") &
+        ~df["kill"] &
+        df["true_damage"].notna()
+    ].copy()
     if rune_df.empty:
         print("  No true damage data to plot.")
         return
 
     runes = sorted(rune_df["source"].unique())
+    n = len(runes)
+    fig, axes = plt.subplots(1, n, figsize=(max(8, n * 6), 6), squeeze=False)
+    fig.suptitle("Observed vs true damage per rune × creature", fontsize=13, y=1.01)
 
-    # Melt into long form: one row per (hit, kind) where kind = observed/true
-    records = []
-    for _, row in rune_df.iterrows():
-        records.append({"rune": row["source"], "kind": "observed", "damage": row["amount"]})
-        records.append({"rune": row["source"], "kind": "true", "damage": row["true_damage"]})
-    long = pd.DataFrame(records)
+    KIND_PALETTE = {"observed": "#6baed6", "true": "#fd8d3c"}
 
-    fig, ax = plt.subplots(figsize=(max(8, len(runes) * 3), 6))
-    sns.boxplot(data=long, x="rune", y="damage", hue="kind",
-                order=runes, hue_order=["observed", "true"],
-                palette={"observed": "#6baed6", "true": "#fd8d3c"},
-                fliersize=0, ax=ax)
+    for ax, rune in zip(axes[0], runes):
+        sub = rune_df[rune_df["source"] == rune]
+        creatures = sorted(sub["creature"].unique())
 
-    # Annotate medians
-    for i, rune in enumerate(runes):
-        for j, kind in enumerate(["observed", "true"]):
-            sub = long[(long["rune"] == rune) & (long["kind"] == kind)]
-            med = sub["damage"].median()
-            offset = -0.2 + j * 0.4
-            ax.text(i + offset, med, f"{med:.0f}",
-                    ha="center", va="bottom", fontsize=7, color="black")
+        # Melt to long form for this rune
+        records = []
+        for _, row in sub.iterrows():
+            records.append({"creature": row["creature"], "kind": "observed", "damage": row["amount"]})
+            records.append({"creature": row["creature"], "kind": "true",     "damage": row["true_damage"]})
+        long = pd.DataFrame(records)
 
-    ax.set_title("Observed vs true damage per rune")
-    ax.set_xlabel("")
-    ax.set_ylabel("Damage")
-    ax.tick_params(axis="x", rotation=15)
-    ax.legend(title="")
+        sns.boxplot(data=long, x="creature", y="damage", hue="kind",
+                    order=creatures, hue_order=["observed", "true"],
+                    palette=KIND_PALETTE, fliersize=0, width=0.6, ax=ax)
+
+        # Annotate medians
+        n_creatures = len(creatures)
+        for i, creature in enumerate(creatures):
+            for j, kind in enumerate(["observed", "true"]):
+                csub = long[(long["creature"] == creature) & (long["kind"] == kind)]
+                med = csub["damage"].median()
+                # Box positions: within each x-group, observed is left, true is right
+                offset = -0.2 + j * 0.4
+                ax.text(i + offset, med, f"{med:.0f}",
+                        ha="center", va="bottom", fontsize=7)
+
+        ax.set_title(rune.title(), fontsize=11)
+        ax.set_xlabel("")
+        ax.set_ylabel("Damage" if ax == axes[0][0] else "")
+        ax.tick_params(axis="x", rotation=20)
+        ax.legend(title="", fontsize=8)
+
     plt.tight_layout()
     path = plots_dir / "true_damage.png"
     plt.savefig(path, dpi=150, bbox_inches="tight")
@@ -485,7 +506,7 @@ def main():
         print()
 
     # ── Resistances + true damage ──
-    rune_df = df[df["source"].notna()]
+    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"]]
     if not rune_df.empty:
         creatures_in_rune = set(rune_df["creature"].unique())
         cache_path = output_dir / "creature_resistances.json"
