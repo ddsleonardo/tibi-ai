@@ -376,6 +376,10 @@ def match_line(raw_text: str) -> dict | None:
     # Normalise common OCR artifacts
     body = body.replace('{', '(').replace('}', ')')
 
+    # Ensure body ends with a period (OCR sometimes drops it)
+    if not body.endswith('.'):
+        body += '.'
+
     # Strip trailing bonus suffix before matching
     clean_body, bonus = _strip_bonus(body)
 
