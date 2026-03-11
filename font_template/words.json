@@ -154,5 +154,11 @@
     "width": 48,
     "height": 11,
     "source": "sample_003424.png"
+  },
+  "mana": {
+    "file": "words/mana.png",
+    "width": 35,
+    "height": 11,
+    "source": "004641.png"
   }
 }

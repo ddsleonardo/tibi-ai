@@ -98,6 +98,8 @@ def _normalize_body(body: str) -> str:
     body = re.sub(r'\.\s+\.$', '...', body)
     if body.endswith(","):
         body = body[:-1] + "."
+    # "due to you attack" → "due to your attack" (OCR drops trailing 'r')
+    body = re.sub(r'(?<=due to )you\b', 'your', body)
 
     # Token-level repair
     tokens = [t for t in body.split(' ') if t]
@@ -284,6 +286,11 @@ _TEMPLATES: list[tuple[str, re.Pattern, dict]] = [
     # "You lose 15 mana."
     ("mana_loss",
      re.compile(r'^You lose (?P<amount>\d+) mana\.$'),
+     {}),
+
+    # "The Trooper loses 478 mana due to an attack by a hand of cursed fate."
+    ("player_mana_drain",
+     re.compile(r'^(?P<player>.+?) loses (?P<amount>\d+) mana due to an attack by a(?:n)? (?P<creature>[a-z].+?)\.$'),
      {}),
 
     # ── Healing ───────────────────────────────────────────────────────────
