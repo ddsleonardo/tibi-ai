@@ -51,7 +51,7 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
                 pending_frame = e["frame"]
 
         if e["type"] not in DAMAGE_TYPES:
-            if e["type"] == EXP_GAINED:
+            if e["type"] == EXP_GAINED and rows:
                 rows[-1]["kill"] = True
             continue
 

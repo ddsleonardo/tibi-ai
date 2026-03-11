@@ -389,6 +389,10 @@ def match_line(raw_text: str) -> dict | None:
     if not body.endswith('.'):
         body += '.'
 
+    # Close unclosed bonus paren (OCR sometimes misses the closing ')')
+    if body.count('(') > body.count(')'):
+        body = body[:-1] + ').'
+
     # Strip trailing bonus suffix before matching
     clean_body, bonus = _strip_bonus(body)
 
