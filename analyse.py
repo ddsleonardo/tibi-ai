@@ -9,6 +9,7 @@ import argparse
 import json
 import urllib.parse
 import urllib.request
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import matplotlib
@@ -123,6 +124,45 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
         })
 
     return pd.DataFrame(rows)
+
+
+def _normalise_players(df: pd.DataFrame, min_hits: int = 500) -> pd.DataFrame:
+    """Merge OCR variants of the same player name and drop low-hit players.
+
+    Uses fuzzy similarity (threshold 0.75) to group names. The canonical name
+    is the most frequent variant in each group. Players whose group has fewer
+    than min_hits total hits are mapped to None.
+    """
+    counts = df["player"].value_counts()
+    names = list(counts.index)
+
+    # Build groups: canonical -> [members]
+    groups: dict[str, list[str]] = {}
+    mapping: dict[str, str] = {}
+    for name in names:  # names sorted by frequency (most common first)
+        best, best_score = None, 0.0
+        for canonical in groups:
+            score = SequenceMatcher(None, name, canonical).ratio()
+            if score > best_score:
+                best_score = score
+                best = canonical
+        if best and best_score >= 0.75:
+            groups[best].append(name)
+            mapping[name] = best
+        else:
+            groups[name] = [name]
+            mapping[name] = name
+
+    # Drop groups below min_hits threshold
+    for canonical, members in groups.items():
+        total = sum(counts.get(m, 0) for m in members)
+        if total < min_hits:
+            for m in members:
+                mapping[m] = None  # type: ignore[assignment]
+
+    out = df.copy()
+    out["player"] = out["player"].map(mapping)
+    return out
 
 
 # ── Phase 2: TibiaWiki resistances ────────────────────────────────────────────
@@ -259,7 +299,7 @@ RUNE_COLORS = {
 
 
 def plot_rune_damage(df: pd.DataFrame, plots_dir: Path) -> None:
-    """Box + strip plots of observed damage per rune × creature."""
+    """Box plot of all rune damage per creature; critical hits shown as points."""
     rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"]].copy()
     if rune_df.empty:
         print("  No rune hits to plot.")
@@ -268,28 +308,26 @@ def plot_rune_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     runes = sorted(rune_df["source"].unique())
     n = len(runes)
     fig, axes = plt.subplots(1, n, figsize=(max(6 * n, 8), 6), squeeze=False)
-    fig.suptitle("Rune damage by creature", fontsize=14, y=1.01)
+    fig.suptitle("Rune damage by creature (critical hits as points)", fontsize=14, y=1.01)
 
     for ax, rune in zip(axes[0], runes):
         sub = rune_df[rune_df["source"] == rune]
+        crit_sub = sub[sub["critical"]]
         creatures = sorted(sub["creature"].unique())
         color = RUNE_COLORS.get(rune, "#888888")
 
         sns.boxplot(data=sub, x="creature", y="amount", order=creatures,
                     color=color, ax=ax, fliersize=0, width=0.5)
-        sns.stripplot(data=sub, x="creature", y="amount", order=creatures,
-                      color="black", alpha=0.3, size=3, jitter=True, ax=ax)
+        sns.stripplot(data=crit_sub, x="creature", y="amount", order=creatures,
+                      color="black", alpha=0.4, size=3, jitter=True, ax=ax)
 
         ax.set_title(rune.title(), fontsize=11)
         ax.set_xlabel("")
         ax.set_ylabel("Damage" if ax == axes[0][0] else "")
-        ax.tick_params(axis="x", rotation=20)
-
-        for i, creature in enumerate(creatures):
-            csub = sub[sub["creature"] == creature]
-            ax.text(i, csub["amount"].max() * 1.02,
-                    f"n={len(csub)}\nμ={csub['amount'].mean():.0f}",
-                    ha="center", va="bottom", fontsize=7)
+        tick_labels = [f"{c}\nn={len(sub[sub['creature']==c])}, μ={sub[sub['creature']==c]['amount'].mean():.0f}"
+                       for c in creatures]
+        ax.set_xticks(range(len(creatures)))
+        ax.set_xticklabels(tick_labels, fontsize=8)
 
     plt.tight_layout()
     path = plots_dir / "rune_damage.png"
@@ -318,13 +356,10 @@ def plot_creature_healing(entries: list[dict], plots_dir: Path) -> None:
     ax.set_title("Creature self-healing per tick")
     ax.set_xlabel("")
     ax.set_ylabel("HP healed")
-    ax.tick_params(axis="x", rotation=20)
-
-    for i, creature in enumerate(creatures):
-        csub = hdf[hdf["creature"] == creature]
-        ax.text(i, csub["amount"].max() * 1.02,
-                f"n={len(csub)}\nμ={csub['amount'].mean():.0f}",
-                ha="center", va="bottom", fontsize=7)
+    tick_labels = [f"{c}\nn={len(hdf[hdf['creature']==c])}, μ={hdf[hdf['creature']==c]['amount'].mean():.0f}"
+                   for c in creatures]
+    ax.set_xticks(range(len(creatures)))
+    ax.set_xticklabels(tick_labels, fontsize=8)
 
     plt.tight_layout()
     path = plots_dir / "creature_healing.png"
@@ -363,12 +398,10 @@ def plot_mana_drain(entries: list[dict], plots_dir: Path) -> None:
         ax.set_title(creature, fontsize=10)
         ax.set_xlabel("")
         ax.set_ylabel("Mana drained" if ax == axes[0][0] else "")
-        ax.tick_params(axis="x", rotation=15)
-        for i, victim in enumerate(victims):
-            vsub = sub[sub["victim"] == victim]
-            ax.text(i, vsub["amount"].max() * 1.02,
-                    f"n={len(vsub)}\nμ={vsub['amount'].mean():.0f}",
-                    ha="center", va="bottom", fontsize=7)
+        tick_labels = [f"{v}\nn={len(sub[sub['victim']==v])}, μ={sub[sub['victim']==v]['amount'].mean():.0f}"
+                       for v in victims]
+        ax.set_xticks(range(len(victims)))
+        ax.set_xticklabels(tick_labels, fontsize=8)
 
     plt.tight_layout()
     path = plots_dir / "mana_drain.png"
@@ -407,29 +440,77 @@ def plot_true_damage(df: pd.DataFrame, plots_dir: Path) -> None:
             records.append({"creature": row["creature"], "kind": "true",     "damage": row["true_damage"]})
         long = pd.DataFrame(records)
 
-        sns.boxplot(data=long, x="creature", y="damage", hue="kind",
-                    order=creatures, hue_order=["observed", "true"],
-                    palette=KIND_PALETTE, fliersize=0, width=0.6, ax=ax)
+        # Split violin: observed = left half, true = right half
+        sns.violinplot(data=long, x="creature", y="damage", hue="kind",
+                       order=creatures, hue_order=["observed", "true"],
+                       split=True, palette=KIND_PALETTE, inner=None, width=0.8, ax=ax)
 
-        # Annotate medians
-        n_creatures = len(creatures)
+        # Scatter true damage points slightly right of centre
+        rng = np.random.default_rng(42)
         for i, creature in enumerate(creatures):
-            for j, kind in enumerate(["observed", "true"]):
-                csub = long[(long["creature"] == creature) & (long["kind"] == kind)]
-                med = csub["damage"].median()
-                # Box positions: within each x-group, observed is left, true is right
-                offset = -0.2 + j * 0.4
-                ax.text(i + offset, med, f"{med:.0f}",
-                        ha="center", va="bottom", fontsize=7)
+            true_vals = sub[sub["creature"] == creature]["true_damage"].dropna()
+            jitter = rng.uniform(0.05, 0.20, size=len(true_vals))
+            ax.scatter(i + jitter, true_vals, color="black",
+                       alpha=0.5, s=12, zorder=3)
 
         ax.set_title(rune.title(), fontsize=11)
         ax.set_xlabel("")
         ax.set_ylabel("Damage" if ax == axes[0][0] else "")
-        ax.tick_params(axis="x", rotation=20)
+        tick_labels = [f"{c}\nn={len(sub[sub['creature']==c])}"
+                       for c in creatures]
+        ax.set_xticks(range(len(creatures)))
+        ax.set_xticklabels(tick_labels, fontsize=8)
         ax.legend(title="", fontsize=8)
 
     plt.tight_layout()
     path = plots_dir / "true_damage.png"
+    plt.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  Saved {path}")
+
+
+def plot_all_damage(df: pd.DataFrame, plots_dir: Path) -> None:
+    """Box + strip of all damage (excl. kill hits) per creature, one subplot per player."""
+    data = df[~df["kill"]].copy()
+    players = sorted(data["player"].dropna().unique())
+    n = len(players)
+    if n == 0:
+        print("  No players to plot.")
+        return
+
+    # Consistent creature order and colour palette across all subplots
+    all_creatures = data.groupby("creature")["amount"].sum().sort_values(ascending=False).index.tolist()
+    palette = dict(zip(all_creatures, sns.color_palette("muted", len(all_creatures))))
+
+    # Shared y-axis range
+    y_max = data["amount"].max() * 1.05
+
+    fig, axes = plt.subplots(1, n, figsize=(max(8, n * 7), 6), squeeze=False,
+                             sharey=True)
+    fig.suptitle("All damage by creature per player (excl. kill hits)", fontsize=14, y=1.01)
+
+    for ax, player in zip(axes[0], players):
+        sub = data[data["player"] == player]
+        # Keep global creature order but only show creatures this player hit
+        creatures = [c for c in all_creatures if c in sub["creature"].values]
+
+        sns.boxplot(data=sub, x="creature", y="amount", order=creatures,
+                    hue="creature", palette=palette, legend=False, ax=ax,
+                    fliersize=0, width=0.5)
+        sns.stripplot(data=sub, x="creature", y="amount", order=creatures,
+                      color="black", alpha=0.2, size=2, jitter=True, ax=ax)
+
+        ax.set_title(player, fontsize=11)
+        ax.set_xlabel("")
+        ax.set_ylabel("Damage" if ax == axes[0][0] else "")
+        ax.set_ylim(0, y_max)
+        tick_labels = [f"{c}\nn={len(sub[sub['creature']==c])}, μ={sub[sub['creature']==c]['amount'].mean():.0f}"
+                       for c in creatures]
+        ax.set_xticks(range(len(creatures)))
+        ax.set_xticklabels(tick_labels, fontsize=8)
+
+    plt.tight_layout()
+    path = plots_dir / "all_damage.png"
     plt.savefig(path, dpi=150, bbox_inches="tight")
     plt.close()
     print(f"  Saved {path}")
@@ -488,6 +569,8 @@ def main():
         print("No damage entries found.")
         return
 
+    df_norm = _normalise_players(df)
+
     kills = df[df["kill"]]["creature"].value_counts()
     total_kills = kills.sum()
     print(f"Damage log: {len(df)} hits, {df['attack_id'].nunique()} attacks, {total_kills} kills\n")
@@ -496,7 +579,7 @@ def main():
         print(f"  {creature}: {count}")
     print()
 
-    for player, pdf in df.groupby("player"):
+    for player, pdf in df_norm[df_norm["player"].notna()].groupby("player"):
         total = pdf["amount"].sum()
         crits = pdf["critical"].sum()
         attacks = pdf["attack_id"].nunique()
@@ -543,6 +626,8 @@ def main():
         plots_dir = output_dir / "plots"
         plots_dir.mkdir(exist_ok=True)
         print(f"\nGenerating plots → {plots_dir}/")
+        df_plot = df_norm[df_norm["player"].notna()].copy()
+        plot_all_damage(df_plot, plots_dir)
         plot_rune_damage(df, plots_dir)
         plot_creature_healing(entries, plots_dir)
         plot_mana_drain(entries, plots_dir)
