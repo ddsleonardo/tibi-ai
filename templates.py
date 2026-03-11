@@ -383,7 +383,9 @@ def match_line(raw_text: str) -> dict | None:
     # Normalise common OCR artifacts
     body = body.replace('{', '(').replace('}', ')')
 
-    # Ensure body ends with a period (OCR sometimes drops it)
+    # Ensure body ends with a period (OCR sometimes reads it as a comma)
+    if body.endswith(','):
+        body = body[:-1]
     if not body.endswith('.'):
         body += '.'
 

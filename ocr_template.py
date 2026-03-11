@@ -26,8 +26,10 @@ BG_TEMPLATE = Path("font_template/bg_template.png")
 GAME_LINE_STRIDE = 13     # 11 content + 2 gap
 GLYPH_HEIGHT = 11
 MIN_SPACE_GAP = 3         # gap >= 3 px = word space
-MAX_GAP_FILL = 15         # gaps wider than this are not filled (real space or multi-char miss)
+MAX_GAP_FILL = 20         # gaps wider than this are not filled (real space or multi-char miss)
 MIN_FILL_SCORE = 0.70     # minimum match score to accept a gap-fill char (rejects noise)
+NORMAL_SPACE_WIDTH = 7    # px; gaps wider than this are suspiciously large (missed char)
+MIN_FILL_SCORE_WIDE = 0.55  # lower threshold for suspiciously wide gaps only
 BRIGHTNESS_THRESHOLD = 80
 MATCH_THRESHOLD = 0.90      # minimum score for single-char glyphs
 WORD_MATCH_THRESHOLD = 0.85 # minimum score for word-level glyphs (lower = more tolerant of noise)
@@ -299,7 +301,8 @@ def ocr_line(bw_line: np.ndarray,
                 if score > best_score:
                     best_score = score
                     best_match = (x_lo + idx, gw, char)
-            if best_match is not None and best_score >= MIN_FILL_SCORE:
+            score_threshold = MIN_FILL_SCORE if gap_size <= NORMAL_SPACE_WIDTH else MIN_FILL_SCORE_WIDE
+            if best_match is not None and best_score >= score_threshold:
                 filled.insert(i + 1, best_match)
                 continue  # re-check gap before newly inserted token
         i += 1
