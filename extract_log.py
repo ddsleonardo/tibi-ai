@@ -24,7 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ocr_template import prepare_glyphs, ocr_crop, load_bg_template, GAME_LINE_STRIDE
+from ocr_template import prepare_glyphs, load_word_glyphs, ocr_crop, load_bg_template, GAME_LINE_STRIDE
 
 DIFF_SCALE = 4  # downscale factor for frame diff (speed vs accuracy)
 
@@ -119,11 +119,11 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat",
     return best_shift
 
 
-def ocr_job(crop_bgr: np.ndarray, glyphs: list, bg=None) -> list[str]:
+def ocr_job(crop_bgr: np.ndarray, glyphs: list, bg=None, word_glyphs=None) -> list[str]:
     """OCR a single crop (numpy array) using template matching."""
     if crop_bgr is None or crop_bgr.shape[0] < 3:
         return []
-    return ocr_crop(crop_bgr, glyphs, bg)
+    return ocr_crop(crop_bgr, glyphs, bg, word_glyphs)
 
 
 def format_timestamp(frame_number: int, fps: float) -> str:
@@ -261,8 +261,6 @@ def extract_frames(
                 cv2.imwrite(str(frames_dir / f"{frame_number:06d}.png"), crop)
 
             prev_crop_gray = crop_gray
-        else:
-            prev_crop_gray = None
 
         prev_crop_small = crop_small
         frame_number += 1
@@ -290,6 +288,7 @@ def ocr_frames(
     manifest: list[tuple],
     glyphs: list,
     bg,
+    word_glyphs: list | None = None,
     workers: int | None = None,
 ) -> tuple[list, list]:
     """OCR all crops from the manifest in parallel.
@@ -308,7 +307,7 @@ def ocr_frames(
         futures = {}
         for idx, (*_, crop_path) in enumerate(manifest):
             crop = cv2.imread(crop_path)
-            futures[pool.submit(ocr_job, crop, glyphs, bg)] = idx
+            futures[pool.submit(ocr_job, crop, glyphs, bg, word_glyphs)] = idx
 
         for future in as_completed(futures):
             idx = futures[future]
@@ -359,6 +358,7 @@ def main():
     print("Loading glyphs...")
     glyphs = prepare_glyphs()
     bg = load_bg_template()
+    word_glyphs = load_word_glyphs()
 
     t_start = time.time()
 
@@ -376,6 +376,7 @@ def main():
         manifest=manifest,
         glyphs=glyphs,
         bg=bg,
+        word_glyphs=word_glyphs,
         workers=args.workers,
     )
 

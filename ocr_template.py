@@ -11,6 +11,7 @@ Usage:
 import argparse
 import json
 from pathlib import Path
+from collections import defaultdict
 
 import cv2
 import numpy as np
@@ -26,8 +27,11 @@ GAME_LINE_STRIDE = 13     # 11 content + 2 gap
 GLYPH_HEIGHT = 11
 MIN_SPACE_GAP = 3         # gap >= 3 px = word space
 BRIGHTNESS_THRESHOLD = 80
-MATCH_THRESHOLD = 0.90     # minimum matchTemplate score
+MATCH_THRESHOLD = 0.90      # minimum score for single-char glyphs
+WORD_MATCH_THRESHOLD = 0.85 # minimum score for word-level glyphs (lower = more tolerant of noise)
 BG_DIFF_THRESHOLD = 30    # max per-channel distance to count as background
+
+WORDS_META = Path("font_template/words.json")
 
 
 # ---------------------------------------------------------------------------
@@ -49,6 +53,34 @@ def load_glyphs(meta_path: Path, glyph_dir: Path) -> list[tuple[str, np.ndarray]
         glyphs.append((char, bw.astype(np.float32) / 255.0))
 
     return glyphs
+
+
+# ---------------------------------------------------------------------------
+# Load word glyphs
+# ---------------------------------------------------------------------------
+def load_word_glyphs(meta_path: Path = WORDS_META) -> list[tuple[str, np.ndarray]]:
+    """Load word-level glyph templates from words.json.
+
+    Returns list of (phrase, float32_image) sorted longest-phrase-first so
+    that longer anchors take priority over shorter sub-phrases in matching.
+    """
+    if not meta_path.exists():
+        return []
+    with open(meta_path) as f:
+        meta = json.load(f)
+
+    word_glyphs = []
+    for phrase, info in meta.items():
+        img_path = meta_path.parent / info["file"]
+        img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            continue
+        _, bw = cv2.threshold(img, BRIGHTNESS_THRESHOLD, 255, cv2.THRESH_BINARY)
+        word_glyphs.append((phrase, bw.astype(np.float32) / 255.0))
+
+    # Longest phrase first — ensures "attack by" beats "attack" in overlap resolution
+    word_glyphs.sort(key=lambda g: -len(g[0]))
+    return word_glyphs
 
 
 # ---------------------------------------------------------------------------
@@ -120,74 +152,131 @@ def detect_lines(bw: np.ndarray) -> list[int]:
 
 
 # ---------------------------------------------------------------------------
+# Word glyph false-space guard
+# ---------------------------------------------------------------------------
+def has_false_space(line_f: np.ndarray, x: int, glyph_f: np.ndarray) -> bool:
+    """Return True if the word glyph crosses a pixel-space it shouldn't.
+
+    A "false space" is any column that is fully black in the image region
+    (meaning there is a gap/space between characters there) but has white
+    pixels in the template (meaning the template expects a character there).
+    This catches cases like "due to an" matching "due to a[c]ritical" where
+    the template's 'n' column would land on an image space column.
+    """
+    gw = glyph_f.shape[1]
+    img_region    = line_f[:, x : x + gw]
+    img_col_sums  = np.sum(img_region, axis=0)   # 0.0 = fully black column
+    tmpl_col_sums = np.sum(glyph_f,   axis=0)    # 0.0 = template column empty
+    return bool(np.any((img_col_sums == 0) & (tmpl_col_sums > 0)))
+
+
+# ---------------------------------------------------------------------------
 # OCR one line using matchTemplate
 # ---------------------------------------------------------------------------
 def ocr_line(bw_line: np.ndarray,
-             glyphs: list[tuple[str, np.ndarray]]) -> str:
-    """Slide every glyph across the line, collect hits, resolve left-to-right."""
+             glyphs: list[tuple[str, np.ndarray]],
+             word_glyphs: list[tuple[str, np.ndarray]] | None = None) -> str:
+    """Slide glyphs across the line, resolve left-to-right.
+
+    Two-phase matching:
+      Phase 1 — word glyphs (WORD_MATCH_THRESHOLD).  Longer phrases are tried
+                first; matched regions are locked and excluded from Phase 2.
+      Phase 2 — single-char glyphs (MATCH_THRESHOLD) on the remaining gaps.
+
+    Results from both phases are merged in x-order to build the final string.
+    """
     line_h, line_w = bw_line.shape
     if line_h < GLYPH_HEIGHT:
         return ""
 
     line_f = bw_line.astype(np.float32) / 255.0
 
-    # Collect all match candidates: (x, width, char, score)
-    candidates = []
+    # ------------------------------------------------------------------
+    # Phase 1: word glyphs
+    # ------------------------------------------------------------------
+    word_selected: list[tuple[int, int, str]] = []  # (x, width, phrase)
+
+    if word_glyphs:
+        word_candidates: list[tuple[int, int, str, float]] = []
+        for phrase, glyph_f in word_glyphs:  # already sorted longest-first
+            gh, gw = glyph_f.shape
+            if gw > line_w or gh > line_h:
+                continue
+            result = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)
+            for x in np.where(result[0] >= WORD_MATCH_THRESHOLD)[0]:
+                x_int = int(x)
+                if has_false_space(line_f, x_int, glyph_f):
+                    continue
+                word_candidates.append((x_int, gw, phrase, float(result[0, x])))
+
+        if word_candidates:
+            word_candidates.sort(key=lambda c: (c[0], -c[3]))
+            word_by_x: dict[int, list] = defaultdict(list)
+            for x, gw, phrase, score in word_candidates:
+                word_by_x[x].append((gw, phrase, score))
+            word_best_at_x = {
+                x: max(opts, key=lambda o: (round(o[2] / 0.05) * 0.05, o[0]))
+                for x, opts in word_by_x.items()
+            }
+            occupied_until = -1
+            for x in sorted(word_best_at_x.keys()):
+                if x < occupied_until:
+                    continue
+                gw, phrase, _ = word_best_at_x[x]
+                word_selected.append((x, gw, phrase))
+                occupied_until = x + gw
+
+    occupied = [(x, x + gw) for x, gw, _ in word_selected]
+
+    # ------------------------------------------------------------------
+    # Phase 2: char glyphs, skipping occupied regions
+    # ------------------------------------------------------------------
+    candidates: list[tuple[int, int, str, float]] = []
 
     for char, glyph_f in glyphs:
         gh, gw = glyph_f.shape
         if gw > line_w or gh > line_h:
             continue
-
         result = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)
+        for x in np.where(result[0] >= MATCH_THRESHOLD)[0]:
+            x_int = int(x)
+            x_end = x_int + gw
+            if any(x_int < o[1] and x_end > o[0] for o in occupied):
+                continue
+            candidates.append((x_int, gw, char, float(result[0, x])))
 
-        # Find all positions above threshold
-        locations = np.where(result[0] >= MATCH_THRESHOLD)[0]
-        for x in locations:
-            score = result[0, x]
-            candidates.append((x, gw, char, float(score)))
+    char_selected: list[tuple[int, int, str]] = []
+    if candidates:
+        candidates.sort(key=lambda c: (c[0], -c[3]))
+        by_x: dict[int, list] = defaultdict(list)
+        for x, gw, char, score in candidates:
+            by_x[x].append((gw, char, score))
+        best_at_x = {
+            x: max(opts, key=lambda o: (round(o[2] / 0.05) * 0.05, o[0]))
+            for x, opts in by_x.items()
+        }
+        occupied_until = -1
+        for x in sorted(best_at_x.keys()):
+            if x < occupied_until:
+                continue
+            gw, char, _ = best_at_x[x]
+            char_selected.append((x, gw, char))
+            occupied_until = x + gw
 
-    if not candidates:
+    # ------------------------------------------------------------------
+    # Merge + build text
+    # ------------------------------------------------------------------
+    all_tokens = sorted(word_selected + char_selected, key=lambda t: t[0])
+    if not all_tokens:
         return ""
 
-    # Sort by x position, then by score descending (for ties)
-    candidates.sort(key=lambda c: (c[0], -c[3]))
-
-    # Greedy left-to-right: pick the highest-scoring non-overlapping match at each position
-    # Group candidates by x position
-    from collections import defaultdict
-    by_x = defaultdict(list)
-    for x, gw, char, score in candidates:
-        by_x[x].append((gw, char, score))
-
-    # For each x, keep only the best candidate
-    best_at_x = {}
-    for x, options in by_x.items():
-        # Prefer wider glyphs when scores are close (within 5%),
-        # since a wider match explains more pixels (e.g. 'm' vs 'n').
-        best = max(options, key=lambda o: (round(o[2] / 0.05) * 0.05, o[0]))
-        best_at_x[x] = best  # (width, char, score)
-
-    # Greedy non-overlapping selection, left to right
-    sorted_xs = sorted(best_at_x.keys())
-    selected = []  # (x, width, char)
-    occupied_until = -1
-
-    for x in sorted_xs:
-        if x < occupied_until:
-            continue
-        gw, char, score = best_at_x[x]
-        selected.append((x, gw, char))
-        occupied_until = x + gw
-
-    # Build text with space detection
     parts = []
-    for i, (x, gw, char) in enumerate(selected):
+    for i, (x, gw, text) in enumerate(all_tokens):
         if i > 0:
-            gap = x - (selected[i - 1][0] + selected[i - 1][1])
+            gap = x - (all_tokens[i - 1][0] + all_tokens[i - 1][1])
             if gap >= MIN_SPACE_GAP:
                 parts.append(" ")
-        parts.append(char)
+        parts.append(text)
 
     return "".join(parts)
 
@@ -234,7 +323,8 @@ def prepare_glyphs(glyph_meta: Path = GLYPH_META,
 # ---------------------------------------------------------------------------
 def ocr_crop(frame: np.ndarray,
              glyphs: list[tuple[str, np.ndarray]],
-             bg: np.ndarray | None = None) -> list[str]:
+             bg: np.ndarray | None = None,
+             word_glyphs: list[tuple[str, np.ndarray]] | None = None) -> list[str]:
     """OCR a BGR frame crop. Returns list of text lines.
 
     When a background template is provided it is subtracted first, which
@@ -250,7 +340,7 @@ def ocr_crop(frame: np.ndarray,
         results = []
         for y in lines_y:
             y_end = min(y + GLYPH_HEIGHT, bw.shape[0])
-            text = ocr_line(bw[y:y_end, :], glyphs)
+            text = ocr_line(bw[y:y_end, :], glyphs, word_glyphs)
             if text.strip():
                 results.append(text)
         return results
@@ -262,8 +352,8 @@ def ocr_crop(frame: np.ndarray,
     results = []
     for y in lines_y:
         y_end = min(y + GLYPH_HEIGHT, bw_white.shape[0])
-        text_w = ocr_line(bw_white[y:y_end, :], glyphs)
-        text_c = ocr_line(bw_color[y:y_end, :], glyphs)
+        text_w = ocr_line(bw_white[y:y_end, :], glyphs, word_glyphs)
+        text_c = ocr_line(bw_color[y:y_end, :], glyphs, word_glyphs)
         text = text_w if len(text_w) >= len(text_c) else text_c
         if text.strip():
             results.append(text)
@@ -272,14 +362,16 @@ def ocr_crop(frame: np.ndarray,
 
 def ocr_frame(frame_path: str, glyph_meta: Path = GLYPH_META,
               glyph_dir: Path = GLYPH_DIR,
-              bg_path: Path = BG_TEMPLATE) -> list[str]:
+              bg_path: Path = BG_TEMPLATE,
+              words_meta: Path = WORDS_META) -> list[str]:
     """OCR a frame image file. Convenience wrapper around ocr_crop."""
     frame = cv2.imread(frame_path)
     if frame is None:
         raise FileNotFoundError(f"Cannot load {frame_path}")
     glyphs = prepare_glyphs(glyph_meta, glyph_dir)
     bg = load_bg_template(bg_path)
-    return ocr_crop(frame, glyphs, bg)
+    word_glyphs = load_word_glyphs(words_meta)
+    return ocr_crop(frame, glyphs, bg, word_glyphs)
 
 
 def main():
