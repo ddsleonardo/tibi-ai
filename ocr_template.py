@@ -175,7 +175,7 @@ def has_false_space(line_f: np.ndarray, x: int, glyph_f: np.ndarray) -> bool:
 # ---------------------------------------------------------------------------
 def ocr_line(bw_line: np.ndarray,
              glyphs: list[tuple[str, np.ndarray]],
-             word_glyphs: list[tuple[str, np.ndarray]] | None = None) -> str:
+             word_glyphs: list[tuple[str, np.ndarray]] | None = None) -> tuple[str, int]:
     """Slide glyphs across the line, resolve left-to-right.
 
     Two-phase matching:
@@ -187,7 +187,7 @@ def ocr_line(bw_line: np.ndarray,
     """
     line_h, line_w = bw_line.shape
     if line_h < GLYPH_HEIGHT:
-        return ""
+        return "", -1
 
     line_f = bw_line.astype(np.float32) / 255.0
 
@@ -268,7 +268,7 @@ def ocr_line(bw_line: np.ndarray,
     # ------------------------------------------------------------------
     all_tokens = sorted(word_selected + char_selected, key=lambda t: t[0])
     if not all_tokens:
-        return ""
+        return "", -1
 
     parts = []
     for i, (x, gw, text) in enumerate(all_tokens):
@@ -278,7 +278,8 @@ def ocr_line(bw_line: np.ndarray,
                 parts.append(" ")
         parts.append(text)
 
-    return "".join(parts)
+    first_x = all_tokens[0][0]
+    return "".join(parts), first_x
 
 
 # ---------------------------------------------------------------------------
@@ -324,7 +325,7 @@ def prepare_glyphs(glyph_meta: Path = GLYPH_META,
 def ocr_crop(frame: np.ndarray,
              glyphs: list[tuple[str, np.ndarray]],
              bg: np.ndarray | None = None,
-             word_glyphs: list[tuple[str, np.ndarray]] | None = None) -> list[str]:
+             word_glyphs: list[tuple[str, np.ndarray]] | None = None) -> list[tuple[str, int]]:
     """OCR a BGR frame crop. Returns list of text lines.
 
     When a background template is provided it is subtracted first, which
@@ -340,9 +341,9 @@ def ocr_crop(frame: np.ndarray,
         results = []
         for y in lines_y:
             y_end = min(y + GLYPH_HEIGHT, bw.shape[0])
-            text = ocr_line(bw[y:y_end, :], glyphs, word_glyphs)
+            text, first_x = ocr_line(bw[y:y_end, :], glyphs, word_glyphs)
             if text.strip():
-                results.append(text)
+                results.append((text, first_x))
         return results
 
     # No background template: fall back to two-pass (white + coloured).
@@ -352,11 +353,14 @@ def ocr_crop(frame: np.ndarray,
     results = []
     for y in lines_y:
         y_end = min(y + GLYPH_HEIGHT, bw_white.shape[0])
-        text_w = ocr_line(bw_white[y:y_end, :], glyphs, word_glyphs)
-        text_c = ocr_line(bw_color[y:y_end, :], glyphs, word_glyphs)
-        text = text_w if len(text_w) >= len(text_c) else text_c
+        text_w, first_x_w = ocr_line(bw_white[y:y_end, :], glyphs, word_glyphs)
+        text_c, first_x_c = ocr_line(bw_color[y:y_end, :], glyphs, word_glyphs)
+        if len(text_w) >= len(text_c):
+            text, first_x = text_w, first_x_w
+        else:
+            text, first_x = text_c, first_x_c
         if text.strip():
-            results.append(text)
+            results.append((text, first_x))
     return results
 
 
@@ -386,8 +390,8 @@ def main():
                       glyph_dir=Path(args.glyphs_dir))
 
     print(f"\n--- OCR Result ({len(lines)} lines) ---\n")
-    for i, line in enumerate(lines, 1):
-        print(f"  {i:2d}: {line}")
+    for i, (text, first_x) in enumerate(lines, 1):
+        print(f"  {i:2d} [x={first_x:3d}]: {text}")
 
 
 if __name__ == "__main__":

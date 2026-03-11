@@ -27,6 +27,7 @@ import numpy as np
 from ocr_template import prepare_glyphs, load_word_glyphs, ocr_crop, load_bg_template, GAME_LINE_STRIDE
 
 DIFF_SCALE = 4  # downscale factor for frame diff (speed vs accuracy)
+CONTINUATION_INDENT = 10  # px; first glyph at x > this → continuation line
 
 
 def load_calibration(path: str) -> dict:
@@ -119,7 +120,7 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat",
     return best_shift
 
 
-def ocr_job(crop_bgr: np.ndarray, glyphs: list, bg=None, word_glyphs=None) -> list[str]:
+def ocr_job(crop_bgr: np.ndarray, glyphs: list, bg=None, word_glyphs=None) -> list[tuple[str, int]]:
     """OCR a single crop (numpy array) using template matching."""
     if crop_bgr is None or crop_bgr.shape[0] < 3:
         return []
@@ -139,24 +140,29 @@ _GAME_TS_RE = re.compile(r'^\d{1,2}:\d{2}')
 def assemble_entries(job_manifest: list, ocr_results: list) -> list[dict]:
     """Build log entry dicts, stitching wrapped continuation lines.
 
-    A line that does not start with a game timestamp (HH:MM) is a visual
-    wrap of the previous line — it is appended to that entry's text rather
-    than creating a new entry.
+    A continuation line is identified by the x-position of its first glyph:
+    new messages always start with a timestamp at x ≈ 0, while wrapped lines
+    are indented (first_x > CONTINUATION_INDENT). Falls back to the timestamp
+    regex when first_x is unavailable (-1).
     """
     entries = []
     for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
         lines = ocr_results[idx]
         status = "new" if shift is not None else "full"
         found_ts = False
-        for line_num, text in enumerate(lines, start=1):
+        for line_num, (text, first_x) in enumerate(lines, start=1):
             text = text.strip()
             if not text:
                 continue
-            if not _GAME_TS_RE.match(text):
+            # Determine if this is a continuation line
+            if first_x == -1:
+                is_continuation = not _GAME_TS_RE.match(text)
+            else:
+                is_continuation = first_x > CONTINUATION_INDENT
+            if is_continuation:
                 if found_ts and entries:
-                    # Continuation of previous line — stitch it on
                     entries[-1]["text"] += " " + text
-                # else: leading non-timestamp line in this crop — discard
+                # else: leading continuation in this crop — discard
                 continue
             found_ts = True
             entries.append({
