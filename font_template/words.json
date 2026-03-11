@@ -1,86 +1,116 @@
 {
-  "You gained": {
-    "file": "words/You_gained.png",
-    "width": 76,
-    "height": 13,
-    "source": "frame_032976.png"
-  },
-  "hitpoints due to your": {
-    "file": "words/hitpoints_due_to_your.png",
-    "width": 135,
-    "height": 12,
-    "source": "178119.png"
-  },
-  "hitpoints.": {
-    "file": "words/hitpointsdot.png",
-    "width": 57,
-    "height": 12,
-    "source": "178119.png"
-  },
-  "hitpoints": {
-    "file": "words/hitpoints.png",
-    "width": 55,
-    "height": 12,
-    "source": "178119.png"
-  },
-  "mana.": {
-    "file": "words/manadot.png",
-    "width": 38,
-    "height": 13,
-    "source": "frame_032976.png"
-  },
-  "attack.": {
-    "file": "words/attackdot.png",
-    "width": 41,
-    "height": 10,
-    "source": "178119.png"
-  },
   "loses": {
     "file": "words/loses.png",
     "width": 33,
-    "height": 10,
-    "source": "178119.png"
+    "height": 11,
+    "source": "sample_002654.png"
   },
-  "gained": {
-    "file": "words/gained.png",
-    "width": 42,
-    "height": 13,
-    "source": "178119.png"
+  "hitpoints": {
+    "file": "words/hitpoints.png",
+    "width": 56,
+    "height": 11,
+    "source": "sample_002654.png"
   },
-  "increased damage by": {
-    "file": "words/increased_damage_by.png",
-    "width": 138,
-    "height": 13,
-    "source": "178119.png"
+  "due to an": {
+    "file": "words/due_to_an.png",
+    "width": 60,
+    "height": 11,
+    "source": "sample_002654.png"
   },
-  "experience points.": {
-    "file": "words/experience_pointsdot.png",
-    "width": 117,
-    "height": 15,
-    "source": "007608.png"
+  "due to your": {
+    "file": "words/due_to_your.png",
+    "width": 75,
+    "height": 11,
+    "source": "sample_002654.png"
   },
-  "hitpoints due to a": {
-    "file": "words/hitpoints_due_to_a.png",
-    "width": 112,
-    "height": 13,
-    "source": "042831.png"
+  "attack": {
+    "file": "words/attack.png",
+    "width": 40,
+    "height": 11,
+    "source": "sample_002654.png"
   },
-  "n attack by": {
-    "file": "words/n_attack_by.png",
-    "width": 71,
-    "height": 13,
-    "source": "042831.png"
+  "attack by": {
+    "file": "words/attack_by.png",
+    "width": 60,
+    "height": 11,
+    "source": "sample_002654.png"
   },
   "critical": {
     "file": "words/critical.png",
-    "width": 41,
-    "height": 10,
-    "source": "102052.png"
+    "width": 44,
+    "height": 11,
+    "source": "sample_003978.png"
   },
-  "Using one of": {
-    "file": "words/Using_one_of.png",
-    "width": 86,
-    "height": 13,
-    "source": "frame_032976.png"
+  "charm": {
+    "file": "words/charm.png",
+    "width": 40,
+    "height": 11,
+    "source": "sample_002595.png"
+  },
+  "Bounty Talisman Effect: More Damage Dealt": {
+    "file": "words/Bounty_Talisman_Effectcolon_More_Damage_Dealt.png",
+    "width": 285,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Bounty": {
+    "file": "words/Bounty.png",
+    "width": 44,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Talisman": {
+    "file": "words/Talisman.png",
+    "width": 59,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Effect:": {
+    "file": "words/Effectcolon.png",
+    "width": 41,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "More": {
+    "file": "words/More.png",
+    "width": 31,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Damage": {
+    "file": "words/Damage.png",
+    "width": 52,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Dealt": {
+    "file": "words/Dealt.png",
+    "width": 34,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "attack. (": {
+    "file": "words/attack._.png",
+    "width": 54,
+    "height": 11,
+    "source": "sample_002844.png"
+  },
+  ". (": {
+    "file": "words/._.png",
+    "width": 13,
+    "height": 11,
+    "source": "sample_002844.png"
+  },
+  "low blow": {
+    "file": "words/low_blow.png",
+    "width": 55,
+    "height": 11,
+    "source": "sample_002537.png"
+  },
+  "overflux": {
+    "file": "words/overflux.png",
+    "width": 54,
+    "height": 11,
+    "source": "sample_007848.png"
   }
 }
