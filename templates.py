@@ -194,7 +194,7 @@ def _strip_bonus(body: str) -> tuple[str, str | None]:
     m = _BONUS_RE.search(body)
     if m:
         clean = body[:m.start()]
-        if m.group(2):   # period was after the bonus — reattach it
+        if not clean.endswith('.'):
             clean += '.'
         return clean, m.group(1)
     return body, None
