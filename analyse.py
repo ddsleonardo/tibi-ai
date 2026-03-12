@@ -7,6 +7,7 @@ Usage:
 
 import argparse
 import json
+import re
 import urllib.parse
 import urllib.request
 from difflib import SequenceMatcher
@@ -53,6 +54,8 @@ ELEMENT_FIELD = {
 
 # Expose Weakness adds a flat bonus to the creature's element sensitivity
 EXPOSE_WEAKNESS_BONUS = 0.04
+
+_CHARM_RE = re.compile(r'(\w[\w ]*charm)', re.IGNORECASE)
 
 
 # ── Phase 1: build damage DataFrame ───────────────────────────────────────────
@@ -469,6 +472,119 @@ def plot_true_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     print(f"  Saved {path}")
 
 
+def _charm_proc_rates(df: pd.DataFrame) -> pd.DataFrame:
+    """Return a DataFrame with charm proc rates per player.
+
+    Eligible hits: non-kill hits + kill hits that carry a charm bonus
+    (the charm fires after the kill blow, so its proc is still counted).
+    """
+    bonus = df["bonus"].fillna("")
+    has_any_charm = bonus.str.contains(r'(?:\w[\w ]*charm)', case=False, regex=True)
+    eligible_mask = ~df["kill"] | has_any_charm
+
+    all_charms = sorted({c.lower() for b in bonus for c in _CHARM_RE.findall(b)})
+    if not all_charms:
+        return pd.DataFrame(columns=["player", "charm", "count", "eligible", "proc_pct"])
+
+    rows = []
+    for player, pdf in df[df["player"].notna()].groupby("player"):
+        elig = pdf[eligible_mask[pdf.index]]
+        total_elig = len(elig)
+        if total_elig == 0:
+            continue
+        for charm in all_charms:
+            count = int(elig["bonus"].fillna("").str.lower().str.contains(charm, regex=False).sum())
+            rows.append({
+                "player":    player,
+                "charm":     charm,
+                "count":     count,
+                "eligible":  total_elig,
+                "proc_pct":  count / total_elig * 100,
+            })
+    return pd.DataFrame(rows) if rows else pd.DataFrame(
+        columns=["player", "charm", "count", "eligible", "proc_pct"])
+
+
+def print_charm_summary(df: pd.DataFrame) -> None:
+    """Print charm proc rates and flat-damage verification per player."""
+    rates = _charm_proc_rates(df)
+    if rates.empty or rates["count"].sum() == 0:
+        return
+
+    print("=== Charm proc rates ===")
+    for player, pdata in rates.groupby("player"):
+        active = pdata[pdata["count"] > 0]
+        if active.empty:
+            continue
+        print(f"\n  {player} (eligible hits: {int(active.iloc[0]['eligible'])}):")
+        for _, row in active.iterrows():
+            print(f"    {row['charm']}: {row['proc_pct']:.1f}%  "
+                  f"({int(row['count'])}/{int(row['eligible'])})")
+
+    # Flat-damage verification for each charm
+    print("\n  Damage consistency per charm (non-kill instances):")
+    bonus = df["bonus"].fillna("")
+    has_any_charm = bonus.str.contains(r'(?:\w[\w ]*charm)', case=False, regex=True)
+    non_kill_charm = df[(~df["kill"]) & has_any_charm]
+    all_charms = sorted({c.lower() for b in bonus for c in _CHARM_RE.findall(b)})
+    for charm in all_charms:
+        hits = non_kill_charm[non_kill_charm["bonus"].fillna("").str.lower()
+                              .str.contains(charm, regex=False)]
+        if hits.empty:
+            continue
+        vals = hits["amount"].unique()
+        if len(vals) == 1:
+            print(f"    {charm}: flat {int(vals[0])}  (n={len(hits)}, consistent)")
+        else:
+            print(f"    {charm}: variable  min={hits['amount'].min()}, "
+                  f"max={hits['amount'].max()}, unique={len(vals)}  (n={len(hits)})")
+    print()
+
+
+def plot_charm_procs(df: pd.DataFrame, plots_dir: Path) -> None:
+    """Bar chart of charm proc rates (%) per player."""
+    rates = _charm_proc_rates(df)
+    if rates.empty or rates["count"].sum() == 0:
+        print("  No charm proc data to plot.")
+        return
+
+    active_charms = sorted(rates[rates["count"] > 0]["charm"].unique())
+    rates = rates[rates["charm"].isin(active_charms)]
+    players = sorted(rates["player"].unique())
+    n_players = len(players)
+    n_charms = len(active_charms)
+
+    fig, ax = plt.subplots(figsize=(max(6, n_charms * 1.8 * n_players), 5))
+    x = np.arange(n_charms)
+    width = 0.7 / n_players
+    colors = sns.color_palette("muted", n_players)
+
+    for i, player in enumerate(players):
+        pdata = rates[rates["player"] == player].set_index("charm")
+        vals = [pdata.loc[c, "proc_pct"] if c in pdata.index else 0.0 for c in active_charms]
+        bars = ax.bar(x + i * width - (n_players - 1) * width / 2, vals,
+                      width=width * 0.9, label=player, color=colors[i], alpha=0.85)
+        for bar, charm in zip(bars, active_charms):
+            h = bar.get_height()
+            if h > 0:
+                cnt = int(pdata.loc[charm, "count"]) if charm in pdata.index else 0
+                ax.text(bar.get_x() + bar.get_width() / 2, h + 0.05,
+                        f"n={cnt}", ha="center", va="bottom", fontsize=7)
+
+    ax.set_xticks(x)
+    ax.set_xticklabels([c.replace(" charm", "") for c in active_charms], fontsize=9)
+    ax.set_ylabel("Proc rate (%)")
+    ax.set_title("Charm proc rates per player")
+    if n_players > 1:
+        ax.legend()
+
+    plt.tight_layout()
+    path = plots_dir / "charm_procs.png"
+    plt.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  Saved {path}")
+
+
 def plot_all_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     """Box + strip of all damage (excl. kill hits) per creature, one subplot per player."""
     data = df[~df["kill"]].copy()
@@ -594,6 +710,9 @@ def main():
             print(f"  Rune hits      : {rune_hits}")
         print()
 
+    # ── Charm summary ──
+    print_charm_summary(df_norm[df_norm["player"].notna()].copy())
+
     # ── Resistances + true damage ──
     rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"]]
     if not rune_df.empty:
@@ -628,6 +747,7 @@ def main():
         print(f"\nGenerating plots → {plots_dir}/")
         df_plot = df_norm[df_norm["player"].notna()].copy()
         plot_all_damage(df_plot, plots_dir)
+        plot_charm_procs(df_plot, plots_dir)
         plot_rune_damage(df, plots_dir)
         plot_creature_healing(entries, plots_dir)
         plot_mana_drain(entries, plots_dir)
