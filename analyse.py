@@ -630,9 +630,18 @@ def plot_crit_rates(df: pd.DataFrame, plots_dir: Path) -> None:
         x_pos, colors_, labels_ = [], [], []
         for i, creature in enumerate(creatures):
             cdf = pdf[pdf["creature"] == creature]
-            # Eligible attacks: those with at least one non-kill hit on this creature
-            atk = cdf.groupby("attack_id").agg(
-                any_crit=("critical", "any"),
+            # Exclude charm proc hits (overflux etc.) — they are never crits and
+            # would dilute the all() aggregation. Keep per-attack charms (low blow)
+            # since those ARE real hits that happen to be crits.
+            is_proc_charm = cdf["bonus"].fillna("").apply(
+                lambda b: any(
+                    c.lower() not in PER_ATTACK_CHARMS
+                    for c in _CHARM_RE.findall(b)
+                )
+            )
+            cdf_clean = cdf[~is_proc_charm]
+            atk = cdf_clean.groupby("attack_id").agg(
+                any_crit=("critical", "all"),
             )
             elig = atk
             if len(elig) == 0:
