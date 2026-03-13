@@ -632,10 +632,9 @@ def plot_crit_rates(df: pd.DataFrame, plots_dir: Path) -> None:
             cdf = pdf[pdf["creature"] == creature]
             # Eligible attacks: those with at least one non-kill hit on this creature
             atk = cdf.groupby("attack_id").agg(
-                any_non_kill=("kill", lambda k: (~k).any()),
                 any_crit=("critical", "any"),
             )
-            elig = atk[atk["any_non_kill"]]
+            elig = atk
             if len(elig) == 0:
                 continue
             rate = elig["any_crit"].mean() * 100
