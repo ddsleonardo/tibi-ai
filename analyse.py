@@ -57,6 +57,10 @@ EXPOSE_WEAKNESS_BONUS = 0.04
 
 _CHARM_RE = re.compile(r'(\w[\w ]*charm)', re.IGNORECASE)
 
+# Charms that roll once per attack (not per hit): the whole attack either procs or not.
+# For these, proc rate = charm_attacks / eligible_attacks_on_creature.
+PER_ATTACK_CHARMS = {"low blow charm"}
+
 
 # ── Phase 1: build damage DataFrame ───────────────────────────────────────────
 
@@ -491,9 +495,21 @@ def _charm_proc_rates(df: pd.DataFrame) -> pd.DataFrame:
             for creature in creatures:
                 cdf = pdf[pdf["creature"] == creature]
                 has_charm_c = cdf["bonus"].fillna("").str.lower().str.contains(charm, regex=False)
-                eligible = cdf[~cdf["kill"] | has_charm_c]
-                count = int(has_charm_c[eligible.index].sum())
-                total_elig = len(eligible)
+
+                if charm in PER_ATTACK_CHARMS:
+                    # Per-attack charm: one roll per attack_id that hits this creature.
+                    # Eligible attacks: those with at least one non-kill hit OR a charm hit.
+                    elig_ids = cdf[~cdf["kill"] | has_charm_c]["attack_id"].unique()
+                    charm_ids = cdf[has_charm_c]["attack_id"].unique()
+                    count = len(set(charm_ids) & set(elig_ids))
+                    total_elig = len(elig_ids)
+                    unit = "attacks"
+                else:
+                    eligible = cdf[~cdf["kill"] | has_charm_c]
+                    count = int(has_charm_c[eligible.index].sum())
+                    total_elig = len(eligible)
+                    unit = "hits"
+
                 rows.append({
                     "player":   player,
                     "charm":    charm,
@@ -501,9 +517,10 @@ def _charm_proc_rates(df: pd.DataFrame) -> pd.DataFrame:
                     "count":    count,
                     "eligible": total_elig,
                     "proc_pct": count / total_elig * 100 if total_elig > 0 else 0.0,
+                    "unit":     unit,
                 })
     return pd.DataFrame(rows) if rows else pd.DataFrame(
-        columns=["player", "charm", "creature", "count", "eligible", "proc_pct"])
+        columns=["player", "charm", "creature", "count", "eligible", "proc_pct", "unit"])
 
 
 def print_charm_summary(df: pd.DataFrame) -> None:
@@ -520,7 +537,7 @@ def print_charm_summary(df: pd.DataFrame) -> None:
         print(f"\n  {player}:")
         for _, row in active.iterrows():
             print(f"    {row['charm']} on {row['creature']}: {row['proc_pct']:.1f}%  "
-                  f"({int(row['count'])}/{int(row['eligible'])} eligible hits)")
+                  f"({int(row['count'])}/{int(row['eligible'])} eligible {row['unit']})")
 
     # Flat-damage verification for each charm
     print("\n  Damage consistency per charm (non-kill instances):")
