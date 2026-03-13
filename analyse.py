@@ -473,36 +473,37 @@ def plot_true_damage(df: pd.DataFrame, plots_dir: Path) -> None:
 
 
 def _charm_proc_rates(df: pd.DataFrame) -> pd.DataFrame:
-    """Return a DataFrame with charm proc rates per player.
+    """Return a DataFrame with charm proc rates per player × charm × creature.
 
-    Eligible hits: non-kill hits + kill hits that carry a charm bonus
-    (the charm fires after the kill blow, so its proc is still counted).
+    Each charm is assigned to a specific creature, so the denominator is
+    eligible hits on that creature only (non-kill + kill-with-that-charm).
     """
     bonus = df["bonus"].fillna("")
-    has_any_charm = bonus.str.contains(r'(?:\w[\w ]*charm)', case=False, regex=True)
-    eligible_mask = ~df["kill"] | has_any_charm
-
     all_charms = sorted({c.lower() for b in bonus for c in _CHARM_RE.findall(b)})
     if not all_charms:
-        return pd.DataFrame(columns=["player", "charm", "count", "eligible", "proc_pct"])
+        return pd.DataFrame(columns=["player", "charm", "creature", "count", "eligible", "proc_pct"])
 
     rows = []
     for player, pdf in df[df["player"].notna()].groupby("player"):
-        elig = pdf[eligible_mask[pdf.index]]
-        total_elig = len(elig)
-        if total_elig == 0:
-            continue
         for charm in all_charms:
-            count = int(elig["bonus"].fillna("").str.lower().str.contains(charm, regex=False).sum())
-            rows.append({
-                "player":    player,
-                "charm":     charm,
-                "count":     count,
-                "eligible":  total_elig,
-                "proc_pct":  count / total_elig * 100,
-            })
+            has_charm = pdf["bonus"].fillna("").str.lower().str.contains(charm, regex=False)
+            creatures = pdf[has_charm]["creature"].unique()
+            for creature in creatures:
+                cdf = pdf[pdf["creature"] == creature]
+                has_charm_c = cdf["bonus"].fillna("").str.lower().str.contains(charm, regex=False)
+                eligible = cdf[~cdf["kill"] | has_charm_c]
+                count = int(has_charm_c[eligible.index].sum())
+                total_elig = len(eligible)
+                rows.append({
+                    "player":   player,
+                    "charm":    charm,
+                    "creature": creature,
+                    "count":    count,
+                    "eligible": total_elig,
+                    "proc_pct": count / total_elig * 100 if total_elig > 0 else 0.0,
+                })
     return pd.DataFrame(rows) if rows else pd.DataFrame(
-        columns=["player", "charm", "count", "eligible", "proc_pct"])
+        columns=["player", "charm", "creature", "count", "eligible", "proc_pct"])
 
 
 def print_charm_summary(df: pd.DataFrame) -> None:
@@ -516,10 +517,10 @@ def print_charm_summary(df: pd.DataFrame) -> None:
         active = pdata[pdata["count"] > 0]
         if active.empty:
             continue
-        print(f"\n  {player} (eligible hits: {int(active.iloc[0]['eligible'])}):")
+        print(f"\n  {player}:")
         for _, row in active.iterrows():
-            print(f"    {row['charm']}: {row['proc_pct']:.1f}%  "
-                  f"({int(row['count'])}/{int(row['eligible'])})")
+            print(f"    {row['charm']} on {row['creature']}: {row['proc_pct']:.1f}%  "
+                  f"({int(row['count'])}/{int(row['eligible'])} eligible hits)")
 
     # Flat-damage verification for each charm
     print("\n  Damage consistency per charm (non-kill instances):")
@@ -548,31 +549,36 @@ def plot_charm_procs(df: pd.DataFrame, plots_dir: Path) -> None:
         print("  No charm proc data to plot.")
         return
 
-    active_charms = sorted(rates[rates["count"] > 0]["charm"].unique())
-    rates = rates[rates["charm"].isin(active_charms)]
-    players = sorted(rates["player"].unique())
+    active = rates[rates["count"] > 0].copy()
+    # One bar group per (charm, creature) pair
+    active["label"] = active.apply(
+        lambda r: f"{r['charm'].replace(' charm', '')}\n({r['creature']})", axis=1)
+    labels = active["label"].unique().tolist()
+    # stable order: sort by charm then creature
+    labels = sorted(set(active["label"]))
+    players = sorted(active["player"].unique())
     n_players = len(players)
-    n_charms = len(active_charms)
+    n_labels = len(labels)
 
-    fig, ax = plt.subplots(figsize=(max(6, n_charms * 1.8 * n_players), 5))
-    x = np.arange(n_charms)
+    fig, ax = plt.subplots(figsize=(max(6, n_labels * 1.8 * n_players), 5))
+    x = np.arange(n_labels)
     width = 0.7 / n_players
     colors = sns.color_palette("muted", n_players)
 
     for i, player in enumerate(players):
-        pdata = rates[rates["player"] == player].set_index("charm")
-        vals = [pdata.loc[c, "proc_pct"] if c in pdata.index else 0.0 for c in active_charms]
+        pdata = active[active["player"] == player].set_index("label")
+        vals = [pdata.loc[lbl, "proc_pct"] if lbl in pdata.index else 0.0 for lbl in labels]
         bars = ax.bar(x + i * width - (n_players - 1) * width / 2, vals,
                       width=width * 0.9, label=player, color=colors[i], alpha=0.85)
-        for bar, charm in zip(bars, active_charms):
+        for bar, lbl in zip(bars, labels):
             h = bar.get_height()
             if h > 0:
-                cnt = int(pdata.loc[charm, "count"]) if charm in pdata.index else 0
+                cnt = int(pdata.loc[lbl, "count"]) if lbl in pdata.index else 0
                 ax.text(bar.get_x() + bar.get_width() / 2, h + 0.05,
                         f"n={cnt}", ha="center", va="bottom", fontsize=7)
 
     ax.set_xticks(x)
-    ax.set_xticklabels([c.replace(" charm", "") for c in active_charms], fontsize=9)
+    ax.set_xticklabels(labels, fontsize=8)
     ax.set_ylabel("Proc rate (%)")
     ax.set_title("Charm proc rates per player")
     if n_players > 1:
