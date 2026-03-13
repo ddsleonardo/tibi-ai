@@ -62,6 +62,14 @@ _CHARM_RE = re.compile(r'(\w[\w ]*charm)', re.IGNORECASE)
 PER_ATTACK_CHARMS = {"low blow charm"}
 
 
+def _proc_charm_mask(df: pd.DataFrame) -> pd.Series:
+    """True for rows that are flat-damage charm proc hits (e.g. overflux).
+    These should be excluded from rune/true-damage analysis."""
+    return df["bonus"].fillna("").apply(
+        lambda b: any(c.lower() not in PER_ATTACK_CHARMS for c in _CHARM_RE.findall(b))
+    )
+
+
 # ── Phase 1: build damage DataFrame ───────────────────────────────────────────
 
 def build_damage_df(entries: list[dict]) -> pd.DataFrame:
@@ -307,7 +315,7 @@ RUNE_COLORS = {
 
 def plot_rune_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     """Box plot of all rune damage per creature; critical hits shown as points."""
-    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"]].copy()
+    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"] & ~_proc_charm_mask(df)].copy()
     if rune_df.empty:
         print("  No rune hits to plot.")
         return
@@ -423,6 +431,7 @@ def plot_true_damage(df: pd.DataFrame, plots_dir: Path) -> None:
         df["source"].notna() &
         ~df["source"].str.contains("bomb") &
         ~df["kill"] &
+        ~_proc_charm_mask(df) &
         df["true_damage"].notna()
     ].copy()
     if rune_df.empty:
@@ -630,16 +639,7 @@ def plot_crit_rates(df: pd.DataFrame, plots_dir: Path) -> None:
         x_pos, colors_, labels_ = [], [], []
         for i, creature in enumerate(creatures):
             cdf = pdf[pdf["creature"] == creature]
-            # Exclude charm proc hits (overflux etc.) — they are never crits and
-            # would dilute the all() aggregation. Keep per-attack charms (low blow)
-            # since those ARE real hits that happen to be crits.
-            is_proc_charm = cdf["bonus"].fillna("").apply(
-                lambda b: any(
-                    c.lower() not in PER_ATTACK_CHARMS
-                    for c in _CHARM_RE.findall(b)
-                )
-            )
-            cdf_clean = cdf[~is_proc_charm]
+            cdf_clean = cdf[~_proc_charm_mask(cdf)]
             atk = cdf_clean.groupby("attack_id").agg(
                 any_crit=("critical", "all"),
             )
@@ -796,7 +796,7 @@ def main():
     print_charm_summary(df_norm[df_norm["player"].notna()].copy())
 
     # ── Resistances + true damage ──
-    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"]]
+    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"] & ~_proc_charm_mask(df)]
     if not rune_df.empty:
         creatures_in_rune = set(rune_df["creature"].unique())
         cache_path = output_dir / "creature_resistances.json"
