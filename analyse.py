@@ -608,6 +608,57 @@ def plot_charm_procs(df: pd.DataFrame, plots_dir: Path) -> None:
     print(f"  Saved {path}")
 
 
+def plot_crit_rates(df: pd.DataFrame, plots_dir: Path) -> None:
+    """Bar chart of crit rate per player per creature (per-attack, excl. kill-only attacks)."""
+    data = df[df["player"].notna()].copy()
+    players = sorted(data["player"].dropna().unique())
+    if not players:
+        return
+
+    all_creatures = (data[~data["kill"]].groupby("creature")["amount"]
+                     .sum().sort_values(ascending=False).index.tolist())
+    palette = dict(zip(all_creatures, sns.color_palette("muted", len(all_creatures))))
+
+    n = len(players)
+    fig, axes = plt.subplots(1, n, figsize=(max(8, n * 7), 5), squeeze=False, sharey=True)
+    fig.suptitle("Critical attack rate by creature per player", fontsize=14, y=1.01)
+
+    for ax, player in zip(axes[0], players):
+        pdf = data[data["player"] == player]
+        creatures = [c for c in all_creatures if c in pdf["creature"].values]
+
+        x_pos, colors_, labels_ = [], [], []
+        for i, creature in enumerate(creatures):
+            cdf = pdf[pdf["creature"] == creature]
+            # Eligible attacks: those with at least one non-kill hit on this creature
+            atk = cdf.groupby("attack_id").agg(
+                any_non_kill=("kill", lambda k: (~k).any()),
+                any_crit=("critical", "any"),
+            )
+            elig = atk[atk["any_non_kill"]]
+            if len(elig) == 0:
+                continue
+            rate = elig["any_crit"].mean() * 100
+            n_atk = len(elig)
+            bar = ax.bar(i, rate, color=palette.get(creature, "#888888"), alpha=0.85, width=0.6)
+            ax.text(i, rate + 0.3, f"{rate:.1f}%\nn={n_atk}",
+                    ha="center", va="bottom", fontsize=7)
+            x_pos.append(i)
+            labels_.append(creature)
+
+        ax.set_title(player, fontsize=11)
+        ax.set_xticks(range(len(creatures)))
+        ax.set_xticklabels(creatures, fontsize=8, rotation=15, ha="right")
+        ax.set_xlabel("")
+        ax.set_ylabel("Crit rate (%)" if ax == axes[0][0] else "")
+
+    plt.tight_layout()
+    path = plots_dir / "crit_rates.png"
+    plt.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  Saved {path}")
+
+
 def plot_all_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     """Box + strip of all damage (excl. kill hits) per creature, one subplot per player."""
     data = df[~df["kill"]].copy()
@@ -770,6 +821,7 @@ def main():
         print(f"\nGenerating plots → {plots_dir}/")
         df_plot = df_norm[df_norm["player"].notna()].copy()
         plot_all_damage(df_plot, plots_dir)
+        plot_crit_rates(df_plot, plots_dir)
         plot_charm_procs(df_plot, plots_dir)
         plot_rune_damage(df, plots_dir)
         plot_creature_healing(entries, plots_dir)
