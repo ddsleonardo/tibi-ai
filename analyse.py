@@ -491,6 +491,52 @@ def plot_true_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     print(f"  Saved {path}")
 
 
+def plot_dmg_per_target(df: pd.DataFrame, plots_dir: Path) -> None:
+    """Avg damage per target per attack, one box per rune (player 'you' only)."""
+    rune_df = df[
+        (df["player"] == "you") &
+        df["source"].notna() &
+        ~df["source"].str.contains("bomb") &
+        ~df["kill"]
+    ]
+    if rune_df.empty:
+        return
+
+    atk = rune_df.groupby(["attack_id", "source"]).agg(
+        total_dmg=("amount", "sum"),
+        n_targets=("amount", "count"),
+    ).reset_index()
+    atk["dmg_per_target"] = atk["total_dmg"] / atk["n_targets"]
+
+    runes = sorted(atk["source"].unique())
+    if len(runes) < 2:
+        return
+
+    palette = {r: RUNE_COLORS.get(r, "#999999") for r in runes}
+    fig, ax = plt.subplots(figsize=(max(6, len(runes) * 1.8), 5))
+    sns.boxplot(data=atk, x="source", y="dmg_per_target", order=runes,
+                hue="source", palette=palette, fliersize=0, width=0.5, legend=False, ax=ax)
+    sns.stripplot(data=atk, x="source", y="dmg_per_target", order=runes,
+                  color="black", alpha=0.2, size=2.5, jitter=True, ax=ax)
+
+    for i, rune in enumerate(runes):
+        sub = atk[atk["source"] == rune]
+        ax.text(i, ax.get_ylim()[1] * 0.97,
+                f"n={len(sub)}\nmean={sub['dmg_per_target'].mean():.0f}",
+                ha="center", va="top", fontsize=9)
+
+    ax.set_title("Damage per target per attack — you", fontsize=11)
+    ax.set_xlabel("")
+    ax.set_ylabel("Avg damage per target (per attack)")
+    ax.set_xticks(range(len(runes)))
+    ax.set_xticklabels([r.replace(" ", "\n") for r in runes])
+    plt.tight_layout()
+    path = plots_dir / "dmg_per_target_per_attack.png"
+    plt.savefig(path, dpi=150)
+    plt.close()
+    print(f"  Saved {path}")
+
+
 def _charm_proc_rates(df: pd.DataFrame) -> pd.DataFrame:
     """Return a DataFrame with charm proc rates per player × charm × creature.
 
@@ -840,6 +886,7 @@ def main():
         plot_rune_damage(df, plots_dir)
         plot_creature_healing(entries, plots_dir)
         plot_mana_drain(entries, plots_dir)
+        plot_dmg_per_target(df, plots_dir)
         if "true_damage" in df.columns:
             plot_true_damage(df, plots_dir)
 
