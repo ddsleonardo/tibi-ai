@@ -144,7 +144,11 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
             "kill":       False,
         })
 
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    # Drop DoT ticks and other negligible hits (≤10 damage) — these are a
+    # damage-over-time component unrelated to active combat hits.
+    df = df[df["amount"] > 10].reset_index(drop=True)
+    return df
 
 
 def _normalise_players(df: pd.DataFrame, min_hits: int = 500) -> pd.DataFrame:
