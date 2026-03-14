@@ -30,7 +30,7 @@ DAMAGE_RUNES = {
     "energy bomb",
 }
 
-RUNE_ATTRIBUTION_FRAMES = 14
+RUNE_ATTRIBUTION_FRAMES = 9
 
 RUNE_ELEMENT = {
     "great fireball": "fire",
