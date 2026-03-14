@@ -147,7 +147,7 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
     df = pd.DataFrame(rows)
     # Drop DoT ticks and other negligible hits (≤10 damage) — these are a
     # damage-over-time component unrelated to active combat hits.
-    df = df[df["amount"] > 10].reset_index(drop=True)
+    df = df[df["amount"] > 30].reset_index(drop=True)
     return df
 
 
