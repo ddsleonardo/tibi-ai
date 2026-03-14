@@ -59,7 +59,7 @@ _CHARM_RE = re.compile(r'(\w[\w ]*charm)', re.IGNORECASE)
 
 # Charms that roll once per attack (not per hit): the whole attack either procs or not.
 # For these, proc rate = charm_attacks / eligible_attacks_on_creature.
-PER_ATTACK_CHARMS = {"low blow charm"}
+PER_ATTACK_CHARMS = {"low blow charm", "savage blow charm"}
 
 
 def _proc_charm_mask(df: pd.DataFrame) -> pd.Series:
