@@ -89,11 +89,17 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
 
         if e["type"] == "item_use":
             item = e.get("item", "").lower().rstrip(". '\"")
+            matched_rune = None
             for rune in DAMAGE_RUNES:
                 if rune in item:
-                    pending_rune = rune
-                    pending_frame = e["frame"]
+                    matched_rune = rune
                     break
+            if matched_rune:
+                pending_rune = matched_rune
+                pending_frame = e["frame"]
+            else:
+                # Non-rune item use (e.g. mana potion) — rune cast failed or completed
+                pending_rune = None
 
         if e["type"] not in DAMAGE_TYPES:
             if e["type"] == EXP_GAINED and rows:
