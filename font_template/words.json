@@ -160,5 +160,221 @@
     "width": 35,
     "height": 11,
     "source": "004641.png"
+  },
+  "utani": {
+    "file": "words/spell_utani.png",
+    "width": 32,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "gran": {
+    "file": "words/spell_gran.png",
+    "width": 29,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "hur": {
+    "file": "words/spell_hur.png",
+    "width": 22,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "adevo": {
+    "file": "words/spell_adevo.png",
+    "width": 39,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "mas": {
+    "file": "words/spell_mas.png",
+    "width": 26,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "vis": {
+    "file": "words/spell_vis.png",
+    "width": 18,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "exura": {
+    "file": "words/spell_exura.png",
+    "width": 37,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "san": {
+    "file": "words/spell_san.png",
+    "width": 22,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "exori": {
+    "file": "words/spell_exori.png",
+    "width": 33,
+    "height": 11,
+    "source": "000295.png"
+  },
+  "frigo": {
+    "file": "words/spell_frigo.png",
+    "width": 31,
+    "height": 11,
+    "source": "000295.png"
+  },
+  "tera": {
+    "file": "words/spell_tera.png",
+    "width": 27,
+    "height": 11,
+    "source": "000427.png"
+  },
+  "max": {
+    "file": "words/spell_max.png",
+    "width": 27,
+    "height": 11,
+    "source": "000835.png"
+  },
+  "flam": {
+    "file": "words/spell_flam.png",
+    "width": 29,
+    "height": 11,
+    "source": "000970.png"
+  },
+  "exevo": {
+    "file": "words/spell_exevo.png",
+    "width": 39,
+    "height": 11,
+    "source": "001105.png"
+  },
+  "mort": {
+    "file": "words/spell_mort.png",
+    "width": 30,
+    "height": 11,
+    "source": "001105.png"
+  },
+  "lux": {
+    "file": "words/spell_lux.png",
+    "width": 19,
+    "height": 11,
+    "source": "001516.png"
+  },
+  "utori": {
+    "file": "words/spell_utori.png",
+    "width": 30,
+    "height": 11,
+    "source": "003103.png"
+  },
+  "utani gran hur": {
+    "file": "words/spell_utani_gran_hur.png",
+    "width": 93,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "adevo mas vis": {
+    "file": "words/spell_adevo_mas_vis.png",
+    "width": 93,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "exura gran san": {
+    "file": "words/spell_exura_gran_san.png",
+    "width": 98,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "exori frigo": {
+    "file": "words/spell_exori_frigo.png",
+    "width": 68,
+    "height": 11,
+    "source": "000295.png"
+  },
+  "exori tera": {
+    "file": "words/spell_exori_tera.png",
+    "width": 64,
+    "height": 11,
+    "source": "000427.png"
+  },
+  "exori vis": {
+    "file": "words/spell_exori_vis.png",
+    "width": 56,
+    "height": 11,
+    "source": "000568.png"
+  },
+  "exori gran vis": {
+    "file": "words/spell_exori_gran_vis.png",
+    "width": 90,
+    "height": 11,
+    "source": "000700.png"
+  },
+  "exori max vis": {
+    "file": "words/spell_exori_max_vis.png",
+    "width": 88,
+    "height": 11,
+    "source": "000835.png"
+  },
+  "exori flam": {
+    "file": "words/spell_exori_flam.png",
+    "width": 66,
+    "height": 11,
+    "source": "000970.png"
+  },
+  "exevo max mort": {
+    "file": "words/spell_exevo_max_mort.png",
+    "width": 106,
+    "height": 11,
+    "source": "001105.png"
+  },
+  "exori mort": {
+    "file": "words/spell_exori_mort.png",
+    "width": 68,
+    "height": 11,
+    "source": "001241.png"
+  },
+  "exevo vis hur": {
+    "file": "words/spell_exevo_vis_hur.png",
+    "width": 89,
+    "height": 11,
+    "source": "001375.png"
+  },
+  "exevo gran vis lux": {
+    "file": "words/spell_exevo_gran_vis_lux.png",
+    "width": 120,
+    "height": 11,
+    "source": "001516.png"
+  },
+  "exevo gran flam hur": {
+    "file": "words/spell_exevo_gran_flam_hur.png",
+    "width": 133,
+    "height": 11,
+    "source": "001655.png"
+  },
+  "exevo gran mas vis": {
+    "file": "words/spell_exevo_gran_mas_vis.png",
+    "width": 127,
+    "height": 11,
+    "source": "001847.png"
+  },
+  "exori max flam": {
+    "file": "words/spell_exori_max_flam.png",
+    "width": 98,
+    "height": 11,
+    "source": "002660.png"
+  },
+  "utori mort": {
+    "file": "words/spell_utori_mort.png",
+    "width": 65,
+    "height": 11,
+    "source": "003103.png"
+  },
+  "exevo gran mas flam": {
+    "file": "words/spell_exevo_gran_mas_flam.png",
+    "width": 137,
+    "height": 11,
+    "source": "004828.png"
+  },
+  "exevo flam hur": {
+    "file": "words/spell_exevo_flam_hur.png",
+    "width": 99,
+    "height": 11,
+    "source": "002318.png"
   }
 }
