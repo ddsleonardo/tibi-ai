@@ -833,33 +833,46 @@ def add_spell_sources(
     df: pd.DataFrame,
     video_path: str,
     spell_glyphs: list,
+    cache_path: Path | None = None,
 ) -> pd.DataFrame:
     """Detect spell casts for no-source damage rows and back-fill the source column.
 
     For each unique frame where player=="you" and source is None, seeks to that
     frame in the video, runs detect_spell_cast(), and maps the result back onto
     all matching rows.
+
+    Results are cached to cache_path (spells.json) so the video scan only runs once.
     """
     target_mask = (df["player"] == "you") & (df["source"].isna())
     target_frames = sorted(df.loc[target_mask, "frame"].unique())
     if not target_frames:
         return df
 
-    cap = cv2.VideoCapture(str(video_path))
-    spell_map: dict[int, str] = {}
-    n = len(target_frames)
-    print(f"Detecting spells for {n} unique frames...")
-    for i, frame_num in enumerate(target_frames, 1):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(frame_num))
-        ret, frame_img = cap.read()
-        if not ret:
-            continue
-        spell = detect_spell_cast(frame_img, spell_glyphs)
-        if spell:
-            spell_map[int(frame_num)] = spell
-        if i % 500 == 0 or i == n:
-            print(f"  {i}/{n} — {len(spell_map)} spells detected so far")
-    cap.release()
+    # Load from cache if available
+    if cache_path is not None and cache_path.exists():
+        raw = json.loads(cache_path.read_text())
+        spell_map: dict[int, str] = {int(k): v for k, v in raw.items()}
+        print(f"Loaded {len(spell_map)} spell detections from {cache_path.name}")
+    else:
+        cap = cv2.VideoCapture(str(video_path))
+        spell_map = {}
+        n = len(target_frames)
+        print(f"Detecting spells for {n} unique frames...")
+        for i, frame_num in enumerate(target_frames, 1):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(frame_num))
+            ret, frame_img = cap.read()
+            if not ret:
+                continue
+            spell = detect_spell_cast(frame_img, spell_glyphs)
+            if spell:
+                spell_map[int(frame_num)] = spell
+            if i % 500 == 0 or i == n:
+                print(f"  {i}/{n} — {len(spell_map)} spells detected so far")
+        cap.release()
+
+        if cache_path is not None:
+            cache_path.write_text(json.dumps(spell_map, indent=2))
+            print(f"Saved spell cache to {cache_path.name}")
 
     if spell_map:
         rows_to_fill = target_mask & df["frame"].isin(spell_map)
@@ -894,7 +907,8 @@ def main():
 
     # ── Spell attribution ──
     spell_glyphs = load_spell_glyphs()
-    df = add_spell_sources(df, args.video, spell_glyphs)
+    spells_cache = output_dir / "spells.json"
+    df = add_spell_sources(df, args.video, spell_glyphs, cache_path=spells_cache)
 
     df_norm = _normalise_players(df)
 
