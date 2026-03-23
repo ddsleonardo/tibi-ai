@@ -1,0 +1,204 @@
+"""
+detect_spells.py — Detect instant spell casts from the game viewport.
+
+Unlike runes (which appear in the Server Log as "item_use" events), instant
+spells leave yellow text in the game viewport:
+
+    "Ashiok Planeswalker casts:"
+    "<spell name>"
+
+The text lingers for several frames. The BOTTOMMOST yellow text band in the
+fixed spell region is always the most recent cast. We slide each full-phrase
+spell glyph over the yellow-normalised line and return the best match.
+
+Usage:
+    from detect_spells import detect_spell_cast, load_spell_glyphs
+
+    spell_glyphs = load_spell_glyphs()
+    spell = detect_spell_cast(frame_bgr, spell_glyphs)
+    # returns spell name string or None
+"""
+
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+from ocr_template import GLYPH_HEIGHT, load_word_glyphs
+
+# ---------------------------------------------------------------------------
+# Spell region: (x1, y1, x2, y2) in a 2560×1440 frame.
+# Covers the yellow "Ashiok Planeswalker casts: / <spell>" text that appears
+# roughly above-centre of the game viewport.
+# Calibrated from frame 130907 of 2026-03-22 01-39-39.mp4.
+# ---------------------------------------------------------------------------
+SPELL_REGION = (1050, 360, 1520, 475)
+
+# Minimum consecutive rows with yellow content to qualify as a text band
+MIN_STREAK_ROWS = 5
+# Minimum yellow columns per row to count as "active"
+MIN_YELLOW_COLS = 10
+# Yellow score threshold (relative, after normalisation)
+YELLOW_COL_THRESHOLD = 0.45
+
+# Word-glyph match threshold — lower than server-log (0.90) because the game
+# background is busy and introduces noise into the yellow-score image.
+SPELL_WORD_THRESHOLD = 0.75
+
+# All known instant spells (must have a glyph registered in words.json)
+KNOWN_SPELLS: set[str] = {
+    "utani gran hur",
+    "adevo mas vis",
+    "exura gran san",
+    "exori frigo",
+    "exori tera",
+    "exori vis",
+    "exori gran vis",
+    "exori max vis",
+    "exori flam",
+    "exevo max mort",
+    "exori mort",
+    "exevo vis hur",
+    "exevo gran vis lux",
+    "exevo gran flam hur",
+    "exevo gran mas vis",
+    "exevo flam hur",
+    "exori max flam",
+    "utori mort",
+    "exevo gran mas flam",
+}
+
+
+def load_spell_glyphs() -> list[tuple[str, np.ndarray]]:
+    """Load word glyphs filtered to known spell phrases only."""
+    all_glyphs = load_word_glyphs()
+    return [(phrase, img) for phrase, img in all_glyphs if phrase in KNOWN_SPELLS]
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _yellow_score_norm(crop: np.ndarray) -> np.ndarray:
+    """Return a [0,1] float32 image where 1 = vivid yellow, 0 = not yellow."""
+    b, g, r = cv2.split(crop.astype(np.float32))
+    score = np.clip((r + g) / 2 - b, 0, None)
+    mx = float(score.max())
+    return (score / mx).astype(np.float32) if mx > 0 else score
+
+
+def _find_text_bands(yellow_norm: np.ndarray) -> list[tuple[int, int]]:
+    """Find contiguous row bands with enough yellow columns.
+
+    Returns list of (y_start, y_end) sorted top-to-bottom.
+    """
+    active_cols = (yellow_norm >= YELLOW_COL_THRESHOLD).sum(axis=1)
+    is_text = active_cols >= MIN_YELLOW_COLS
+
+    bands: list[tuple[int, int]] = []
+    in_band = False
+    start = 0
+    for y, active in enumerate(is_text):
+        if active:
+            if not in_band:
+                start = y
+                in_band = True
+        else:
+            if in_band:
+                if y - start >= MIN_STREAK_ROWS:
+                    bands.append((start, y - 1))
+                in_band = False
+    if in_band and len(is_text) - start >= MIN_STREAK_ROWS:
+        bands.append((start, len(is_text) - 1))
+    return bands
+
+
+def _best_spell_match(
+    line_f: np.ndarray,
+    spell_glyphs: list[tuple[str, np.ndarray]],
+) -> tuple[str | None, float]:
+    """Slide each spell glyph over a yellow-normalised line strip.
+
+    Returns (best_spell_name, best_score).  best_spell_name is None if
+    best_score is below SPELL_WORD_THRESHOLD.
+    """
+    best_score = 0.0
+    best_spell: str | None = None
+    lh, lw = line_f.shape
+    for phrase, glyph_f in spell_glyphs:
+        gh, gw = glyph_f.shape
+        if gw > lw or gh > lh:
+            continue
+        result = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)
+        score = float(result.max())
+        if score > best_score:
+            best_score = score
+            best_spell = phrase
+    if best_score >= SPELL_WORD_THRESHOLD:
+        return best_spell, best_score
+    return None, best_score
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+def detect_spell_cast(
+    frame: np.ndarray,
+    spell_glyphs: list[tuple[str, np.ndarray]],
+    *,
+    debug: bool = False,
+) -> str | None:
+    """Detect the most recent spell cast visible in the game viewport.
+
+    Args:
+        frame:        Full BGR game frame (2560×1440).
+        spell_glyphs: Spell phrase glyphs from load_spell_glyphs().
+        debug:        If True, print band/match details.
+
+    Returns:
+        Spell name string, or None if nothing detected.
+    """
+    x1, y1, x2, y2 = SPELL_REGION
+    crop = frame[y1:y2, x1:x2]
+
+    yn = _yellow_score_norm(crop)
+    bands = _find_text_bands(yn)
+    if not bands:
+        if debug:
+            print("detect_spell_cast: no text bands found")
+        return None
+
+    # Bottommost band = most recent cast
+    b_start, b_end = bands[-1]
+    peak_row = b_start + int(yn[b_start:b_end + 1].max(axis=1).argmax())
+    line_y = max(0, peak_row - 5)
+    line_f = yn[line_y:line_y + GLYPH_HEIGHT, :]
+
+    spell, score = _best_spell_match(line_f, spell_glyphs)
+
+    if debug:
+        print(f"detect_spell_cast: {len(bands)} band(s), bottommost y={b_start}:{b_end}, "
+              f"peak_row={peak_row}, spell={spell!r} score={score:.3f}")
+
+    return spell
+
+
+# ---------------------------------------------------------------------------
+# CLI: test on a single frame image
+# ---------------------------------------------------------------------------
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Detect spell cast from a frame image")
+    parser.add_argument("frame", help="Path to frame image (PNG/JPG)")
+    parser.add_argument("--debug", action="store_true")
+    args = parser.parse_args()
+
+    spell_glyphs = load_spell_glyphs()
+    img = cv2.imread(args.frame)
+    if img is None:
+        raise FileNotFoundError(args.frame)
+
+    result = detect_spell_cast(img, spell_glyphs, debug=args.debug)
+    print(f"Detected spell: {result!r}")

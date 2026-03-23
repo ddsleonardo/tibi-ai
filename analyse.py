@@ -13,12 +13,15 @@ import urllib.request
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import cv2
 import matplotlib
 matplotlib.use("Agg")  # non-interactive backend
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+
+from detect_spells import detect_spell_cast, load_spell_glyphs
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -247,11 +250,17 @@ def fetch_creature_resistances(
 
 # ── Phase 3: true damage ──────────────────────────────────────────────────────
 
-def prompt_player_mults(players_with_runes: list[str]) -> dict[str, dict[str, float]]:
-    """Interactively ask for critical and talisman multipliers per player."""
+def prompt_player_mults(players_with_runes: list[str]) -> dict[str, dict]:
+    """Interactively ask for critical and talisman multipliers per player.
+
+    Supports per-rune crit overrides. Structure returned:
+        {player: {"crit_default": float, "crit_rune": {rune: float}, "talisman": float}}
+    """
     mults = {}
     if not players_with_runes:
         return mults
+
+    rune_names = sorted(DAMAGE_RUNES - {"energy bomb"})
 
     print("\nModifier multipliers for true damage calculation.")
     print("Enter 1.0 if a modifier does not apply.\n")
@@ -259,17 +268,32 @@ def prompt_player_mults(players_with_runes: list[str]) -> dict[str, dict[str, fl
         print(f"Player: '{player}'")
         while True:
             try:
-                crit = float(input("  Critical hit multiplier [e.g. 1.5]: ").strip() or "1.0")
+                crit_default = float(input("  Default critical hit multiplier [e.g. 1.5]: ").strip() or "1.0")
                 break
             except ValueError:
                 print("  Please enter a number.")
+
+        # Per-rune overrides
+        crit_rune = {}
+        print(f"  Rune-specific crit overrides (Enter to skip each):")
+        for rune in rune_names:
+            raw = input(f"    {rune} [default {crit_default}]: ").strip()
+            if raw:
+                try:
+                    crit_rune[rune] = float(raw)
+                except ValueError:
+                    pass
+
         while True:
             try:
                 talisman = float(input("  Bounty Talisman multiplier [e.g. 1.1]: ").strip() or "1.0")
                 break
             except ValueError:
                 print("  Please enter a number.")
-        mults[player] = {"crit": crit, "talisman": talisman}
+
+        mults[player] = {"crit_default": crit_default, "crit_rune": crit_rune, "talisman": talisman}
+        if crit_rune:
+            print(f"  Rune overrides: {crit_rune}")
         print()
     return mults
 
@@ -297,11 +321,12 @@ def add_true_damage(
         eff_resist = base_resist + (EXPOSE_WEAKNESS_BONUS if row["is_exposed"] else 0.0)
         mult = eff_resist
 
-        pm = player_mults.get(row["player"], {"crit": 1.0, "talisman": 1.0})
+        pm = player_mults.get(row["player"], {"crit_default": 1.0, "crit_rune": {}, "talisman": 1.0})
         if row["critical"]:
-            mult *= pm["crit"]
+            crit_mult = pm.get("crit_rune", {}).get(row["source"]) or pm.get("crit_default", pm.get("crit", 1.0))
+            mult *= crit_mult
         if row["is_bounty"]:
-            mult *= pm["talisman"]
+            mult *= pm.get("talisman", 1.0)
 
         true_dmg.append(row["amount"] / mult if mult > 0 else np.nan)
 
@@ -804,6 +829,50 @@ def find_skips(entries: list[dict]) -> list[dict]:
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
+def add_spell_sources(
+    df: pd.DataFrame,
+    video_path: str,
+    spell_glyphs: list,
+) -> pd.DataFrame:
+    """Detect spell casts for no-source damage rows and back-fill the source column.
+
+    For each unique frame where player=="you" and source is None, seeks to that
+    frame in the video, runs detect_spell_cast(), and maps the result back onto
+    all matching rows.
+    """
+    target_mask = (df["player"] == "you") & (df["source"].isna())
+    target_frames = sorted(df.loc[target_mask, "frame"].unique())
+    if not target_frames:
+        return df
+
+    cap = cv2.VideoCapture(str(video_path))
+    spell_map: dict[int, str] = {}
+    n = len(target_frames)
+    print(f"Detecting spells for {n} unique frames...")
+    for i, frame_num in enumerate(target_frames, 1):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(frame_num))
+        ret, frame_img = cap.read()
+        if not ret:
+            continue
+        spell = detect_spell_cast(frame_img, spell_glyphs)
+        if spell:
+            spell_map[int(frame_num)] = spell
+        if i % 500 == 0 or i == n:
+            print(f"  {i}/{n} — {len(spell_map)} spells detected so far")
+    cap.release()
+
+    if spell_map:
+        rows_to_fill = target_mask & df["frame"].isin(spell_map)
+        df.loc[rows_to_fill, "source"] = df.loc[rows_to_fill, "frame"].map(
+            lambda f: spell_map.get(int(f))
+        )
+        print(f"Attributed {rows_to_fill.sum()} damage rows to {len(spell_map)} spell casts.\n")
+    else:
+        print("No spells detected.\n")
+
+    return df
+
+
 def main():
     parser = argparse.ArgumentParser(description="Analyse combat data")
     parser.add_argument("video", help="Path to the video file (used to derive output dir)")
@@ -822,6 +891,10 @@ def main():
     if df.empty:
         print("No damage entries found.")
         return
+
+    # ── Spell attribution ──
+    spell_glyphs = load_spell_glyphs()
+    df = add_spell_sources(df, args.video, spell_glyphs)
 
     df_norm = _normalise_players(df)
 
