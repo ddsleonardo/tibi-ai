@@ -93,7 +93,7 @@ def load_spell_glyphs(damage_only: bool = True) -> list[tuple[str, np.ndarray]]:
                      false positives from stale heal/buff cast text.
     """
     spell_set = DAMAGE_SPELLS if damage_only else KNOWN_SPELLS
-    all_glyphs = load_word_glyphs()
+    all_glyphs = load_word_glyphs(spells_only=True)
     return [(phrase, img) for phrase, img in all_glyphs if phrase in spell_set]
 
 

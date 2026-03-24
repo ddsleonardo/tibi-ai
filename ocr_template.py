@@ -62,8 +62,15 @@ def load_glyphs(meta_path: Path, glyph_dir: Path) -> list[tuple[str, np.ndarray]
 # ---------------------------------------------------------------------------
 # Load word glyphs
 # ---------------------------------------------------------------------------
-def load_word_glyphs(meta_path: Path = WORDS_META) -> list[tuple[str, np.ndarray]]:
+def load_word_glyphs(meta_path: Path = WORDS_META,
+                     spells_only: bool = False) -> list[tuple[str, np.ndarray]]:
     """Load word-level glyph templates from words.json.
+
+    spells_only=True  — return only entries whose file is prefixed with "spell_"
+                        (used by detect_spells.py).
+    spells_only=False — return only non-spell entries (used by extract_log.py so
+                        that spell fragments like "hur" cannot corrupt server log
+                        OCR by matching substrings of normal English words).
 
     Returns list of (phrase, float32_image) sorted longest-phrase-first so
     that longer anchors take priority over shorter sub-phrases in matching.
@@ -75,6 +82,9 @@ def load_word_glyphs(meta_path: Path = WORDS_META) -> list[tuple[str, np.ndarray
 
     word_glyphs = []
     for phrase, info in meta.items():
+        is_spell = info["file"].startswith("words/spell_")
+        if is_spell != spells_only:
+            continue
         img_path = meta_path.parent / info["file"]
         img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
         if img is None:
