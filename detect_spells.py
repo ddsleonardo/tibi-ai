@@ -191,19 +191,29 @@ def detect_spell_cast(
             print("detect_spell_cast: no text bands found")
         return None
 
-    # Bottommost band = most recent cast
-    b_start, b_end = bands[-1]
-    peak_row = b_start + int(yn[b_start:b_end + 1].max(axis=1).argmax())
-    line_y = max(0, peak_row - 5)
-    line_f = yn[line_y:line_y + GLYPH_HEIGHT, :]
-
-    spell, score = _best_spell_match(line_f, spell_glyphs)
+    # Try all bands, take the best spell match across all of them.
+    # We cannot rely on "bottommost = most recent" because loot messages at the
+    # bottom of the crop contain yellow gold-coin numbers that create a false
+    # bottommost band below the actual spell text.
+    best_spell: str | None = None
+    best_score = 0.0
+    best_band = bands[-1]
+    for b_start, b_end in bands:
+        peak_row = b_start + int(yn[b_start:b_end + 1].max(axis=1).argmax())
+        line_y = max(0, peak_row - 5)
+        line_f = yn[line_y:line_y + GLYPH_HEIGHT, :]
+        spell, score = _best_spell_match(line_f, spell_glyphs)
+        if score > best_score:
+            best_score = score
+            best_spell = spell
+            best_band = (b_start, b_end)
 
     if debug:
-        print(f"detect_spell_cast: {len(bands)} band(s), bottommost y={b_start}:{b_end}, "
-              f"peak_row={peak_row}, spell={spell!r} score={score:.3f}")
+        b_start, b_end = best_band
+        print(f"detect_spell_cast: {len(bands)} band(s), best band y={b_start}:{b_end}, "
+              f"spell={best_spell!r} score={best_score:.3f}")
 
-    return spell
+    return best_spell
 
 
 # ---------------------------------------------------------------------------
