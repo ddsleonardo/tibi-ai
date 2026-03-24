@@ -24,7 +24,8 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from ocr_template import GLYPH_HEIGHT, load_spell_glyphs
+from ocr_template import GLYPH_HEIGHT
+from ocr_template import load_spell_glyphs as _load_all_spell_glyphs
 
 # ---------------------------------------------------------------------------
 # Spell region: (x1, y1, x2, y2) in a 2560×1440 frame.
@@ -122,7 +123,7 @@ def load_spell_glyphs(damage_only: bool = True) -> list[tuple[str, np.ndarray]]:
                      false positives from stale heal/buff cast text.
     """
     spell_set = DAMAGE_SPELLS if damage_only else KNOWN_SPELLS
-    all_glyphs = load_spell_glyphs()
+    all_glyphs = _load_all_spell_glyphs()
     return [(phrase, img) for phrase, img in all_glyphs if phrase in spell_set]
 
 

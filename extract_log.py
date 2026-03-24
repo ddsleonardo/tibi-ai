@@ -106,13 +106,24 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat",
     if not scores:
         return None
 
-    best_score = max(s for _, s in scores)
+    sorted_scores = sorted(scores, key=lambda x: -x[1])
+    best_score = sorted_scores[0][1]
+    best_shift = sorted_scores[0][0]
 
-    # Among all shifts within OVERLAP_WITHIN_PCT of the best score, pick the
-    # smallest.  A small shift means the overlap window is large (many rows of
-    # evidence), so it is inherently more trustworthy than a high score achieved
-    # over only a few rows at a large shift.
+    # Full scroll: no meaningful overlap at any shift
+    MIN_OVERLAP_SIMILARITY = 90.0
+    if best_score < MIN_OVERLAP_SIMILARITY:
+        return None
+
     OVERLAP_WITHIN_PCT = 2.0
+    second_score = sorted_scores[1][1] if len(sorted_scores) > 1 else 0.0
+
+    # Clear winner: best is 2%+ ahead of second — trust it directly
+    if best_score - second_score >= OVERLAP_WITHIN_PCT:
+        return best_shift
+
+    # Ambiguous: multiple shifts within 2% of best — prefer smallest shift
+    # (larger overlap window = more evidence, more trustworthy)
     qualifying = [shift for shift, sim in scores if sim >= best_score - OVERLAP_WITHIN_PCT]
     return min(qualifying)
 
