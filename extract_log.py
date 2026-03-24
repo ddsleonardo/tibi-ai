@@ -26,7 +26,7 @@ import numpy as np
 
 from ocr_template import prepare_glyphs, load_word_glyphs, ocr_crop, load_bg_template, GAME_LINE_STRIDE
 
-DIFF_SCALE = 4  # downscale factor for frame diff (speed vs accuracy)
+DIFF_SCALE = 4  # default downscale factor for frame diff (speed vs accuracy)
 CONTINUATION_INDENT = 10  # px; first glyph at x > this → continuation line
 
 
@@ -40,10 +40,10 @@ def crop_region(frame: "cv2.Mat", region: dict) -> "cv2.Mat":
     return frame[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]]
 
 
-def downscale_gray(crop: "cv2.Mat") -> "cv2.Mat":
+def downscale_gray(crop: "cv2.Mat", scale: int = DIFF_SCALE) -> "cv2.Mat":
     """Convert BGR crop to small grayscale for fast diff comparison."""
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    return cv2.resize(gray, (gray.shape[1] // DIFF_SCALE, gray.shape[0] // DIFF_SCALE),
+    return cv2.resize(gray, (gray.shape[1] // scale, gray.shape[0] // scale),
                       interpolation=cv2.INTER_AREA)
 
 
@@ -79,15 +79,15 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat",
     always scrolls by whole lines. Binarizes both crops so the comparison
     is on text pixels only.
 
-    Returns the shift in pixels, or None if no clear winner is found.
+    Returns the smallest shift whose similarity is within OVERLAP_WITHIN_PCT of
+    the best score.  Preferring smaller shifts favours larger overlap windows
+    (more evidence) over high scores achieved on only a few rows.
     """
     prev_bw = _binarize_for_overlap(prev_gray, bg_gray)
     curr_bw = _binarize_for_overlap(curr_gray, bg_gray)
     h = prev_bw.shape[0]
 
-    best_shift = None
-    best_score = -1.0
-    second_score = -1.0
+    scores: list[tuple[int, float]] = []  # (shift, similarity)
 
     for shift in range(GAME_LINE_STRIDE, h, GAME_LINE_STRIDE):
         prev_slice = prev_bw[shift:, :]
@@ -101,23 +101,20 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat",
         diff = cv2.absdiff(prev_slice, curr_slice)
         mean_diff = diff[mask].mean()
         similarity = 100.0 - (mean_diff / 255.0 * 100.0)
+        scores.append((shift, similarity))
 
-        if similarity > best_score:
-            second_score = best_score
-            best_score = similarity
-            best_shift = shift
-        elif similarity > second_score:
-            second_score = similarity
-
-    if best_shift is None:
+    if not scores:
         return None
 
-    # The best must be clearly better than the second best
-    gap = best_score - second_score
-    if gap < 1.0:
-        return None
+    best_score = max(s for _, s in scores)
 
-    return best_shift
+    # Among all shifts within OVERLAP_WITHIN_PCT of the best score, pick the
+    # smallest.  A small shift means the overlap window is large (many rows of
+    # evidence), so it is inherently more trustworthy than a high score achieved
+    # over only a few rows at a large shift.
+    OVERLAP_WITHIN_PCT = 2.0
+    qualifying = [shift for shift, sim in scores if sim >= best_score - OVERLAP_WITHIN_PCT]
+    return min(qualifying)
 
 
 def ocr_job(crop_bgr: np.ndarray, glyphs: list, bg=None, word_glyphs=None) -> list[tuple[str, int]]:
@@ -186,6 +183,7 @@ def extract_frames(
     start: float = 0,
     end: float | None = None,
     diff_threshold: float = 5.0,
+    diff_scale: int = DIFF_SCALE,
     save_frames: bool = False,
 ) -> list[tuple]:
     """Scan video for log changes, detect overlap, and save crops to disk.
@@ -246,7 +244,7 @@ def extract_frames(
             break
 
         crop = crop_region(frame, log_region)
-        crop_small = downscale_gray(crop)
+        crop_small = downscale_gray(crop, diff_scale)
 
         if prev_crop_small is None or frames_differ(crop_small, prev_crop_small, diff_threshold):
             crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
@@ -348,6 +346,8 @@ def main():
                         help="Delete previous output directory before running")
     parser.add_argument("--diff-threshold", type=float, default=5.0,
                         help="Mean pixel difference threshold to trigger processing (default: 5.0)")
+    parser.add_argument("--diff-scale", type=int, default=DIFF_SCALE,
+                        help=f"Downscale factor for frame diff comparison (default: {DIFF_SCALE}; lower = more sensitive but slower)")
     parser.add_argument("--workers", type=int, default=None,
                         help="Number of OCR worker processes (default: cpu_count)")
     parser.add_argument("--save-frames", action="store_true",
@@ -375,6 +375,7 @@ def main():
         start=args.start,
         end=args.end,
         diff_threshold=args.diff_threshold,
+        diff_scale=args.diff_scale,
         save_frames=args.save_frames,
     )
 
