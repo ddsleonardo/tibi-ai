@@ -43,7 +43,9 @@ YELLOW_COL_THRESHOLD = 0.45
 
 # Word-glyph match threshold — lower than server-log (0.90) because the game
 # background is busy and introduces noise into the yellow-score image.
-SPELL_WORD_THRESHOLD = 0.75
+# Set conservatively low (0.45) to catch busy frames; non-damage spells are
+# excluded from load_spell_glyphs() to avoid stale-text false positives.
+SPELL_WORD_THRESHOLD = 0.45
 
 # All known instant spells (must have a glyph registered in words.json)
 KNOWN_SPELLS: set[str] = {
@@ -68,11 +70,27 @@ KNOWN_SPELLS: set[str] = {
     "exevo gran mas flam",
 }
 
+# Spells that cannot deal damage — excluded from damage source attribution
+# to avoid false positives from stale text (these linger after healing/buff casts)
+NON_DAMAGE_SPELLS: set[str] = {
+    "utani gran hur",   # haste
+    "adevo mas vis",    # magic shield
+    "exura gran san",   # mass healing
+}
 
-def load_spell_glyphs() -> list[tuple[str, np.ndarray]]:
-    """Load word glyphs filtered to known spell phrases only."""
+DAMAGE_SPELLS: set[str] = KNOWN_SPELLS - NON_DAMAGE_SPELLS
+
+
+def load_spell_glyphs(damage_only: bool = True) -> list[tuple[str, np.ndarray]]:
+    """Load word glyphs filtered to known spell phrases only.
+
+    Args:
+        damage_only: If True (default), exclude non-damage spells to avoid
+                     false positives from stale heal/buff cast text.
+    """
+    spell_set = DAMAGE_SPELLS if damage_only else KNOWN_SPELLS
     all_glyphs = load_word_glyphs()
-    return [(phrase, img) for phrase, img in all_glyphs if phrase in KNOWN_SPELLS]
+    return [(phrase, img) for phrase, img in all_glyphs if phrase in spell_set]
 
 
 # ---------------------------------------------------------------------------
