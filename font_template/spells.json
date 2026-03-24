@@ -1,0 +1,110 @@
+{
+  "utani": {
+    "file": "spells/utani.png"
+  },
+  "gran": {
+    "file": "spells/gran.png"
+  },
+  "hur": {
+    "file": "spells/hur.png"
+  },
+  "adevo": {
+    "file": "spells/adevo.png"
+  },
+  "mas": {
+    "file": "spells/mas.png"
+  },
+  "vis": {
+    "file": "spells/vis.png"
+  },
+  "exura": {
+    "file": "spells/exura.png"
+  },
+  "san": {
+    "file": "spells/san.png"
+  },
+  "exori": {
+    "file": "spells/exori.png"
+  },
+  "frigo": {
+    "file": "spells/frigo.png"
+  },
+  "tera": {
+    "file": "spells/tera.png"
+  },
+  "max": {
+    "file": "spells/max.png"
+  },
+  "flam": {
+    "file": "spells/flam.png"
+  },
+  "exevo": {
+    "file": "spells/exevo.png"
+  },
+  "mort": {
+    "file": "spells/mort.png"
+  },
+  "lux": {
+    "file": "spells/lux.png"
+  },
+  "utori": {
+    "file": "spells/utori.png"
+  },
+  "utani gran hur": {
+    "file": "spells/utani_gran_hur.png"
+  },
+  "adevo mas vis": {
+    "file": "spells/adevo_mas_vis.png"
+  },
+  "exura gran san": {
+    "file": "spells/exura_gran_san.png"
+  },
+  "exori frigo": {
+    "file": "spells/exori_frigo.png"
+  },
+  "exori tera": {
+    "file": "spells/exori_tera.png"
+  },
+  "exori vis": {
+    "file": "spells/exori_vis.png"
+  },
+  "exori gran vis": {
+    "file": "spells/exori_gran_vis.png"
+  },
+  "exori max vis": {
+    "file": "spells/exori_max_vis.png"
+  },
+  "exori flam": {
+    "file": "spells/exori_flam.png"
+  },
+  "exevo max mort": {
+    "file": "spells/exevo_max_mort.png"
+  },
+  "exori mort": {
+    "file": "spells/exori_mort.png"
+  },
+  "exevo vis hur": {
+    "file": "spells/exevo_vis_hur.png"
+  },
+  "exevo gran vis lux": {
+    "file": "spells/exevo_gran_vis_lux.png"
+  },
+  "exevo gran flam hur": {
+    "file": "spells/exevo_gran_flam_hur.png"
+  },
+  "exevo gran mas vis": {
+    "file": "spells/exevo_gran_mas_vis.png"
+  },
+  "exori max flam": {
+    "file": "spells/exori_max_flam.png"
+  },
+  "utori mort": {
+    "file": "spells/utori_mort.png"
+  },
+  "exevo gran mas flam": {
+    "file": "spells/exevo_gran_mas_flam.png"
+  },
+  "exevo flam hur": {
+    "file": "spells/exevo_flam_hur.png"
+  }
+}

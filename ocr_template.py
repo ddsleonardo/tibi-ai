@@ -35,7 +35,8 @@ MATCH_THRESHOLD = 0.90      # minimum score for single-char glyphs
 WORD_MATCH_THRESHOLD = 0.85 # minimum score for word-level glyphs (lower = more tolerant of noise)
 BG_DIFF_THRESHOLD = 30    # max per-channel distance to count as background
 
-WORDS_META = Path("font_template/words.json")
+WORDS_META  = Path("font_template/words.json")
+SPELLS_META = Path("font_template/spells.json")
 
 
 # ---------------------------------------------------------------------------
@@ -60,41 +61,35 @@ def load_glyphs(meta_path: Path, glyph_dir: Path) -> list[tuple[str, np.ndarray]
 
 
 # ---------------------------------------------------------------------------
-# Load word glyphs
+# Load word / spell glyphs
 # ---------------------------------------------------------------------------
-def load_word_glyphs(meta_path: Path = WORDS_META,
-                     spells_only: bool = False) -> list[tuple[str, np.ndarray]]:
-    """Load word-level glyph templates from words.json.
-
-    spells_only=True  — return only entries whose file is prefixed with "spell_"
-                        (used by detect_spells.py).
-    spells_only=False — return only non-spell entries (used by extract_log.py so
-                        that spell fragments like "hur" cannot corrupt server log
-                        OCR by matching substrings of normal English words).
-
-    Returns list of (phrase, float32_image) sorted longest-phrase-first so
-    that longer anchors take priority over shorter sub-phrases in matching.
-    """
+def _load_phrase_glyphs(meta_path: Path) -> list[tuple[str, np.ndarray]]:
+    """Shared loader: read a phrase→file JSON and return (phrase, image) list,
+    sorted longest-phrase-first so longer anchors take priority in matching."""
     if not meta_path.exists():
         return []
     with open(meta_path) as f:
         meta = json.load(f)
-
-    word_glyphs = []
+    result = []
     for phrase, info in meta.items():
-        is_spell = info["file"].startswith("words/spell_")
-        if is_spell != spells_only:
-            continue
         img_path = meta_path.parent / info["file"]
         img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
         if img is None:
             continue
         _, bw = cv2.threshold(img, BRIGHTNESS_THRESHOLD, 255, cv2.THRESH_BINARY)
-        word_glyphs.append((phrase, bw.astype(np.float32) / 255.0))
+        result.append((phrase, bw.astype(np.float32) / 255.0))
+    result.sort(key=lambda g: -len(g[0]))
+    return result
 
-    # Longest phrase first — ensures "attack by" beats "attack" in overlap resolution
-    word_glyphs.sort(key=lambda g: -len(g[0]))
-    return word_glyphs
+
+def load_word_glyphs(meta_path: Path = WORDS_META) -> list[tuple[str, np.ndarray]]:
+    """Load log-text word glyphs (hitpoints, loses, attack by, …) from words.json."""
+    return _load_phrase_glyphs(meta_path)
+
+
+def load_spell_glyphs(meta_path: Path = SPELLS_META) -> list[tuple[str, np.ndarray]]:
+    """Load spell-name glyphs (exori, hur, …) from spells.json."""
+    return _load_phrase_glyphs(meta_path)
 
 
 # ---------------------------------------------------------------------------
