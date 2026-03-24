@@ -54,32 +54,61 @@ SPELL_WORD_THRESHOLD = 0.40
 # All known instant spells (must have a glyph registered in words.json)
 KNOWN_SPELLS: set[str] = {
     "utani gran hur",
+    "utani tempo hur",
+    "utito tempo",
     "adevo mas vis",
+    "adori gran mort",
+    "utamo vita",
+    "exura gran",
     "exura gran san",
+    "exura vita",
+    "exura max vita",
+    "exura med ico",
+    "exana vita",
+    "exana pox",
+    "exeta res",
     "exori frigo",
     "exori tera",
     "exori vis",
+    "exori gran",
     "exori gran vis",
     "exori max vis",
     "exori flam",
-    "exevo max mort",
+    "exori max flam",
     "exori mort",
+    "exori mas",
+    "exori kor",
+    "exori amp kor",
+    "exori moe",
+    "exevo max mort",
     "exevo vis hur",
     "exevo gran vis lux",
     "exevo gran flam hur",
     "exevo gran mas vis",
-    "exevo flam hur",
-    "exori max flam",
-    "utori mort",
     "exevo gran mas flam",
+    "exevo flam hur",
+    "utori mort",
 }
 
 # Spells that cannot deal damage — excluded from damage source attribution
 # to avoid false positives from stale text (these linger after healing/buff casts)
 NON_DAMAGE_SPELLS: set[str] = {
     "utani gran hur",   # haste
+    "utani tempo hur",  # haste
+    "utito tempo",      # strong haste
     "adevo mas vis",    # magic shield
+    "adori gran mort",  # death protection
+    "utamo vita",       # mana shield
+    "exura gran",       # heal self
     "exura gran san",   # mass healing
+    "exura vita",       # heal self
+    "exura max vita",   # heal self
+    "exura med ico",    # heal self
+    "exana vita",       # cure curse
+    "exana pox",        # cure poison
+    "exeta res",        # remove paralysis
+    "exori moe",        # not a damage spell
+    "exori kor",        # not a damage spell
 }
 
 DAMAGE_SPELLS: set[str] = KNOWN_SPELLS - NON_DAMAGE_SPELLS
