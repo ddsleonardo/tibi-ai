@@ -30,9 +30,12 @@ from ocr_template import GLYPH_HEIGHT, load_word_glyphs
 # Spell region: (x1, y1, x2, y2) in a 2560×1440 frame.
 # Covers the yellow "Ashiok Planeswalker casts: / <spell>" text that appears
 # roughly above-centre of the game viewport.
+# Horizontally tight: centred on absolute x=1242 (TEXT_CENTER_X=98 in crop)
+# with ±68px for the widest glyph (exevo gran mas flam, 137px) + 30px padding,
+# plus 40px extra on the right to accommodate ±35px player viewport drift.
 # Calibrated from frame 130907 of 2026-03-22 01-39-39.mp4.
 # ---------------------------------------------------------------------------
-SPELL_REGION = (1050, 360, 1520, 475)
+SPELL_REGION = (1144, 360, 1380, 475)
 
 # Minimum consecutive rows with yellow content to qualify as a text band
 MIN_STREAK_ROWS = 5
@@ -43,9 +46,10 @@ YELLOW_COL_THRESHOLD = 0.45
 
 # Word-glyph match threshold — lower than server-log (0.90) because the game
 # background is busy and introduces noise into the yellow-score image.
-# Set conservatively low (0.45) to catch busy frames; non-damage spells are
-# excluded from load_spell_glyphs() to avoid stale-text false positives.
-SPELL_WORD_THRESHOLD = 0.45
+# Set conservatively low (0.40); position-constrained search eliminates false
+# positives so we can afford a lower threshold for genuine text on busy frames.
+SPELL_WORD_THRESHOLD = 0.40
+
 
 # All known instant spells (must have a glyph registered in words.json)
 KNOWN_SPELLS: set[str] = {
