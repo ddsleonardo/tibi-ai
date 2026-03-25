@@ -199,6 +199,7 @@ def detect_spell_cast(
     frame: np.ndarray,
     spell_glyphs: list[tuple[str, np.ndarray]],
     *,
+    region: tuple[int, int, int, int] | None = None,
     debug: bool = False,
 ) -> str | None:
     """Detect the most recent spell cast visible in the game viewport.
@@ -206,12 +207,14 @@ def detect_spell_cast(
     Args:
         frame:        Full BGR game frame (2560×1440).
         spell_glyphs: Spell phrase glyphs from load_spell_glyphs().
+        region:       (x1, y1, x2, y2) crop region override. Falls back to
+                      the hardcoded SPELL_REGION if None.
         debug:        If True, print band/match details.
 
     Returns:
         Spell name string, or None if nothing detected.
     """
-    x1, y1, x2, y2 = SPELL_REGION
+    x1, y1, x2, y2 = region if region is not None else SPELL_REGION
     crop = frame[y1:y2, x1:x2]
 
     yn = _yellow_score_norm(crop)
