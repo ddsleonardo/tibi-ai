@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
-from detect_spells import detect_spell_cast, load_spell_glyphs
+from detect_spells import detect_spell_cast, load_spell_glyphs, DAMAGE_SPELLS
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -902,9 +902,10 @@ def add_spell_sources(
             cache_path.write_text(json.dumps(spell_map, indent=2))
             print(f"Saved spell cache to {cache_path.name}")
 
-    # Apply global cooldown: after a spell fires no new spell can fire for 1.9s.
-    # This removes false positives where stale spell text from a previous cast
-    # is still visible on screen when a second unattributed damage frame is read.
+    # Apply global cooldown: after a damage spell fires no new spell can fire for 1.9s.
+    # Non-damage spells (heals, buffs) are dropped entirely — they don't affect
+    # attribution or the cooldown timer, and including them would cause false
+    # positives where a damage spell glyph matches stale non-damage text.
     if spell_map:
         if fps is None:
             _cap = cv2.VideoCapture(str(video_path))
@@ -914,11 +915,16 @@ def add_spell_sources(
         sorted_fns = sorted(spell_map.keys())
         last_fn = -cooldown_frames - 1
         filtered: dict[int, str] = {}
+        discarded = 0
         for fn in sorted_fns:
+            spell = spell_map[fn]
+            if spell not in DAMAGE_SPELLS:
+                continue  # non-damage spell: drop, does not reset cooldown
             if fn - last_fn > cooldown_frames:
-                filtered[fn] = spell_map[fn]
+                filtered[fn] = spell
                 last_fn = fn
-        discarded = len(spell_map) - len(filtered)
+            else:
+                discarded += 1
         if discarded:
             print(f"Cooldown filter: discarded {discarded} stale detection(s) "
                   f"(within {GLOBAL_SPELL_COOLDOWN_SECONDS}s of prior cast).")
@@ -957,7 +963,7 @@ def main():
         return
 
     # ── Spell attribution ──
-    spell_glyphs = load_spell_glyphs()
+    spell_glyphs = load_spell_glyphs(damage_only=False)
     spells_cache = output_dir / "spells.json"
     df = add_spell_sources(df, args.video, spell_glyphs, cache_path=spells_cache,
                            calibration_path=args.calibration)
