@@ -55,20 +55,20 @@ def frames_differ(a: "cv2.Mat", b: "cv2.Mat", threshold: float = 5.0) -> bool:
 
 
 def _binarize_for_overlap(gray: "cv2.Mat", bg_gray: "cv2.Mat | None") -> "cv2.Mat":
-    """Binarize a grayscale crop for overlap detection.
+    """Return grayscale foreground for overlap detection.
 
-    Mirrors the OCR binarization: subtract background then threshold on
-    brightness, yielding a clean binary image of text pixels only.
+    Subtracts the background and suppresses near-zero noise, but does NOT
+    binarize. Comparing grayscale values avoids the all-or-nothing penalty
+    of binary comparison, where edge pixels flickering due to video
+    compression would contribute a full diff of 255.
     """
     BG_DIFF_THRESH = 30
-    BRIGHTNESS_THRESH = 80
     if bg_gray is not None:
         fg = cv2.absdiff(gray, bg_gray)
-        fg[fg <= BG_DIFF_THRESH] = 0
-        _, bw = cv2.threshold(fg, BRIGHTNESS_THRESH, 255, cv2.THRESH_BINARY)
     else:
-        _, bw = cv2.threshold(gray, BRIGHTNESS_THRESH, 255, cv2.THRESH_BINARY)
-    return bw
+        fg = gray.copy()
+    fg[fg <= BG_DIFF_THRESH] = 0
+    return fg
 
 
 def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat",
@@ -111,7 +111,7 @@ def find_overlap(prev_gray: "cv2.Mat", curr_gray: "cv2.Mat",
     best_shift = sorted_scores[0][0]
 
     # Full scroll: no meaningful overlap at any shift
-    MIN_OVERLAP_SIMILARITY = 90.0
+    MIN_OVERLAP_SIMILARITY = 80.0
     if best_score < MIN_OVERLAP_SIMILARITY:
         return None
 

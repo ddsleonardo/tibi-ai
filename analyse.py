@@ -181,8 +181,10 @@ def _normalise_players(df: pd.DataFrame, min_hits: int = 500) -> pd.DataFrame:
             groups[name] = [name]
             mapping[name] = name
 
-    # Drop groups below min_hits threshold
+    # Drop groups below min_hits threshold (always keep "you")
     for canonical, members in groups.items():
+        if canonical == "you":
+            continue
         total = sum(counts.get(m, 0) for m in members)
         if total < min_hits:
             for m in members:
@@ -350,7 +352,7 @@ RUNE_COLORS = {
 
 def plot_rune_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     """Box plot of all rune damage per creature; critical hits shown as points."""
-    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"] & ~_proc_charm_mask(df)].copy()
+    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb", na=False) & ~df["kill"] & ~_proc_charm_mask(df)].copy()
     if rune_df.empty:
         print("  No rune hits to plot.")
         return
@@ -464,7 +466,7 @@ def plot_true_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     """Observed vs true damage per rune × creature (one subplot per rune)."""
     rune_df = df[
         df["source"].notna() &
-        ~df["source"].str.contains("bomb") &
+        ~df["source"].str.contains("bomb", na=False) &
         ~df["kill"] &
         ~_proc_charm_mask(df) &
         df["true_damage"].notna()
@@ -525,7 +527,7 @@ def plot_dmg_per_target(df: pd.DataFrame, plots_dir: Path) -> None:
     rune_df = df[
         (df["player"] == "you") &
         df["source"].notna() &
-        ~df["source"].str.contains("bomb") &
+        ~df["source"].str.contains("bomb", na=False) &
         ~df["kill"]
     ]
     if rune_df.empty:
@@ -750,7 +752,7 @@ def plot_crit_rates(df: pd.DataFrame, plots_dir: Path) -> None:
 
 def plot_all_damage(df: pd.DataFrame, plots_dir: Path) -> None:
     """Box + strip of all damage (excl. kill hits) per creature, one subplot per player."""
-    data = df[~df["kill"]].copy()
+    data = df[~df["kill"] & ~_proc_charm_mask(df)].copy()
     players = sorted(data["player"].dropna().unique())
     n = len(players)
     if n == 0:
@@ -802,6 +804,8 @@ def find_skips(entries: list[dict]) -> list[dict]:
     for e in entries:
         if e["type"] in DAMAGE_TYPES:
             frame = e["frame"]
+            if frame == 0:
+                continue  # always a full crop of pre-recording content
             if frame not in damage_frames:
                 damage_frames[frame] = {
                     "frame":     frame,
@@ -939,7 +943,7 @@ def main():
     print_charm_summary(df_norm[df_norm["player"].notna()].copy())
 
     # ── Resistances + true damage ──
-    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb") & ~df["kill"] & ~_proc_charm_mask(df)]
+    rune_df = df[df["source"].notna() & ~df["source"].str.contains("bomb", na=False) & ~df["kill"] & ~_proc_charm_mask(df)]
     if not rune_df.empty:
         creatures_in_rune = set(rune_df["creature"].unique())
         cache_path = output_dir / "creature_resistances.json"

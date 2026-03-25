@@ -152,7 +152,7 @@ def detect_lines(bw: np.ndarray) -> list[int]:
     y = 0
     while y < h:
         if row_sums[y] >= 5:
-            lines.append(y - 1)
+            lines.append(y - 2)
             y += GAME_LINE_STRIDE
         else:
             y += 1
@@ -212,7 +212,7 @@ def ocr_line(bw_line: np.ndarray,
             if gw > line_w or gh > line_h:
                 continue
             result = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)
-            for x in np.where(result[0] >= WORD_MATCH_THRESHOLD)[0]:
+            for x in np.where(result.max(axis=0) >= WORD_MATCH_THRESHOLD)[0]:
                 x_int = int(x)
                 if has_false_space(line_f, x_int, glyph_f):
                     continue
@@ -248,7 +248,7 @@ def ocr_line(bw_line: np.ndarray,
         if gw > line_w or gh > line_h:
             continue
         result = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)
-        row = result[0]
+        row = result.max(axis=0)
         glyph_results.append((gw, char, row))
         for x in np.where(row >= MATCH_THRESHOLD)[0]:
             x_int = int(x)
@@ -383,7 +383,7 @@ def ocr_crop(frame: np.ndarray,
         lines_y = detect_lines(bw)
         results = []
         for y in lines_y:
-            y_end = min(y + GLYPH_HEIGHT, bw.shape[0])
+            y_end = min(y + GAME_LINE_STRIDE, bw.shape[0])
             text, first_x = ocr_line(bw[y:y_end, :], glyphs, word_glyphs)
             if text.strip():
                 results.append((text, first_x))
@@ -395,7 +395,7 @@ def ocr_crop(frame: np.ndarray,
     lines_y = detect_lines(bw_white)
     results = []
     for y in lines_y:
-        y_end = min(y + GLYPH_HEIGHT, bw_white.shape[0])
+        y_end = min(y + GAME_LINE_STRIDE, bw_white.shape[0])
         text_w, first_x_w = ocr_line(bw_white[y:y_end, :], glyphs, word_glyphs)
         text_c, first_x_c = ocr_line(bw_color[y:y_end, :], glyphs, word_glyphs)
         if len(text_w) >= len(text_c):
