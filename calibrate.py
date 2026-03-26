@@ -197,6 +197,7 @@ _HTML = """\
   canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
   .handle { position: absolute; z-index: 10; }
   .vline  { width: 4px; top: 0; cursor: ew-resize; background: rgba(255,210,0,0.8); }
+  .vline-wide { width: 8px; top: 0; cursor: ew-resize; background: rgba(255,210,0,0.8); }
   .hline  { height: 4px; left: 0; cursor: ns-resize; background: rgba(255,210,0,0.8); }
   .handle:hover { background: rgba(255,255,80,1.0) !important; }
   #controls { display: flex; gap: 14px; align-items: center; }
@@ -216,7 +217,7 @@ _HTML = """\
   <img id="img" src="/frame.png" />
   <canvas id="cv"></canvas>
   <div id="h-lx"  class="handle vline" title="Local Chat left edge"></div>
-  <div id="h-sep" class="handle vline" title="Window separator"></div>
+  <div id="h-sep" class="handle vline-wide" title="Window separator"></div>
   <div id="h-rx"  class="handle vline" title="Server Log right edge"></div>
   <div id="h-ty"  class="handle hline" title="Top edge"></div>
   <div id="h-by"  class="handle hline" title="Bottom edge"></div>
@@ -227,6 +228,7 @@ _HTML = """\
 </div>
 <script>
 const OW = __ORIG_W__, OH = __ORIG_H__;
+const CROP_X = __CROP_X__, CROP_Y = __CROP_Y__;
 let lx = __LC_X__, sep = __SEP_X__, rx = __RX__, ty = __TY__, by = __BY__;
 
 const img = document.getElementById('img');
@@ -287,8 +289,8 @@ drag('h-by',  false, () => by,  v => { by  = Math.max(ty + 20,  Math.min(v, OH))
 
 function confirm_() {
   const data = {
-    local_chat: { x: Math.round(lx),  y: Math.round(ty), w: Math.round(sep-lx),  h: Math.round(by-ty) },
-    server_log: { x: Math.round(sep), y: Math.round(ty), w: Math.round(rx-sep),  h: Math.round(by-ty) },
+    local_chat: { x: Math.round(lx  + CROP_X), y: Math.round(ty + CROP_Y), w: Math.round(sep-lx),  h: Math.round(by-ty) },
+    server_log: { x: Math.round(sep + CROP_X), y: Math.round(ty + CROP_Y), w: Math.round(rx-sep),  h: Math.round(by-ty) },
   };
   fetch('/save', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) })
     .then(r => r.text())
@@ -307,32 +309,48 @@ window.addEventListener('resize', render);
 </html>"""
 
 
-def _make_html(regions: dict, fw: int, fh: int) -> str:
+def _make_html(regions: dict, crop_x: int, crop_y: int, cw: int, ch: int) -> str:
+    """Build the calibration HTML with coordinates relative to the cropped frame."""
     lc = regions["local_chat"]
     sl = regions["server_log"]
     return (
         _HTML
-        .replace("__ORIG_W__", str(fw))
-        .replace("__ORIG_H__",  str(fh))
-        .replace("__LC_X__",    str(lc["x"]))
-        .replace("__SEP_X__",   str(sl["x"]))
-        .replace("__RX__",      str(sl["x"] + sl["w"]))
-        .replace("__TY__",      str(lc["y"]))
-        .replace("__BY__",      str(lc["y"] + lc["h"]))
+        .replace("__ORIG_W__", str(cw))
+        .replace("__ORIG_H__",  str(ch))
+        .replace("__CROP_X__",  str(crop_x))
+        .replace("__CROP_Y__",  str(crop_y))
+        .replace("__LC_X__",    str(lc["x"] - crop_x))
+        .replace("__SEP_X__",   str(sl["x"] - crop_x))
+        .replace("__RX__",      str(sl["x"] + sl["w"] - crop_x))
+        .replace("__TY__",      str(lc["y"] - crop_y))
+        .replace("__BY__",      str(lc["y"] + lc["h"] - crop_y))
     )
 
 
 # ── HTTP server ────────────────────────────────────────────────────────────────
 
+_CROP_PAD = 50   # px of context shown outside the detected chat area
+
+
 def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
     """Serve the calibration UI, block until the user confirms, then save."""
     fh, fw = frame.shape[:2]
+    lc, sl = regions["local_chat"], regions["server_log"]
+
+    # Crop to the chat area with padding so the user can see the surrounding UI.
+    x0 = max(0, lc["x"] - _CROP_PAD)
+    y0 = max(0, lc["y"] - _CROP_PAD)
+    x1 = min(fw, sl["x"] + sl["w"] + _CROP_PAD)
+    y1 = min(fh, lc["y"] + lc["h"] + _CROP_PAD)
+    crop = frame[y0:y1, x0:x1]
+    ch, cw = crop.shape[:2]
+
     tmp = tempfile.mkdtemp()
     frame_file = os.path.join(tmp, "frame.png")
     html_file  = os.path.join(tmp, "index.html")
-    cv2.imwrite(frame_file, frame)
+    cv2.imwrite(frame_file, crop)
     with open(html_file, "w") as f:
-        f.write(_make_html(regions, fw, fh))
+        f.write(_make_html(regions, x0, y0, cw, ch))
 
     done = threading.Event()
 
