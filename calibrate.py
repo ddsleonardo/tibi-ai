@@ -296,7 +296,7 @@ function confirm_() {
     .then(r => r.text())
     .then(t => {
       document.getElementById('status').textContent = t;
-      document.getElementById('btn').textContent  = 'Saved ✓';
+      document.getElementById('btn').textContent  = 'Saved!';
       document.getElementById('btn').disabled = true;
     });
 }
