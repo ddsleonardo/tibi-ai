@@ -211,6 +211,13 @@
     "source": "003142.png",
     "damage": true
   },
+  "exori gran flam": {
+    "file": "spells/exori_gran_flam.png",
+    "width": 100,
+    "height": 11,
+    "source": "185492.png",
+    "damage": true
+  },
   "exori moe": {
     "file": "spells/exori_moe.png",
     "width": 65,

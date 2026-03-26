@@ -72,6 +72,7 @@ KNOWN_SPELLS: set[str] = {
     "exori tera",
     "exori vis",
     "exori gran",
+    "exori gran flam",
     "exori gran vis",
     "exori max vis",
     "exori flam",
@@ -171,9 +172,21 @@ def _best_spell_match(
 ) -> tuple[str | None, float]:
     """Slide each spell glyph over a yellow-normalised line strip.
 
-    Returns (best_spell_name, best_score).  best_spell_name is None if
-    best_score is below SPELL_WORD_THRESHOLD.
+    Ranks by combined = template_score × width_score, where width_score =
+    min(glyph_w, apparent_w) / max(glyph_w, apparent_w).  This rewards
+    glyphs whose width matches the visible text span and penalises sub-phrase
+    matches (e.g. 'exori gran' matching inside 'exori gran flam' text) as well
+    as over-wide glyphs that are too long for the visible text.
+
+    Returns (best_spell_name, best_score).  best_spell_name is None if the
+    best combined score is below SPELL_WORD_THRESHOLD.
     """
+    # Measure apparent text width from the yellow column profile
+    col_max = line_f.max(axis=0)
+    active = np.where(col_max >= YELLOW_COL_THRESHOLD)[0]
+    apparent_w = int(active[-1] - active[0] + 1) if len(active) > 0 else line_f.shape[1]
+
+    best_combined = 0.0
     best_score = 0.0
     best_spell: str | None = None
     lh, lw = line_f.shape
@@ -183,10 +196,16 @@ def _best_spell_match(
             continue
         result = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)
         score = float(result.max())
-        if score > best_score:
+        if score < SPELL_WORD_THRESHOLD:
+            continue
+        width_score = min(gw, apparent_w) / max(gw, apparent_w)
+        combined = score * width_score
+        if combined > best_combined:
+            best_combined = combined
             best_score = score
             best_spell = phrase
-    if best_score >= SPELL_WORD_THRESHOLD:
+
+    if best_combined >= SPELL_WORD_THRESHOLD:
         return best_spell, best_score
     return None, best_score
 
