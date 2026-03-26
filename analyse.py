@@ -21,8 +21,6 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
-from detect_spells import detect_spell_cast, load_spell_glyphs, DAMAGE_SPELLS
-
 # ── Constants ─────────────────────────────────────────────────────────────────
 
 DAMAGE_TYPES = {"damage_dealt", "damage_dealt_by_player"}
@@ -34,7 +32,6 @@ DAMAGE_RUNES = {
 }
 
 RUNE_ATTRIBUTION_FRAMES = 9
-GLOBAL_SPELL_COOLDOWN_SECONDS = 1.9
 
 RUNE_ELEMENT = {
     "great fireball": "fire",
@@ -834,119 +831,10 @@ def find_skips(entries: list[dict]) -> list[dict]:
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
-def add_spell_sources(
-    df: pd.DataFrame,
-    video_path: str,
-    spell_glyphs: list,
-    cache_path: Path | None = None,
-    calibration_path: str = "calibration.json",
-) -> pd.DataFrame:
-    """Detect spell casts for no-source damage rows and back-fill the source column.
-
-    For each unique frame where player=="you" and source is None, seeks to that
-    frame in the video, runs detect_spell_cast(), and maps the result back onto
-    all matching rows.
-
-    Uses the spell_region from calibration_path if available.  Applies the
-    global spell cooldown (GLOBAL_SPELL_COOLDOWN_SECONDS) after detection to
-    discard stale on-screen text from a previous cast.
-
-    Results are cached to cache_path (spells.json) so the video scan only runs once.
-    """
-    target_mask = (df["player"] == "you") & (df["source"].isna())
-    target_frames = sorted(df.loc[target_mask, "frame"].unique())
-    if not target_frames:
-        return df
-
-    # Load spell region from calibration
-    region: tuple[int, int, int, int] | None = None
-    try:
-        with open(calibration_path) as f:
-            cal = json.load(f)
-        sr = cal.get("spell_region")
-        if sr:
-            region = (sr["x"], sr["y"], sr["x"] + sr["w"], sr["y"] + sr["h"])
-            print(f"Spell region from calibration: {region}")
-    except (FileNotFoundError, KeyError, json.JSONDecodeError):
-        print("Warning: could not load spell_region from calibration; using default region.")
-
-    fps: float | None = None
-
-    # Load from cache if available
-    if cache_path is not None and cache_path.exists():
-        raw = json.loads(cache_path.read_text())
-        if isinstance(raw, dict) and raw:
-            spell_map: dict[int, str] = {int(k): v for k, v in raw.items()}
-            print(f"Loaded {len(spell_map)} spell detections from {cache_path.name}")
-        else:
-            spell_map = {}
-    else:
-        cap = cv2.VideoCapture(str(video_path))
-        fps = cap.get(cv2.CAP_PROP_FPS)
-        spell_map = {}
-        n = len(target_frames)
-        print(f"Detecting spells for {n} unique frames...")
-        for i, frame_num in enumerate(target_frames, 1):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(frame_num))
-            ret, frame_img = cap.read()
-            if not ret:
-                continue
-            spell = detect_spell_cast(frame_img, spell_glyphs, region=region)
-            if spell:
-                spell_map[int(frame_num)] = spell
-            if i % 500 == 0 or i == n:
-                print(f"  {i}/{n} — {len(spell_map)} spells detected so far")
-        cap.release()
-
-        if cache_path is not None:
-            cache_path.write_text(json.dumps(spell_map, indent=2))
-            print(f"Saved spell cache to {cache_path.name}")
-
-    # Apply global cooldown: after a damage spell fires no new spell can fire for 1.9s.
-    # Non-damage spells (heals, buffs) are dropped entirely — they don't affect
-    # attribution or the cooldown timer, and including them would cause false
-    # positives where a damage spell glyph matches stale non-damage text.
-    if spell_map:
-        if fps is None:
-            _cap = cv2.VideoCapture(str(video_path))
-            fps = _cap.get(cv2.CAP_PROP_FPS) or 60.0
-            _cap.release()
-        cooldown_frames = int(GLOBAL_SPELL_COOLDOWN_SECONDS * fps)
-        sorted_fns = sorted(spell_map.keys())
-        last_fn = -cooldown_frames - 1
-        filtered: dict[int, str] = {}
-        discarded = 0
-        for fn in sorted_fns:
-            spell = spell_map[fn]
-            if spell not in DAMAGE_SPELLS:
-                continue  # non-damage spell: drop, does not reset cooldown
-            if fn - last_fn > cooldown_frames:
-                filtered[fn] = spell
-                last_fn = fn
-            else:
-                discarded += 1
-        if discarded:
-            print(f"Cooldown filter: discarded {discarded} stale detection(s) "
-                  f"(within {GLOBAL_SPELL_COOLDOWN_SECONDS}s of prior cast).")
-        spell_map = filtered
-
-    if spell_map:
-        rows_to_fill = target_mask & df["frame"].isin(spell_map)
-        df.loc[rows_to_fill, "source"] = df.loc[rows_to_fill, "frame"].map(
-            lambda f: spell_map.get(int(f))
-        )
-        print(f"Attributed {rows_to_fill.sum()} damage rows to {len(spell_map)} spell casts.\n")
-    else:
-        print("No spells detected.\n")
-
-    return df
-
-
 def main():
     parser = argparse.ArgumentParser(description="Analyse combat data")
     parser.add_argument("video", help="Path to the video file (used to derive output dir)")
     parser.add_argument("--output-dir", default=None)
-    parser.add_argument("--calibration", default="calibration.json", help="Calibration file")
     parser.add_argument("--no-plots", action="store_true", help="Skip plot generation")
     args = parser.parse_args()
 
@@ -961,12 +849,6 @@ def main():
     if df.empty:
         print("No damage entries found.")
         return
-
-    # ── Spell attribution ──
-    spell_glyphs = load_spell_glyphs(damage_only=False)
-    spells_cache = output_dir / "spells.json"
-    df = add_spell_sources(df, args.video, spell_glyphs, cache_path=spells_cache,
-                           calibration_path=args.calibration)
 
     df_norm = _normalise_players(df)
 
