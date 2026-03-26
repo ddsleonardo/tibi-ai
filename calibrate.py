@@ -197,7 +197,7 @@ _HTML = """\
   canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
   .handle { position: absolute; z-index: 10; }
   .vline  { width: 4px; top: 0; cursor: ew-resize; background: rgba(255,210,0,0.8); }
-  .vline-wide { width: 8px; top: 0; cursor: ew-resize; background: rgba(255,210,0,0.8); }
+  .vline-wide { width: 16px; top: 0; cursor: ew-resize; background: rgba(255,210,0,0.8); }
   .hline  { height: 4px; left: 0; cursor: ns-resize; background: rgba(255,210,0,0.8); }
   .handle:hover { background: rgba(255,255,80,1.0) !important; }
   #controls { display: flex; gap: 14px; align-items: center; }
