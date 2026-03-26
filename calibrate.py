@@ -1,0 +1,421 @@
+"""
+Dual-window calibration for the new chat layout.
+
+Extracts a frame from near the end of the video, auto-detects the two chat
+windows (Local Chat and Server Log + Loot), opens a browser for the user to
+confirm or adjust, then saves the result.
+
+Usage:
+    python calibrate.py videos/new_layout.mp4
+    # → output/new_layout/calibration.json
+"""
+import argparse
+import http.server
+import json
+import os
+import shutil
+import tempfile
+import threading
+import webbrowser
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from ocr_template import BRIGHTNESS_THRESHOLD, GAME_LINE_STRIDE
+
+
+# ── Frame extraction ────────────────────────────────────────────────────────────
+
+def extract_frame(video_path: str) -> np.ndarray:
+    """Return a frame at 2/3 of video duration."""
+    cap = cv2.VideoCapture(video_path)
+    total = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+    cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * 2 / 3))
+    ret, frame = cap.read()
+    cap.release()
+    if not ret:
+        raise RuntimeError(f"Could not read frame from {video_path}")
+    return frame
+
+
+# ── Auto-detection ─────────────────────────────────────────────────────────────
+
+def _binarize(frame: np.ndarray) -> np.ndarray:
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    _, bw = cv2.threshold(gray, BRIGHTNESS_THRESHOLD, 255, cv2.THRESH_BINARY)
+    return bw
+
+
+def _cluster(xs: list[int], gap: int = 5) -> list[list[int]]:
+    """Group a sorted list of ints into clusters of adjacent values."""
+    if not xs:
+        return []
+    groups = [[xs[0]]]
+    for x in xs[1:]:
+        if x - groups[-1][-1] <= gap:
+            groups[-1].append(x)
+        else:
+            groups.append([x])
+    return groups
+
+
+def auto_detect(frame: np.ndarray) -> dict:
+    """Detect Local Chat and Server Log regions from the frame.
+
+    Strategy:
+    - The chat top border is a 2-pixel-thick horizontal line.  Toolbar/action-bar
+      lines are 1px thick.  We find the first consecutive pair of rows with >70%
+      fill in the bottom half of the frame — that is the chat border.
+    - Vertical UI borders (sidebars and the window separator) appear as columns
+      with ≥85% fill inside the chat area.  We find all such columns, group them
+      into clusters, and use the two LARGEST inter-cluster gaps to identify the
+      Local Chat interior (smaller) and Server Log interior (larger).  The cluster
+      immediately before the second-largest gap is the window separator.
+
+    Returns {local_chat: {x,y,w,h}, server_log: {x,y,w,h}}.
+    """
+    fh, fw = frame.shape[:2]
+    bw = _binarize(frame)
+
+    # ── 1. Find y_top via consecutive-pair detection ───────────────────────────
+    # Restrict search to bottom half — top UI borders are single-pixel wide and
+    # would otherwise score higher than the 2px chat border.
+    search_start = fh // 2
+    central_bw   = bw[search_start:, fw // 6 : fw * 5 // 6]
+    central_w    = central_bw.shape[1]
+    row_sums     = central_bw.sum(axis=1) / 255
+    row_threshold = central_w * 0.70
+
+    y_border = None
+    for dy in range(len(row_sums) - 1):
+        if row_sums[dy] >= row_threshold and row_sums[dy + 1] >= row_threshold:
+            y_border = search_start + dy + 1   # use the lower of the two rows
+            break
+    if y_border is None:
+        raise ValueError(
+            "Could not detect horizontal chat top border (no consecutive high-sum "
+            "row pair found in the bottom half of the frame)."
+        )
+    y_top    = y_border + 3
+    y_bottom = fh - 3
+
+    # ── 2. Find vertical borders and window bounds via top-2-gaps ─────────────
+    chat_h   = y_bottom - y_top
+    col_sums = bw[y_top:y_bottom, :].sum(axis=0) / 255
+    col_threshold = chat_h * 0.85
+
+    border_cols = sorted([x for x in range(50, fw - 50) if col_sums[x] >= col_threshold])
+    clusters    = _cluster(border_cols)
+
+    if len(clusters) < 3:
+        raise ValueError(
+            f"Expected ≥3 vertical border clusters in the chat area, found {len(clusters)}. "
+            "Make sure both chat windows are fully visible at the calibration frame."
+        )
+
+    # Gaps between consecutive cluster edges: (gap_size, index_of_cluster_before_gap)
+    gaps = sorted(
+        [(clusters[i + 1][0] - clusters[i][-1], i) for i in range(len(clusters) - 1)],
+        reverse=True,
+    )
+    # The two largest gaps are the chat window interiors (Local Chat and Server Log).
+    idx1, idx2 = sorted([gaps[0][1], gaps[1][1]])
+    left_outer  = clusters[idx1]      # cluster just before the Local Chat interior
+    separator   = clusters[idx2]      # cluster just before the Server Log interior
+    right_outer = clusters[idx2 + 1]  # cluster just after the Server Log interior
+
+    x_chat_left  = left_outer[-1] + 1   # pixel just inside left sidebar border
+    x_chat_right = right_outer[0] - 1   # pixel just before right sidebar border
+    x_sep_start  = separator[0]   - 1   # Local Chat ends here
+    x_sep_end    = separator[-1]  + 1   # Server Log starts here
+
+    # ── 3. Snap y to line grid ─────────────────────────────────────────────────
+    lc_bw   = bw[y_top:y_bottom, x_chat_left:x_sep_start]
+    y_first = y_top
+    for dy in range(min(30, chat_h)):
+        if lc_bw[dy].sum() / 255 > 3:
+            y_first = y_top + dy
+            break
+
+    n_lines = (y_bottom - y_first) // GAME_LINE_STRIDE
+    y_end   = y_first + n_lines * GAME_LINE_STRIDE
+
+    return {
+        "local_chat": {
+            "x": x_chat_left,
+            "y": y_first,
+            "w": x_sep_start - x_chat_left,
+            "h": y_end - y_first,
+        },
+        "server_log": {
+            "x": x_sep_end,
+            "y": y_first,
+            "w": x_chat_right - x_sep_end,
+            "h": y_end - y_first,
+        },
+    }
+
+
+def snap_to_grid(regions: dict, frame: np.ndarray) -> dict:
+    """Re-snap y boundaries to the 13px text line grid after user adjustment."""
+    bw = _binarize(frame)
+    lc = regions["local_chat"]
+
+    lc_bw   = bw[lc["y"] : lc["y"] + lc["h"], lc["x"] : lc["x"] + lc["w"]]
+    y_first = lc["y"]
+    for dy in range(min(30, lc["h"])):
+        if lc_bw[dy].sum() / 255 > 3:
+            y_first = lc["y"] + dy
+            break
+
+    n_lines   = (lc["y"] + lc["h"] - y_first) // GAME_LINE_STRIDE
+    snapped_h = n_lines * GAME_LINE_STRIDE
+
+    for key in ("local_chat", "server_log"):
+        regions[key]["y"] = y_first
+        regions[key]["h"] = snapped_h
+    return regions
+
+
+# ── Browser UI ─────────────────────────────────────────────────────────────────
+# Placeholders in HTML are __NAME__ tokens replaced via str.replace, avoiding
+# conflicts between Python .format() and JavaScript curly braces.
+
+_HTML = """\
+<!DOCTYPE html>
+<html>
+<head>
+<title>Calibrate chat windows</title>
+<style>
+  body { margin: 0; background: #111; display: flex; flex-direction: column;
+         align-items: center; gap: 6px; padding: 8px; box-sizing: border-box; }
+  h2   { color: #ddd; font-family: sans-serif; margin: 0; font-size: 16px; }
+  p    { color: #999; font-family: sans-serif; font-size: 12px; margin: 0; }
+  #wrap { position: relative; display: inline-block; user-select: none; }
+  #img  { display: block; max-width: 98vw; max-height: 85vh; }
+  canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+  .handle { position: absolute; z-index: 10; }
+  .vline  { width: 4px; top: 0; cursor: ew-resize; background: rgba(255,210,0,0.8); }
+  .hline  { height: 4px; left: 0; cursor: ns-resize; background: rgba(255,210,0,0.8); }
+  .handle:hover { background: rgba(255,255,80,1.0) !important; }
+  #controls { display: flex; gap: 14px; align-items: center; }
+  button { padding: 10px 28px; font-size: 14px; background: #4CAF50;
+           color: white; border: none; border-radius: 4px; cursor: pointer; }
+  button:hover    { background: #45a049; }
+  button:disabled { background: #555; cursor: default; }
+  #status { color: #aaa; font-family: monospace; font-size: 11px; }
+</style>
+</head>
+<body>
+<h2>Calibrate chat windows</h2>
+<p>Drag the <span style="color:#ffd700">yellow handles</span> to adjust.
+   &nbsp;<span style="color:#5af">Blue = Local Chat</span>
+   &nbsp;<span style="color:#5fa">Green = Server Log</span></p>
+<div id="wrap">
+  <img id="img" src="/frame.png" />
+  <canvas id="cv"></canvas>
+  <div id="h-lx"  class="handle vline" title="Local Chat left edge"></div>
+  <div id="h-sep" class="handle vline" title="Window separator"></div>
+  <div id="h-rx"  class="handle vline" title="Server Log right edge"></div>
+  <div id="h-ty"  class="handle hline" title="Top edge"></div>
+  <div id="h-by"  class="handle hline" title="Bottom edge"></div>
+</div>
+<div id="controls">
+  <button id="btn" onclick="confirm_()">Confirm</button>
+  <span id="status">—</span>
+</div>
+<script>
+const OW = __ORIG_W__, OH = __ORIG_H__;
+let lx = __LC_X__, sep = __SEP_X__, rx = __RX__, ty = __TY__, by = __BY__;
+
+const img = document.getElementById('img');
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const sc  = () => img.clientWidth / OW;
+
+function render() {
+  const s = sc(), iw = img.clientWidth, ih = img.clientHeight;
+  cv.width = iw; cv.height = ih;
+  ctx.clearRect(0, 0, iw, ih);
+
+  // Local Chat (blue)
+  ctx.fillStyle = 'rgba(0,140,255,0.20)';
+  ctx.fillRect(lx*s, ty*s, (sep-lx)*s, (by-ty)*s);
+  ctx.strokeStyle = 'rgba(80,180,255,0.9)'; ctx.lineWidth = 2;
+  ctx.strokeRect(lx*s, ty*s, (sep-lx)*s, (by-ty)*s);
+  ctx.fillStyle = 'rgba(80,180,255,0.9)';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('Local Chat', lx*s + 6, ty*s + 16);
+
+  // Server Log (green)
+  ctx.fillStyle = 'rgba(0,210,80,0.16)';
+  ctx.fillRect(sep*s, ty*s, (rx-sep)*s, (by-ty)*s);
+  ctx.strokeStyle = 'rgba(80,240,130,0.9)'; ctx.lineWidth = 2;
+  ctx.strokeRect(sep*s, ty*s, (rx-sep)*s, (by-ty)*s);
+  ctx.fillStyle = 'rgba(80,240,130,0.9)';
+  ctx.fillText('Server Log', sep*s + 6, ty*s + 16);
+
+  // Handles
+  const sv = (id, x) => { const e = document.getElementById(id); e.style.left = (x*s-2)+'px'; e.style.height = ih+'px'; };
+  const sh = (id, y) => { const e = document.getElementById(id); e.style.top  = (y*s-2)+'px'; e.style.width  = iw+'px'; };
+  sv('h-lx', lx); sv('h-sep', sep); sv('h-rx', rx);
+  sh('h-ty', ty); sh('h-by', by);
+
+  document.getElementById('status').textContent =
+    'LocalChat  x=' + Math.round(lx)  + '  w=' + Math.round(sep-lx) + '  |  ' +
+    'ServerLog  x=' + Math.round(sep) + '  w=' + Math.round(rx-sep) + '  |  ' +
+    'y=' + Math.round(ty) + '  h=' + Math.round(by-ty);
+}
+
+function drag(id, isV, get, set) {
+  document.getElementById(id).addEventListener('mousedown', e => {
+    e.preventDefault();
+    const s = sc(), v0 = get(), start = isV ? e.clientX : e.clientY;
+    const move = e => { set(v0 + (isV ? e.clientX - start : e.clientY - start) / s); render(); };
+    const up   = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  });
+}
+
+drag('h-lx',  true,  () => lx,  v => { lx  = Math.max(0,      Math.min(v, sep - 20)); });
+drag('h-sep', true,  () => sep, v => { sep = Math.max(lx + 20, Math.min(v, rx  - 20)); });
+drag('h-rx',  true,  () => rx,  v => { rx  = Math.max(sep+ 20, Math.min(v, OW));       });
+drag('h-ty',  false, () => ty,  v => { ty  = Math.max(0,        Math.min(v, by  - 20)); });
+drag('h-by',  false, () => by,  v => { by  = Math.max(ty + 20,  Math.min(v, OH));       });
+
+function confirm_() {
+  const data = {
+    local_chat: { x: Math.round(lx),  y: Math.round(ty), w: Math.round(sep-lx),  h: Math.round(by-ty) },
+    server_log: { x: Math.round(sep), y: Math.round(ty), w: Math.round(rx-sep),  h: Math.round(by-ty) },
+  };
+  fetch('/save', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) })
+    .then(r => r.text())
+    .then(t => {
+      document.getElementById('status').textContent = t;
+      document.getElementById('btn').textContent  = 'Saved ✓';
+      document.getElementById('btn').disabled = true;
+    });
+}
+
+img.onload = render;
+if (img.complete) render();
+window.addEventListener('resize', render);
+</script>
+</body>
+</html>"""
+
+
+def _make_html(regions: dict, fw: int, fh: int) -> str:
+    lc = regions["local_chat"]
+    sl = regions["server_log"]
+    return (
+        _HTML
+        .replace("__ORIG_W__", str(fw))
+        .replace("__ORIG_H__",  str(fh))
+        .replace("__LC_X__",    str(lc["x"]))
+        .replace("__SEP_X__",   str(sl["x"]))
+        .replace("__RX__",      str(sl["x"] + sl["w"]))
+        .replace("__TY__",      str(lc["y"]))
+        .replace("__BY__",      str(lc["y"] + lc["h"]))
+    )
+
+
+# ── HTTP server ────────────────────────────────────────────────────────────────
+
+def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
+    """Serve the calibration UI, block until the user confirms, then save."""
+    fh, fw = frame.shape[:2]
+    tmp = tempfile.mkdtemp()
+    frame_file = os.path.join(tmp, "frame.png")
+    html_file  = os.path.join(tmp, "index.html")
+    cv2.imwrite(frame_file, frame)
+    with open(html_file, "w") as f:
+        f.write(_make_html(regions, fw, fh))
+
+    done = threading.Event()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            if self.path in ("/", "/index.html"):
+                self._serve_file(html_file, "text/html")
+            elif self.path == "/frame.png":
+                self._serve_file(frame_file, "image/png")
+            else:
+                self.send_response(404); self.end_headers()
+
+        def _serve_file(self, path, ctype):
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.end_headers()
+            with open(path, "rb") as f:
+                self.wfile.write(f.read())
+
+        def do_POST(self):
+            if self.path != "/save":
+                self.send_response(404); self.end_headers(); return
+            n = int(self.headers.get("Content-Length", 0))
+            submitted = json.loads(self.rfile.read(n))
+            snapped   = snap_to_grid(submitted, frame)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text(json.dumps(snapped, indent=2))
+            print(f"\nSaved to {output_path}:")
+            print(json.dumps(snapped, indent=2))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write(b"Calibration saved. You can close this tab.")
+            done.set()
+
+    srv = http.server.HTTPServer(("127.0.0.1", 8765), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    url = "http://localhost:8765/"
+    print(f"Opening {url}  (adjust if needed, then click Confirm)")
+    webbrowser.open(url)
+
+    done.wait()
+    srv.shutdown()
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ── Main ───────────────────────────────────────────────────────────────────────
+
+def main():
+    parser = argparse.ArgumentParser(description="Calibrate dual-chat window regions")
+    parser.add_argument("video", help="Path to the video file")
+    args = parser.parse_args()
+
+    video_name  = Path(args.video).stem
+    output_path = Path("output") / video_name / "calibration.json"
+
+    print(f"Extracting calibration frame from {args.video} ...")
+    frame = extract_frame(args.video)
+    fh, fw = frame.shape[:2]
+    print(f"  Frame size: {fw}×{fh}")
+
+    print("Auto-detecting chat windows ...")
+    try:
+        regions = auto_detect(frame)
+        lc, sl = regions["local_chat"], regions["server_log"]
+        print(f"  Local Chat : x={lc['x']}  y={lc['y']}  w={lc['w']}  h={lc['h']}")
+        print(f"  Server Log : x={sl['x']}  y={sl['y']}  w={sl['w']}  h={sl['h']}")
+    except ValueError as e:
+        print(f"  Auto-detection failed: {e}")
+        print("  Falling back to full-frame halves — adjust in the browser.")
+        mid = fw // 2
+        y0  = fh // 2
+        regions = {
+            "local_chat": {"x": 0,   "y": y0, "w": mid,      "h": fh - y0},
+            "server_log": {"x": mid, "y": y0, "w": fw - mid, "h": fh - y0},
+        }
+
+    run_browser_ui(frame, regions, output_path)
+
+
+if __name__ == "__main__":
+    main()
