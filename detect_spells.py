@@ -44,6 +44,9 @@ MIN_STREAK_ROWS = 5
 MIN_YELLOW_COLS = 10
 # Yellow score threshold (relative, after normalisation)
 YELLOW_COL_THRESHOLD = 0.45
+# Rows of padding added above/below each detected band before matching.
+# Gives y-alignment flexibility without searching the full crop height.
+BAND_Y_PAD = 3
 
 # Word-glyph match threshold — lower than server-log (0.90) because the game
 # background is busy and introduces noise into the yellow-score image.
@@ -167,10 +170,16 @@ def _find_text_bands(yellow_norm: np.ndarray) -> list[tuple[int, int]]:
 
 
 def _best_spell_match(
-    line_f: np.ndarray,
+    region: np.ndarray,
     spell_glyphs: list[tuple[str, np.ndarray]],
+    apparent_w: int,
 ) -> tuple[str | None, float]:
-    """Slide each spell glyph over a yellow-normalised line strip.
+    """Slide each spell glyph over a yellow-normalised band region.
+
+    region is band-padded (height >= GLYPH_HEIGHT + BAND_Y_PAD) so
+    matchTemplate has a few y-positions to try, catching the small vertical
+    misalignments that occur when peak_row doesn't align perfectly with the
+    glyph top.
 
     Ranks by combined = template_score × width_score, where width_score =
     min(glyph_w, apparent_w) / max(glyph_w, apparent_w).  This rewards
@@ -181,20 +190,15 @@ def _best_spell_match(
     Returns (best_spell_name, best_score).  best_spell_name is None if the
     best combined score is below SPELL_WORD_THRESHOLD.
     """
-    # Measure apparent text width from the yellow column profile
-    col_max = line_f.max(axis=0)
-    active = np.where(col_max >= YELLOW_COL_THRESHOLD)[0]
-    apparent_w = int(active[-1] - active[0] + 1) if len(active) > 0 else line_f.shape[1]
-
     best_combined = 0.0
     best_score = 0.0
     best_spell: str | None = None
-    lh, lw = line_f.shape
+    rh, rw = region.shape
     for phrase, glyph_f in spell_glyphs:
         gh, gw = glyph_f.shape
-        if gw > lw or gh > lh:
+        if gw > rw or gh > rh:
             continue
-        result = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)
+        result = cv2.matchTemplate(region, glyph_f, cv2.TM_CCOEFF_NORMED)
         score = float(result.max())
         if score < SPELL_WORD_THRESHOLD:
             continue
@@ -247,14 +251,24 @@ def detect_spell_cast(
     # We cannot rely on "bottommost = most recent" because loot messages at the
     # bottom of the crop contain yellow gold-coin numbers that create a false
     # bottommost band below the actual spell text.
+    crop_h = yn.shape[0]
     best_spell: str | None = None
     best_score = 0.0
     best_band = bands[-1]
     for b_start, b_end in bands:
+        # apparent_w from the peak row of this band
         peak_row = b_start + int(yn[b_start:b_end + 1].max(axis=1).argmax())
-        line_y = max(0, peak_row - 5)
-        line_f = yn[line_y:line_y + GLYPH_HEIGHT, :]
-        spell, score = _best_spell_match(line_f, spell_glyphs)
+        col_max = yn[peak_row, :]
+        active = np.where(col_max >= YELLOW_COL_THRESHOLD)[0]
+        apparent_w = int(active[-1] - active[0] + 1) if len(active) > 0 else yn.shape[1]
+
+        # Padded region gives matchTemplate a few y-positions to try,
+        # avoiding misses when the glyph top sits just outside the band boundary.
+        y_top = max(0, b_start - BAND_Y_PAD)
+        y_bot = min(crop_h, b_end + 1 + BAND_Y_PAD)
+        region = yn[y_top:y_bot, :]
+
+        spell, score = _best_spell_match(region, spell_glyphs, apparent_w)
         if score > best_score:
             best_score = score
             best_spell = spell
