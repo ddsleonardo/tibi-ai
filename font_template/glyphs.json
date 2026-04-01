@@ -1,0 +1,367 @@
+{
+  "Q": {
+    "file": "glyphs/upper_Q.png",
+    "width": 7,
+    "height": 11
+  },
+  "W": {
+    "file": "glyphs/upper_W.png",
+    "width": 10,
+    "height": 11
+  },
+  "E": {
+    "file": "glyphs/upper_E.png",
+    "width": 6,
+    "height": 11
+  },
+  "R": {
+    "file": "glyphs/upper_R.png",
+    "width": 7,
+    "height": 11
+  },
+  "T": {
+    "file": "glyphs/upper_T.png",
+    "width": 8,
+    "height": 11
+  },
+  "Y": {
+    "file": "glyphs/upper_Y.png",
+    "width": 6,
+    "height": 11
+  },
+  "U": {
+    "file": "glyphs/upper_U.png",
+    "width": 7,
+    "height": 11
+  },
+  "I": {
+    "file": "glyphs/upper_I.png",
+    "width": 4,
+    "height": 11
+  },
+  "O": {
+    "file": "glyphs/upper_O.png",
+    "width": 7,
+    "height": 11
+  },
+  "P": {
+    "file": "glyphs/upper_P.png",
+    "width": 6,
+    "height": 11
+  },
+  "A": {
+    "file": "glyphs/upper_A.png",
+    "width": 7,
+    "height": 11
+  },
+  "S": {
+    "file": "glyphs/upper_S.png",
+    "width": 6,
+    "height": 11
+  },
+  "D": {
+    "file": "glyphs/upper_D.png",
+    "width": 7,
+    "height": 11
+  },
+  "F": {
+    "file": "glyphs/upper_F.png",
+    "width": 6,
+    "height": 11
+  },
+  "G": {
+    "file": "glyphs/upper_G.png",
+    "width": 7,
+    "height": 11
+  },
+  "H": {
+    "file": "glyphs/upper_H.png",
+    "width": 7,
+    "height": 11
+  },
+  "J": {
+    "file": "glyphs/upper_J.png",
+    "width": 5,
+    "height": 11
+  },
+  "K": {
+    "file": "glyphs/upper_K.png",
+    "width": 6,
+    "height": 11
+  },
+  "L": {
+    "file": "glyphs/upper_L.png",
+    "width": 6,
+    "height": 11
+  },
+  "Z": {
+    "file": "glyphs/upper_Z.png",
+    "width": 6,
+    "height": 11
+  },
+  "X": {
+    "file": "glyphs/upper_X.png",
+    "width": 6,
+    "height": 11
+  },
+  "C": {
+    "file": "glyphs/upper_C.png",
+    "width": 6,
+    "height": 11
+  },
+  "V": {
+    "file": "glyphs/upper_V.png",
+    "width": 6,
+    "height": 11
+  },
+  "B": {
+    "file": "glyphs/upper_B.png",
+    "width": 6,
+    "height": 11
+  },
+  "N": {
+    "file": "glyphs/upper_N.png",
+    "width": 7,
+    "height": 11
+  },
+  "M": {
+    "file": "glyphs/upper_M.png",
+    "width": 8,
+    "height": 11
+  },
+  "q": {
+    "file": "glyphs/lower_q.png",
+    "width": 6,
+    "height": 11
+  },
+  "w": {
+    "file": "glyphs/lower_w.png",
+    "width": 8,
+    "height": 11
+  },
+  "e": {
+    "file": "glyphs/lower_e.png",
+    "width": 6,
+    "height": 11
+  },
+  "r": {
+    "file": "glyphs/lower_r.png",
+    "width": 5,
+    "height": 11
+  },
+  "t": {
+    "file": "glyphs/lower_t.png",
+    "width": 5,
+    "height": 11
+  },
+  "y": {
+    "file": "glyphs/lower_y.png",
+    "width": 6,
+    "height": 11
+  },
+  "u": {
+    "file": "glyphs/lower_u.png",
+    "width": 6,
+    "height": 11
+  },
+  "i": {
+    "file": "glyphs/lower_i.png",
+    "width": 2,
+    "height": 11
+  },
+  "o": {
+    "file": "glyphs/lower_o.png",
+    "width": 6,
+    "height": 11
+  },
+  "p": {
+    "file": "glyphs/lower_p.png",
+    "width": 6,
+    "height": 11
+  },
+  "a": {
+    "file": "glyphs/lower_a.png",
+    "width": 6,
+    "height": 11
+  },
+  "s": {
+    "file": "glyphs/lower_s.png",
+    "width": 5,
+    "height": 11
+  },
+  "d": {
+    "file": "glyphs/lower_d.png",
+    "width": 6,
+    "height": 11
+  },
+  "f": {
+    "file": "glyphs/lower_f.png",
+    "width": 5,
+    "height": 11
+  },
+  "g": {
+    "file": "glyphs/lower_g.png",
+    "width": 6,
+    "height": 11
+  },
+  "h": {
+    "file": "glyphs/lower_h.png",
+    "width": 6,
+    "height": 11
+  },
+  "j": {
+    "file": "glyphs/lower_j.png",
+    "width": 4,
+    "height": 11
+  },
+  "k": {
+    "file": "glyphs/lower_k.png",
+    "width": 6,
+    "height": 11
+  },
+  "l": {
+    "file": "glyphs/lower_l.png",
+    "width": 2,
+    "height": 11
+  },
+  "z": {
+    "file": "glyphs/lower_z.png",
+    "width": 5,
+    "height": 11
+  },
+  "x": {
+    "file": "glyphs/lower_x.png",
+    "width": 6,
+    "height": 11
+  },
+  "c": {
+    "file": "glyphs/lower_c.png",
+    "width": 5,
+    "height": 11
+  },
+  "v": {
+    "file": "glyphs/lower_v.png",
+    "width": 6,
+    "height": 11
+  },
+  "b": {
+    "file": "glyphs/lower_b.png",
+    "width": 6,
+    "height": 11
+  },
+  "n": {
+    "file": "glyphs/lower_n.png",
+    "width": 6,
+    "height": 11
+  },
+  "m": {
+    "file": "glyphs/lower_m.png",
+    "width": 10,
+    "height": 11
+  },
+  "1": {
+    "file": "glyphs/digit_1.png",
+    "width": 4,
+    "height": 11
+  },
+  "2": {
+    "file": "glyphs/digit_2.png",
+    "width": 6,
+    "height": 11
+  },
+  "3": {
+    "file": "glyphs/digit_3.png",
+    "width": 6,
+    "height": 11
+  },
+  "4": {
+    "file": "glyphs/digit_4.png",
+    "width": 6,
+    "height": 11
+  },
+  "5": {
+    "file": "glyphs/digit_5.png",
+    "width": 6,
+    "height": 11
+  },
+  "6": {
+    "file": "glyphs/digit_6.png",
+    "width": 6,
+    "height": 11
+  },
+  "7": {
+    "file": "glyphs/digit_7.png",
+    "width": 6,
+    "height": 11
+  },
+  "8": {
+    "file": "glyphs/digit_8.png",
+    "width": 6,
+    "height": 11
+  },
+  "9": {
+    "file": "glyphs/digit_9.png",
+    "width": 6,
+    "height": 11
+  },
+  "0": {
+    "file": "glyphs/digit_0.png",
+    "width": 6,
+    "height": 11
+  },
+  "(": {
+    "file": "glyphs/sym_040.png",
+    "width": 4,
+    "height": 11
+  },
+  ")": {
+    "file": "glyphs/sym_041.png",
+    "width": 4,
+    "height": 11
+  },
+  "[": {
+    "file": "glyphs/sym_091.png",
+    "width": 4,
+    "height": 11
+  },
+  "]": {
+    "file": "glyphs/sym_093.png",
+    "width": 4,
+    "height": 11
+  },
+  ":": {
+    "file": "glyphs/sym_058.png",
+    "width": 2,
+    "height": 11
+  },
+  "'": {
+    "file": "glyphs/sym_039.png",
+    "width": 2,
+    "height": 11
+  },
+  ".": {
+    "file": "glyphs/sym_046.png",
+    "width": 2,
+    "height": 11
+  },
+  ",": {
+    "file": "glyphs/sym_044.png",
+    "width": 2,
+    "height": 11
+  },
+  "%": {
+    "file": "glyphs/sym_037.png",
+    "width": 12,
+    "height": 11
+  },
+  "-": {
+    "file": "glyphs/sym_045.png",
+    "width": 4,
+    "height": 11
+  },
+  " ": {
+    "file": null,
+    "width": 4,
+    "height": 11
+  }
+}

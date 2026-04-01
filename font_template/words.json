@@ -1,0 +1,164 @@
+{
+  "loses": {
+    "file": "words/loses.png",
+    "width": 33,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "hitpoints": {
+    "file": "words/hitpoints.png",
+    "width": 56,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "due to an": {
+    "file": "words/due_to_an.png",
+    "width": 60,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "due to your": {
+    "file": "words/due_to_your.png",
+    "width": 75,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "attack": {
+    "file": "words/attack.png",
+    "width": 40,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "attack by": {
+    "file": "words/attack_by.png",
+    "width": 60,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "critical": {
+    "file": "words/critical.png",
+    "width": 44,
+    "height": 11,
+    "source": "sample_003978.png"
+  },
+  "charm": {
+    "file": "words/charm.png",
+    "width": 40,
+    "height": 11,
+    "source": "sample_002595.png"
+  },
+  "Bounty Talisman Effect: More Damage Dealt": {
+    "file": "words/Bounty_Talisman_Effectcolon_More_Damage_Dealt.png",
+    "width": 285,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Bounty": {
+    "file": "words/Bounty.png",
+    "width": 44,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Talisman": {
+    "file": "words/Talisman.png",
+    "width": 59,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Effect:": {
+    "file": "words/Effectcolon.png",
+    "width": 41,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "More": {
+    "file": "words/More.png",
+    "width": 31,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Damage": {
+    "file": "words/Damage.png",
+    "width": 52,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "Dealt": {
+    "file": "words/Dealt.png",
+    "width": 34,
+    "height": 11,
+    "source": "sample_002654.png"
+  },
+  "attack. (": {
+    "file": "words/attack_dot_open.png",
+    "width": 54,
+    "height": 11,
+    "source": "sample_002844.png"
+  },
+  ". (": {
+    "file": "words/dot_open.png",
+    "width": 13,
+    "height": 11,
+    "source": "sample_002844.png"
+  },
+  "low blow": {
+    "file": "words/low_blow.png",
+    "width": 55,
+    "height": 11,
+    "source": "sample_002537.png"
+  },
+  "overflux": {
+    "file": "words/overflux.png",
+    "width": 54,
+    "height": 11,
+    "source": "sample_007848.png"
+  },
+  "Expose Weakness": {
+    "file": "words/Expose_Weakness.png",
+    "width": 116,
+    "height": 11,
+    "source": "sample_002799.png"
+  },
+  "Expose": {
+    "file": "words/Expose.png",
+    "width": 46,
+    "height": 11,
+    "source": "sample_002799.png"
+  },
+  "Weakness": {
+    "file": "words/Weakness.png",
+    "width": 65,
+    "height": 11,
+    "source": "sample_002799.png"
+  },
+  "increased damage by": {
+    "file": "words/increased_damage_by.png",
+    "width": 139,
+    "height": 11,
+    "source": "sample_002799.png"
+  },
+  "Using one of": {
+    "file": "words/Using_one_of.png",
+    "width": 81,
+    "height": 11,
+    "source": "sample_003424.png"
+  },
+  "potions...": {
+    "file": "words/potionsdotdotdot.png",
+    "width": 59,
+    "height": 11,
+    "source": "sample_003424.png"
+  },
+  "runes...": {
+    "file": "words/runesdotdotdot.png",
+    "width": 48,
+    "height": 11,
+    "source": "sample_003424.png"
+  },
+  "mana": {
+    "file": "words/mana.png",
+    "width": 35,
+    "height": 11,
+    "source": "004641.png"
+  }
+}

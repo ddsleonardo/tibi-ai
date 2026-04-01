@@ -1,0 +1,235 @@
+{
+  "utani": {
+    "file": "spells/utani.png"
+  },
+  "gran": {
+    "file": "spells/gran.png"
+  },
+  "hur": {
+    "file": "spells/hur.png"
+  },
+  "adevo": {
+    "file": "spells/adevo.png"
+  },
+  "mas": {
+    "file": "spells/mas.png"
+  },
+  "vis": {
+    "file": "spells/vis.png"
+  },
+  "exura": {
+    "file": "spells/exura.png"
+  },
+  "san": {
+    "file": "spells/san.png"
+  },
+  "exori": {
+    "file": "spells/exori.png"
+  },
+  "frigo": {
+    "file": "spells/frigo.png"
+  },
+  "tera": {
+    "file": "spells/tera.png"
+  },
+  "max": {
+    "file": "spells/max.png"
+  },
+  "flam": {
+    "file": "spells/flam.png"
+  },
+  "exevo": {
+    "file": "spells/exevo.png"
+  },
+  "mort": {
+    "file": "spells/mort.png"
+  },
+  "lux": {
+    "file": "spells/lux.png"
+  },
+  "utori": {
+    "file": "spells/utori.png"
+  },
+  "adori": {
+    "file": "spells/adori.png",
+    "width": 33,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "utamo": {
+    "file": "spells/utamo.png",
+    "width": 40,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "vita": {
+    "file": "spells/vita.png",
+    "width": 24,
+    "height": 11,
+    "source": "000000.png"
+  },
+  "exana": {
+    "file": "spells/exana.png",
+    "width": 39,
+    "height": 11,
+    "source": "000932.png"
+  },
+  "moe": {
+    "file": "spells/moe.png",
+    "width": 27,
+    "height": 11,
+    "source": "004579.png"
+  },
+  "kor": {
+    "file": "spells/kor.png",
+    "width": 22,
+    "height": 11,
+    "source": "005422.png"
+  },
+  "utani gran hur": {
+    "file": "spells/utani_gran_hur.png",
+    "damage": false
+  },
+  "adevo mas vis": {
+    "file": "spells/adevo_mas_vis.png",
+    "damage": false
+  },
+  "exura gran san": {
+    "file": "spells/exura_gran_san.png",
+    "damage": false
+  },
+  "exori frigo": {
+    "file": "spells/exori_frigo.png",
+    "damage": true
+  },
+  "exori tera": {
+    "file": "spells/exori_tera.png",
+    "damage": true
+  },
+  "exori vis": {
+    "file": "spells/exori_vis.png",
+    "damage": true
+  },
+  "exori gran vis": {
+    "file": "spells/exori_gran_vis.png",
+    "damage": true
+  },
+  "exori max vis": {
+    "file": "spells/exori_max_vis.png",
+    "damage": true
+  },
+  "exori flam": {
+    "file": "spells/exori_flam.png",
+    "damage": true
+  },
+  "exevo max mort": {
+    "file": "spells/exevo_max_mort.png",
+    "damage": true
+  },
+  "exori mort": {
+    "file": "spells/exori_mort.png",
+    "damage": true
+  },
+  "exevo vis hur": {
+    "file": "spells/exevo_vis_hur.png",
+    "damage": true
+  },
+  "exevo gran vis lux": {
+    "file": "spells/exevo_gran_vis_lux.png",
+    "damage": true
+  },
+  "exevo gran flam hur": {
+    "file": "spells/exevo_gran_flam_hur.png",
+    "damage": true
+  },
+  "exevo gran mas vis": {
+    "file": "spells/exevo_gran_mas_vis.png",
+    "damage": true
+  },
+  "exori max flam": {
+    "file": "spells/exori_max_flam.png",
+    "damage": true
+  },
+  "utori mort": {
+    "file": "spells/utori_mort.png",
+    "damage": false
+  },
+  "exevo gran mas flam": {
+    "file": "spells/exevo_gran_mas_flam.png",
+    "damage": true
+  },
+  "exevo flam hur": {
+    "file": "spells/exevo_flam_hur.png",
+    "damage": true
+  },
+  "adori gran mort": {
+    "file": "spells/adori_gran_mort.png",
+    "width": 102,
+    "height": 11,
+    "source": "000000.png",
+    "damage": false
+  },
+  "utamo vita": {
+    "file": "spells/utamo_vita.png",
+    "width": 69,
+    "height": 11,
+    "source": "000000.png",
+    "damage": false
+  },
+  "exura gran": {
+    "file": "spells/exura_gran.png",
+    "width": 71,
+    "height": 11,
+    "source": "000227.png",
+    "damage": false
+  },
+  "exura vita": {
+    "file": "spells/exura_vita.png",
+    "width": 66,
+    "height": 11,
+    "source": "000317.png",
+    "damage": false
+  },
+  "exura max vita": {
+    "file": "spells/exura_max_vita.png",
+    "width": 98,
+    "height": 11,
+    "source": "000478.png",
+    "damage": false
+  },
+  "exana vita": {
+    "file": "spells/exana_vita.png",
+    "width": 68,
+    "height": 11,
+    "source": "000932.png",
+    "damage": false
+  },
+  "exori gran": {
+    "file": "spells/exori_gran.png",
+    "width": 67,
+    "height": 11,
+    "source": "003142.png",
+    "damage": true
+  },
+  "exori gran flam": {
+    "file": "spells/exori_gran_flam.png",
+    "width": 100,
+    "height": 11,
+    "source": "185492.png",
+    "damage": true
+  },
+  "exori moe": {
+    "file": "spells/exori_moe.png",
+    "width": 65,
+    "height": 11,
+    "source": "004579.png",
+    "damage": false
+  },
+  "exori kor": {
+    "file": "spells/exori_kor.png",
+    "width": 60,
+    "height": 11,
+    "source": "005422.png",
+    "damage": false
+  }
+}
