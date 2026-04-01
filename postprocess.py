@@ -200,6 +200,7 @@ def _resolve_entities(clean_entries: list, entity_map_path: Path) -> list:
     """
     # Load cached entity map (allows skipping re-classification on re-runs)
     entity_map = _load_entity_map(entity_map_path)
+    entity_map.setdefault("you", "player")  # always the recording character
 
     # Collect ALL name references from entries
     name_counts = Counter()
