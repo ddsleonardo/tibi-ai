@@ -1106,13 +1106,6 @@
     "subclass": "Support"
   },
   {
-    "name": "Ultimate Explosion",
-    "words": "exevo gran mas vis",
-    "element": "Physical",
-    "basepower": null,
-    "subclass": "Attack"
-  },
-  {
     "name": "Recovery",
     "words": "utura",
     "element": null,
