@@ -165,6 +165,41 @@ def _assign_spell_sources(df: pd.DataFrame, spell_entries: list[dict]) -> pd.Dat
 
 
 # ---------------------------------------------------------------------------
+# Spell source normalisation
+# ---------------------------------------------------------------------------
+
+def _normalise_spell_sources(df: pd.DataFrame, spell_list: list[dict]) -> pd.DataFrame:
+    """Fuzzy-match OCR'd spell words to canonical spell words from spells.json.
+
+    Exact matches pass through unchanged. Unrecognised spell words are matched
+    against all known spell words (SequenceMatcher threshold 0.75). Rune sources
+    are left untouched.
+    """
+    spell_words = {s["words"] for s in spell_list if s.get("words")}
+    cache: dict[str, str] = {}
+
+    def _normalise(source: str) -> str:
+        if source in DAMAGE_RUNES or source in spell_words:
+            return source
+        if source in cache:
+            return cache[source]
+        best, best_score = source, 0.0
+        for word in spell_words:
+            score = SequenceMatcher(None, source, word).ratio()
+            if score > best_score:
+                best_score = score
+                best = word
+        result = best if best_score >= 0.75 else source
+        cache[source] = result
+        return result
+
+    df = df.copy()
+    mask = df["source"].notna()
+    df.loc[mask, "source"] = df.loc[mask, "source"].apply(_normalise)
+    return df
+
+
+# ---------------------------------------------------------------------------
 # Player normalisation
 # ---------------------------------------------------------------------------
 
@@ -223,6 +258,7 @@ def main():
 
     battle_path = output_dir / "battle_log.json"
     spell_path  = output_dir / "spell_log.json"
+    spells_path = Path(__file__).parent / "spells.json"
 
     with open(battle_path) as f:
         entries = json.load(f)
@@ -231,6 +267,11 @@ def main():
     if spell_path.exists():
         with open(spell_path) as f:
             spell_entries = json.load(f)
+
+    spell_list = []
+    if spells_path.exists():
+        with open(spells_path) as f:
+            spell_list = json.load(f)
 
     # Build table
     df = build_damage_table(entries)
@@ -243,6 +284,10 @@ def main():
     df = _assign_spell_sources(df, spell_entries)
     after  = int(df["source"].isna().sum())
     print(f"Spell attribution: {before - after} assigned, {after} still unassigned")
+
+    # Normalise OCR'd spell words to canonical names from spells.json
+    if spell_list:
+        df = _normalise_spell_sources(df, spell_list)
 
     # Player normalisation
     df = _normalise_players(df)
