@@ -81,14 +81,14 @@ def build_damage_table(entries: list[dict]) -> pd.DataFrame:
         # attributed frame — meaning it's the rune that was already consumed.
         # If it was set after, a new rune was used and should be kept.
         if rune_attributed_frame is not None and frame != rune_attributed_frame:
-            if pending_frame < rune_attributed_frame:
+            if pending_frame <= rune_attributed_frame:
                 pending_rune = None
             rune_attributed_frame = None
 
         # Rune attribution
         source: str | None = None
         if player == "you" and pending_rune is not None:
-            if 0 < frame - pending_frame <= RUNE_ATTRIBUTION_FRAMES:
+            if 0 <= frame - pending_frame <= RUNE_ATTRIBUTION_FRAMES:
                 source                = pending_rune
                 rune_attributed_frame = frame
             else:
