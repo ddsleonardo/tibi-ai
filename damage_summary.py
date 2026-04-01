@@ -452,6 +452,10 @@ def _add_true_damage(
 
     true_dmg = []
     for _, row in df.iterrows():
+        if row["kill"]:
+            true_dmg.append(float("nan"))
+            continue
+
         source = row["source"]
         if not source or isinstance(source, float):
             true_dmg.append(float("nan"))
