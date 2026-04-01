@@ -39,6 +39,17 @@ _CHARM_RE = re.compile(r'(\w[\w ]*charm)', re.IGNORECASE)
 
 MIN_DAMAGE = 50  # drop hits ≤ this (DoT ticks / negligible hits)
 
+RUNE_ELEMENT: dict[str, str] = {
+    "great fireball": "fire",
+    "avalanche":      "ice",
+    "stone shower":   "earth",
+    "thunderstorm":   "energy",
+    "sudden death":   "death",
+    "energy bomb":    "energy",
+}
+
+EXPOSE_WEAKNESS_BONUS = 0.04  # flat boost to creature's elemental sensitivity
+
 
 # ---------------------------------------------------------------------------
 # Damage table builder
@@ -200,6 +211,65 @@ def _normalise_spell_sources(df: pd.DataFrame, spell_list: list[dict]) -> pd.Dat
 
 
 # ---------------------------------------------------------------------------
+# Creature resistances + true damage
+# ---------------------------------------------------------------------------
+
+def _fetch_resistances(creatures: set[str]) -> dict[str, dict[str, float]]:
+    """Fetch elemental resistances for all creatures from TibiaWiki."""
+    from fetch_wiki_api import fetch_creature_resistance
+
+    print(f"Fetching resistances for {len(creatures)} creature(s) from TibiaWiki...")
+    result = {}
+    for name in sorted(creatures):
+        result[name] = fetch_creature_resistance(name)
+        print(f"  {name}: {result[name]}")
+    return result
+
+
+def _add_true_damage(
+    df: pd.DataFrame,
+    resistances: dict[str, dict[str, float]],
+    spell_list: list[dict],
+) -> pd.DataFrame:
+    """Add a 'true_damage' column: elemental-corrected damage.
+
+    true_damage = amount / effective_resistance, where effective_resistance
+    is the creature's fractional modifier for the source's element (e.g. 0.70).
+    Expose Weakness adds EXPOSE_WEAKNESS_BONUS to the resistance fraction.
+    Rows with unknown source, element, or resistance are left as NaN.
+    """
+    # Build source → element map from runes and spells
+    elem_map: dict[str, str] = {rune: elem for rune, elem in RUNE_ELEMENT.items()}
+    for s in spell_list:
+        if s.get("words") and s.get("element"):
+            elem_map[s["words"]] = s["element"].lower()
+
+    true_dmg = []
+    for _, row in df.iterrows():
+        source = row["source"]
+        if not source or (isinstance(source, float)):
+            true_dmg.append(float("nan"))
+            continue
+
+        element = elem_map.get(source)
+        if not element:
+            true_dmg.append(float("nan"))
+            continue
+
+        base_resist = resistances.get(row["creature"], {}).get(element)
+        if base_resist is None:
+            true_dmg.append(float("nan"))
+            continue
+
+        eff_resist = base_resist + (EXPOSE_WEAKNESS_BONUS if row["is_exposed"] else 0.0)
+        true_dmg.append(row["amount"] / eff_resist if eff_resist > 0 else float("nan"))
+
+    df = df.copy()
+    df["true_damage"] = true_dmg
+    return df
+
+
+# ---------------------------------------------------------------------------
 # Player normalisation
 # ---------------------------------------------------------------------------
 
@@ -292,6 +362,11 @@ def main():
     # Player normalisation
     df = _normalise_players(df)
     df = df[df["player"].notna()].reset_index(drop=True)
+
+    # Creature resistances + true damage
+    creatures = set(df["creature"].dropna().unique())
+    resistances = _fetch_resistances(creatures)
+    df = _add_true_damage(df, resistances, spell_list)
 
     # Summary
     n_ids = df["damage_id"].nunique()
