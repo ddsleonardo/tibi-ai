@@ -195,11 +195,12 @@ _HTML = """\
   #wrap { position: relative; display: inline-block; user-select: none; }
   #img  { display: block; max-width: 98vw; max-height: 85vh; }
   canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
-  .handle { position: absolute; z-index: 10; }
-  .vline  { width: 4px; top: 0; cursor: ew-resize; background: rgba(255,210,0,0.8); }
-  .vline-wide { width: 16px; top: 0; cursor: ew-resize; background: rgba(255,210,0,0.8); }
-  .hline  { height: 4px; left: 0; cursor: ns-resize; background: rgba(255,210,0,0.8); }
-  .handle:hover { background: rgba(255,255,80,1.0) !important; }
+  .handle  { position: absolute; z-index: 10; }
+  .vline    { width: 2px; top: 0; cursor: ew-resize; }
+  .vline-lc { background: rgba(80,180,255,0.9); }
+  .vline-sl { background: rgba(80,240,130,0.9); }
+  .hline    { height: 2px; left: 0; cursor: ns-resize; background: rgba(255,210,0,0.9); }
+  .handle:hover { filter: brightness(1.5); }
   #controls { display: flex; gap: 14px; align-items: center; }
   button { padding: 10px 28px; font-size: 14px; background: #4CAF50;
            color: white; border: none; border-radius: 4px; cursor: pointer; }
@@ -210,17 +211,18 @@ _HTML = """\
 </head>
 <body>
 <h2>Calibrate chat windows</h2>
-<p>Drag the <span style="color:#ffd700">yellow handles</span> to adjust.
-   &nbsp;<span style="color:#5af">Blue = Local Chat</span>
-   &nbsp;<span style="color:#5fa">Green = Server Log</span></p>
+<p>Drag the handles to adjust.
+   &nbsp;<span style="color:#50b4ff">Blue = Local Chat</span>
+   &nbsp;<span style="color:#50f082">Green = Server Log</span></p>
 <div id="wrap">
   <img id="img" src="/frame.png" />
   <canvas id="cv"></canvas>
-  <div id="h-lx"  class="handle vline" title="Local Chat left edge"></div>
-  <div id="h-sep" class="handle vline-wide" title="Window separator"></div>
-  <div id="h-rx"  class="handle vline" title="Server Log right edge"></div>
-  <div id="h-ty"  class="handle hline" title="Top edge"></div>
-  <div id="h-by"  class="handle hline" title="Bottom edge"></div>
+  <div id="h-lx"   class="handle vline vline-lc" title="Local Chat left edge"></div>
+  <div id="h-lsep" class="handle vline vline-lc" title="Local Chat right edge"></div>
+  <div id="h-rsep" class="handle vline vline-sl" title="Server Log left edge"></div>
+  <div id="h-rx"   class="handle vline vline-sl" title="Server Log right edge"></div>
+  <div id="h-ty"   class="handle hline" title="Top edge"></div>
+  <div id="h-by"   class="handle hline" title="Bottom edge"></div>
 </div>
 <div id="controls">
   <button id="btn" onclick="confirm_()">Confirm</button>
@@ -229,7 +231,7 @@ _HTML = """\
 <script>
 const OW = __ORIG_W__, OH = __ORIG_H__;
 const CROP_X = __CROP_X__, CROP_Y = __CROP_Y__;
-let lx = __LC_X__, sep = __SEP_X__, rx = __RX__, ty = __TY__, by = __BY__;
+let lx = __LC_X__, lsep = __LSEP_X__, rsep = __RSEP_X__, rx = __RX__, ty = __TY__, by = __BY__;
 
 const img = document.getElementById('img');
 const cv  = document.getElementById('cv');
@@ -243,30 +245,38 @@ function render() {
 
   // Local Chat (blue)
   ctx.fillStyle = 'rgba(0,140,255,0.20)';
-  ctx.fillRect(lx*s, ty*s, (sep-lx)*s, (by-ty)*s);
+  ctx.fillRect(lx*s, ty*s, (lsep-lx)*s, (by-ty)*s);
   ctx.strokeStyle = 'rgba(80,180,255,0.9)'; ctx.lineWidth = 2;
-  ctx.strokeRect(lx*s, ty*s, (sep-lx)*s, (by-ty)*s);
+  ctx.strokeRect(lx*s, ty*s, (lsep-lx)*s, (by-ty)*s);
   ctx.fillStyle = 'rgba(80,180,255,0.9)';
   ctx.font = 'bold 13px sans-serif';
   ctx.fillText('Local Chat', lx*s + 6, ty*s + 16);
 
+  // Separator gap (dark overlay)
+  ctx.fillStyle = 'rgba(0,0,0,0.40)';
+  ctx.fillRect(lsep*s, ty*s, (rsep-lsep)*s, (by-ty)*s);
+
   // Server Log (green)
   ctx.fillStyle = 'rgba(0,210,80,0.16)';
-  ctx.fillRect(sep*s, ty*s, (rx-sep)*s, (by-ty)*s);
+  ctx.fillRect(rsep*s, ty*s, (rx-rsep)*s, (by-ty)*s);
   ctx.strokeStyle = 'rgba(80,240,130,0.9)'; ctx.lineWidth = 2;
-  ctx.strokeRect(sep*s, ty*s, (rx-sep)*s, (by-ty)*s);
+  ctx.strokeRect(rsep*s, ty*s, (rx-rsep)*s, (by-ty)*s);
   ctx.fillStyle = 'rgba(80,240,130,0.9)';
-  ctx.fillText('Server Log', sep*s + 6, ty*s + 16);
+  ctx.fillText('Server Log', rsep*s + 6, ty*s + 16);
 
-  // Handles
-  const sv = (id, x) => { const e = document.getElementById(id); e.style.left = (x*s-2)+'px'; e.style.height = ih+'px'; };
-  const sh = (id, y) => { const e = document.getElementById(id); e.style.top  = (y*s-2)+'px'; e.style.width  = iw+'px'; };
-  sv('h-lx', lx); sv('h-sep', sep); sv('h-rx', rx);
-  sh('h-ty', ty); sh('h-by', by);
+  // Handles — left/top handles: leading edge sits at boundary (right/lower edge = limit)
+  //          — right/bottom handles: trailing edge sits at boundary (left/upper edge = limit)
+  const svL = (id, x) => { const e = document.getElementById(id); e.style.left = (x*s-2)+'px'; e.style.height = ih+'px'; };
+  const svR = (id, x) => { const e = document.getElementById(id); e.style.left = (x*s)  +'px'; e.style.height = ih+'px'; };
+  const shT = (id, y) => { const e = document.getElementById(id); e.style.top  = (y*s-2)+'px'; e.style.width  = iw+'px'; };
+  const shB = (id, y) => { const e = document.getElementById(id); e.style.top  = (y*s)  +'px'; e.style.width  = iw+'px'; };
+  svL('h-lx', lx); svR('h-lsep', lsep); svL('h-rsep', rsep); svR('h-rx', rx);
+  shT('h-ty', ty); shB('h-by', by);
 
   document.getElementById('status').textContent =
-    'LocalChat  x=' + Math.round(lx)  + '  w=' + Math.round(sep-lx) + '  |  ' +
-    'ServerLog  x=' + Math.round(sep) + '  w=' + Math.round(rx-sep) + '  |  ' +
+    'LocalChat  x=' + Math.round(lx)   + '  w=' + Math.round(lsep-lx)  + '  |  ' +
+    'sep='           + Math.round(rsep-lsep)                              + 'px  |  ' +
+    'ServerLog  x=' + Math.round(rsep) + '  w=' + Math.round(rx-rsep)  + '  |  ' +
     'y=' + Math.round(ty) + '  h=' + Math.round(by-ty);
 }
 
@@ -281,16 +291,17 @@ function drag(id, isV, get, set) {
   });
 }
 
-drag('h-lx',  true,  () => lx,  v => { lx  = Math.max(0,      Math.min(v, sep - 20)); });
-drag('h-sep', true,  () => sep, v => { sep = Math.max(lx + 20, Math.min(v, rx  - 20)); });
-drag('h-rx',  true,  () => rx,  v => { rx  = Math.max(sep+ 20, Math.min(v, OW));       });
-drag('h-ty',  false, () => ty,  v => { ty  = Math.max(0,        Math.min(v, by  - 20)); });
-drag('h-by',  false, () => by,  v => { by  = Math.max(ty + 20,  Math.min(v, OH));       });
+drag('h-lx',   true,  () => lx,   v => { lx   = Math.max(0,          Math.min(v, lsep - 20)); });
+drag('h-lsep', true,  () => lsep, v => { lsep = Math.max(lx   + 20,  Math.min(v, rsep - 5));  });
+drag('h-rsep', true,  () => rsep, v => { rsep = Math.max(lsep + 5,   Math.min(v, rx   - 20)); });
+drag('h-rx',   true,  () => rx,   v => { rx   = Math.max(rsep + 20,  Math.min(v, OW));         });
+drag('h-ty',   false, () => ty,   v => { ty   = Math.max(0,           Math.min(v, by   - 20)); });
+drag('h-by',   false, () => by,   v => { by   = Math.max(ty   + 20,  Math.min(v, OH));         });
 
 function confirm_() {
   const data = {
-    local_chat: { x: Math.round(lx  + CROP_X), y: Math.round(ty + CROP_Y), w: Math.round(sep-lx),  h: Math.round(by-ty) },
-    server_log: { x: Math.round(sep + CROP_X), y: Math.round(ty + CROP_Y), w: Math.round(rx-sep),  h: Math.round(by-ty) },
+    local_chat: { x: Math.round(lx   + CROP_X), y: Math.round(ty + CROP_Y), w: Math.round(lsep-lx),  h: Math.round(by-ty) },
+    server_log: { x: Math.round(rsep + CROP_X), y: Math.round(ty + CROP_Y), w: Math.round(rx-rsep),  h: Math.round(by-ty) },
   };
   fetch('/save', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) })
     .then(r => r.text())
@@ -320,7 +331,8 @@ def _make_html(regions: dict, crop_x: int, crop_y: int, cw: int, ch: int) -> str
         .replace("__CROP_X__",  str(crop_x))
         .replace("__CROP_Y__",  str(crop_y))
         .replace("__LC_X__",    str(lc["x"] - crop_x))
-        .replace("__SEP_X__",   str(sl["x"] - crop_x))
+        .replace("__LSEP_X__",  str(lc["x"] + lc["w"] - crop_x))
+        .replace("__RSEP_X__",  str(sl["x"] - crop_x))
         .replace("__RX__",      str(sl["x"] + sl["w"] - crop_x))
         .replace("__TY__",      str(lc["y"] - crop_y))
         .replace("__BY__",      str(lc["y"] + lc["h"] - crop_y))
@@ -401,15 +413,87 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
     shutil.rmtree(tmp, ignore_errors=True)
 
 
+# ── Empty-frame detection ───────────────────────────────────────────────────────
+
+def find_bg_frames(
+    video_path: str,
+    regions: dict,
+    search_seconds: float = 30,
+) -> dict[str, tuple]:
+    """Scan the first search_seconds of video for the cleanest empty chat frame.
+
+    Checks every frame (not just changed ones) so that a cursor disappearing in a
+    stable window doesn't get missed. The frame with the fewest bright pixels per
+    region is returned — cursor pixels inflate the count, so the cursor-free empty
+    frame wins over one where the cursor happens to be present.
+
+    Returns {region_name: (crop_bgr, frame_num, timestamp, pixel_count)}.
+    """
+    cap          = cv2.VideoCapture(video_path)
+    fps          = cap.get(cv2.CAP_PROP_FPS)
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    end_frame    = min(int(search_seconds * fps), total_frames)
+
+    best:        dict[str, tuple] = {}
+    best_scores: dict[str, float] = {name: float("inf") for name in regions}
+
+    frame_num = 0
+    while frame_num < end_frame:
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        for name, region in regions.items():
+            r    = region
+            crop = frame[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]]
+            bw   = _binarize(crop)
+            score = float(bw.sum() / 255)
+            if score < best_scores[name]:
+                best_scores[name] = score
+                secs = frame_num / fps
+                ts   = f"{int(secs // 60):02d}:{secs % 60:05.2f}"
+                best[name] = (crop.copy(), frame_num, ts, score)
+
+        frame_num += 1
+
+    cap.release()
+    return best
+
+
 # ── Main ───────────────────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(description="Calibrate dual-chat window regions")
     parser.add_argument("video", help="Path to the video file")
+    parser.add_argument("--find-bg", action="store_true",
+                        help="Search for empty (cleared) chat frames and save as bg templates. "
+                             "Requires calibration.json to already exist.")
+    parser.add_argument("--search-bg-seconds", type=float, default=30,
+                        help="How far into the video to search for an empty frame (default: 30s)")
     args = parser.parse_args()
 
-    video_name  = Path(args.video).stem
-    output_path = Path("output") / video_name / "calibration.json"
+    video_name = Path(args.video).stem
+    output_dir = Path("output") / video_name
+
+    cal_dir = output_dir / "_calibration"
+
+    if args.find_bg:
+        cal_path = cal_dir / "calibration.json"
+        if not cal_path.exists():
+            print(f"Error: {cal_path} not found. Run calibration first.")
+            return
+        regions = json.loads(cal_path.read_text())
+        print(f"Searching first {args.search_bg_seconds:.0f}s for empty (cleared) frames ...")
+        bg_results = find_bg_frames(args.video, regions, args.search_bg_seconds)
+        for name, (crop, frame_num, ts, score) in bg_results.items():
+            out_path = cal_dir / f"bg_{name}.png"
+            cv2.imwrite(str(out_path), crop)
+            print(f"  {name}: frame {frame_num} ({ts}), {int(score)} bright pixels → {out_path}")
+        if not bg_results:
+            print("  No frame changes found in search window.")
+        return
+
+    output_path = cal_dir / "calibration.json"
 
     print(f"Extracting calibration frame from {args.video} ...")
     frame = extract_frame(args.video)
@@ -433,6 +517,7 @@ def main():
         }
 
     run_browser_ui(frame, regions, output_path)
+    print(f"\nCalibration saved. Run with --find-bg to detect empty background frames.")
 
 
 if __name__ == "__main__":
