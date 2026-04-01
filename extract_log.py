@@ -1,14 +1,16 @@
 """
-Server Log extraction pipeline.
-Reads a video, detects changes in the Server Log region, OCRs the new
-region using template-matching, and saves results to a JSON file.
+Dual-window log extraction pipeline.
+Reads a video, detects changes in each chat region, OCRs the new content using
+template-matching, and saves results to JSON files.
 
 Two-phase approach:
-  extract_frames (sequential): Scan video, detect changes, save full crops to disk.
-  ocr_frames     (parallel):   Detect overlap between consecutive crops, OCR new content.
+  extract_frames (sequential): Single video pass, crop both regions simultaneously,
+                               detect changes and overlaps, save crops to disk.
+  ocr_frames     (parallel):  OCR each region's crops independently.
 
 Usage:
-    python extract_log.py <video_path> [--calibration calibration.json]
+    python extract_log.py <video_path>
+    python extract_log.py <video_path> --calibration calibration.json
 """
 
 import argparse
@@ -52,6 +54,25 @@ def frames_differ(a: "cv2.Mat", b: "cv2.Mat", threshold: float = 5.0) -> bool:
     diff = cv2.absdiff(a, b)
     mean_diff = np.mean(diff)
     return mean_diff > threshold
+
+
+def frames_differ_fg(a: "cv2.Mat", b: "cv2.Mat", threshold: float = 5.0,
+                     min_active: int = 10) -> bool:
+    """Like frames_differ but for bg-subtracted foreground images.
+
+    Computes mean diff only over pixels that are 'active' (text) in either
+    frame, rather than the whole crop. This prevents sparse text (e.g. yellow
+    chat lines) from being diluted by the large static background area.
+
+    min_active: minimum number of active pixels required to trigger; guards
+    against single-pixel noise causing false positives.
+    """
+    mask = (a > 0) | (b > 0)
+    n = int(mask.sum())
+    if n < min_active:
+        return False
+    diff = cv2.absdiff(a, b)
+    return float(diff[mask].mean()) > threshold
 
 
 def _binarize_for_overlap(gray: "cv2.Mat", bg_gray: "cv2.Mat | None") -> "cv2.Mat":
@@ -145,13 +166,14 @@ def format_timestamp(frame_number: int, fps: float) -> str:
 _GAME_TS_RE = re.compile(r'^\d{1,2}:\d{2}')
 
 
-def assemble_entries(job_manifest: list, ocr_results: list) -> list[dict]:
-    """Build log entry dicts, stitching wrapped continuation lines.
+def assemble_entries(job_manifest: list, ocr_results: list,
+                     join_continuations: bool = True) -> list[dict]:
+    """Build log entry dicts, optionally stitching wrapped continuation lines.
 
-    A continuation line is identified by the x-position of its first glyph:
-    new messages always start with a timestamp at x ≈ 0, while wrapped lines
-    are indented (first_x > CONTINUATION_INDENT). Falls back to the timestamp
-    regex when first_x is unavailable (-1).
+    join_continuations=True  (server_log): lines starting with a game timestamp
+        (HH:MM) are new entries; indented lines are appended to the previous entry.
+    join_continuations=False (local_chat):  every non-empty line is a new entry
+        (player chat has no game timestamp prefix).
     """
     entries = []
     for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
@@ -162,16 +184,17 @@ def assemble_entries(job_manifest: list, ocr_results: list) -> list[dict]:
             text = text.strip()
             if not text:
                 continue
-            # Determine if this is a continuation line
-            if first_x == -1:
-                is_continuation = not _GAME_TS_RE.match(text)
-            else:
-                is_continuation = first_x > CONTINUATION_INDENT
-            if is_continuation:
-                if found_ts and entries:
-                    entries[-1]["text"] += " " + text
-                # else: leading continuation in this crop — discard
-                continue
+            if join_continuations:
+                # Determine if this is a continuation line
+                if first_x == -1:
+                    is_continuation = not _GAME_TS_RE.match(text)
+                else:
+                    is_continuation = first_x > CONTINUATION_INDENT
+                if is_continuation:
+                    if found_ts and entries:
+                        entries[-1]["text"] += " " + text
+                    # else: leading continuation in this crop — discard
+                    continue
             found_ts = True
             entries.append({
                 "timestamp": timestamp,
@@ -190,63 +213,69 @@ def assemble_entries(job_manifest: list, ocr_results: list) -> list[dict]:
 def extract_frames(
     video_path: str,
     output_dir: Path,
-    calibration_path: str = "calibration.json",
+    regions: dict[str, dict],
+    bg_grays: dict[str, "np.ndarray | None"],
     start: float = 0,
     end: float | None = None,
     diff_threshold: float = 5.0,
     diff_scale: int = DIFF_SCALE,
     save_frames: bool = False,
-) -> list[tuple]:
-    """Scan video for log changes, detect overlap, and save crops to disk.
+) -> dict[str, list[tuple]]:
+    """Scan video for log changes in all regions, saving crops to disk.
 
-    Skips scanning if _crops/manifest.json already exists.
+    Single video pass — all regions are cropped simultaneously per frame.
+    Crops for region 'name' go to _crops_<name>/; manifests are saved there too.
 
-    When save_frames=True, the full (pre-overlap) crop is also saved to
-    _frames/{frame:06d}.png alongside the overlap-cropped version.
+    Skips scanning if all per-region manifests already exist.
 
-    Returns manifest: [(frame_number, shift, timestamp, crop_path), ...]
+    Returns {region_name: manifest} where manifest is
+    [(frame_number, shift, timestamp, crop_path), ...].
     """
-    crops_dir = output_dir / "_crops"
-    manifest_path = crops_dir / "manifest.json"
+    crops_dirs     = {name: output_dir / f"_crops_{name}" for name in regions}
+    manifest_paths = {name: crops_dirs[name] / "manifest.json" for name in regions}
 
-    if crops_dir.exists() and manifest_path.exists():
-        print("Phase 1: Skipping (crops + manifest already exist)")
-        with open(manifest_path) as f:
-            return [tuple(entry) for entry in json.load(f)]
+    # Skip Phase 1 entirely if all manifests exist
+    if all(d.exists() and p.exists()
+           for d, p in zip(crops_dirs.values(), manifest_paths.values())):
+        print("Phase 1: Skipping (all crops + manifests already exist)")
+        manifests = {}
+        for name, mp in manifest_paths.items():
+            with open(mp) as f:
+                manifests[name] = [tuple(e) for e in json.load(f)]
+        return manifests
 
-    crops_dir.mkdir(parents=True, exist_ok=True)
+    for cd in crops_dirs.values():
+        cd.mkdir(parents=True, exist_ok=True)
 
-    frames_dir = None
+    frames_dirs: dict[str, Path] = {}
     if save_frames:
-        frames_dir = output_dir / "_frames"
-        frames_dir.mkdir(exist_ok=True)
-
-    cal = load_calibration(calibration_path)
-    log_region = cal["server_log"]
-
-    bg = load_bg_template()
-    bg_gray = cv2.cvtColor(bg, cv2.COLOR_BGR2GRAY)
+        for name in regions:
+            fd = output_dir / f"_frames_{name}"
+            fd.mkdir(exist_ok=True)
+            frames_dirs[name] = fd
 
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         print(f"Error: cannot open video '{video_path}'")
         sys.exit(1)
 
-    fps = cap.get(cv2.CAP_PROP_FPS)
+    fps          = cap.get(cv2.CAP_PROP_FPS)
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     print(f"Video: {total_frames} frames at {fps:.1f} fps ({total_frames / fps:.1f}s)")
 
     start_frame = int(start * fps)
-    end_frame = int(end * fps) if end is not None else total_frames
+    end_frame   = int(end * fps) if end is not None else total_frames
     if start_frame > 0:
         cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
     print(f"Processing frames {start_frame} to {end_frame} ({start:.0f}s to {end_frame / fps:.0f}s)")
 
-    manifest = []
-    prev_crop_small = None
-    prev_crop_gray = None
+    manifests        = {name: [] for name in regions}
+    prev_crop_smalls = {name: None for name in regions}
+    prev_crop_grays  = {name: None for name in regions}
+    bg_smalls        = {name: None for name in regions}  # lazily downscaled bg per region
+
     frame_number = start_frame
-    t_start = time.time()
+    t_start      = time.time()
 
     print("Phase 1: Scanning for changes...")
     while frame_number < end_frame:
@@ -254,45 +283,65 @@ def extract_frames(
         if not ret:
             break
 
-        crop = crop_region(frame, log_region)
-        crop_small = downscale_gray(crop, diff_scale)
+        for name, region in regions.items():
+            crop       = crop_region(frame, region)
+            crop_small = downscale_gray(crop, diff_scale)
+            bg_gray    = bg_grays.get(name)
 
-        if prev_crop_small is None or frames_differ(crop_small, prev_crop_small, diff_threshold):
-            crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-            h = crop_gray.shape[0]
+            # Subtract background before diff so static UI pixels don't dilute the mean.
+            # This is critical for regions where text is sparse (e.g. yellow local-chat
+            # text whose mean diff over the whole crop stays below the threshold otherwise).
+            if bg_gray is not None:
+                if bg_smalls[name] is None:
+                    bg_smalls[name] = cv2.resize(
+                        bg_gray, (crop_small.shape[1], crop_small.shape[0]),
+                        interpolation=cv2.INTER_AREA)
+                crop_cmp = cv2.absdiff(crop_small, bg_smalls[name])
+                crop_cmp[crop_cmp <= 30] = 0
+            else:
+                crop_cmp = crop_small
 
-            shift = None
-            if prev_crop_gray is not None:
-                shift = find_overlap(prev_crop_gray, crop_gray, bg_gray)
+            differ = frames_differ_fg if bg_gray is not None else frames_differ
+            if prev_crop_smalls[name] is None or differ(crop_cmp, prev_crop_smalls[name], diff_threshold):
+                crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+                h         = crop_gray.shape[0]
 
-            ocr_crop_img = crop[h - shift:, :] if shift is not None else crop
+                shift = None
+                if prev_crop_grays[name] is not None:
+                    shift = find_overlap(prev_crop_grays[name], crop_gray, bg_gray)
 
-            timestamp = format_timestamp(frame_number, fps)
-            crop_path = str(crops_dir / f"{frame_number:06d}.png")
-            cv2.imwrite(crop_path, ocr_crop_img)
-            manifest.append((frame_number, shift, timestamp, crop_path))
+                ocr_crop_img = crop[h - shift:, :] if shift is not None else crop
 
-            if frames_dir is not None:
-                cv2.imwrite(str(frames_dir / f"{frame_number:06d}.png"), crop)
+                timestamp = format_timestamp(frame_number, fps)
+                crop_path = str(crops_dirs[name] / f"{frame_number:06d}.png")
+                cv2.imwrite(crop_path, ocr_crop_img)
+                manifests[name].append((frame_number, shift, timestamp, crop_path))
 
-            prev_crop_gray = crop_gray
+                if name in frames_dirs:
+                    cv2.imwrite(str(frames_dirs[name] / f"{frame_number:06d}.png"), crop)
 
-        prev_crop_small = crop_small
+                prev_crop_grays[name] = crop_gray
+
+            prev_crop_smalls[name] = crop_cmp
+
         frame_number += 1
 
         if frame_number % 3000 == 0:
             elapsed = time.time() - t_start
-            pct = (frame_number - start_frame) / (end_frame - start_frame) * 100
-            print(f"  {pct:.0f}% ({frame_number}/{end_frame}) — {len(manifest)} changes — {elapsed:.1f}s")
+            pct     = (frame_number - start_frame) / (end_frame - start_frame) * 100
+            counts  = ", ".join(f"{n}: {len(manifests[n])}" for n in regions)
+            print(f"  {pct:.0f}% ({frame_number}/{end_frame}) — {counts} — {elapsed:.1f}s")
 
     cap.release()
     elapsed = time.time() - t_start
-    print(f"  Scan complete: {len(manifest)} changes in {elapsed:.1f}s")
+    counts  = ", ".join(f"{n}: {len(manifests[n])}" for n in regions)
+    print(f"  Scan complete: {counts} in {elapsed:.1f}s")
 
-    with open(manifest_path, "w") as f:
-        json.dump(manifest, f)
+    for name, mp in manifest_paths.items():
+        with open(mp, "w") as f:
+            json.dump(manifests[name], f)
 
-    return manifest
+    return manifests
 
 
 # ---------------------------------------------------------------------------
@@ -310,13 +359,13 @@ def ocr_frames(
 
     Returns (manifest, ocr_results) for use by assemble_entries.
     """
-    n_workers = workers or cpu_count()
+    n_workers  = workers or cpu_count()
     total_jobs = len(manifest)
-    print(f"Phase 2: OCR on {total_jobs} crops across {n_workers} workers...")
+    print(f"  OCR on {total_jobs} crops across {n_workers} workers...")
     t_ocr = time.time()
 
     ocr_results = [None] * total_jobs
-    completed = 0
+    completed   = 0
 
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
         futures = {}
@@ -330,8 +379,8 @@ def ocr_frames(
             completed += 1
             if completed % 50 == 0 or completed == total_jobs:
                 elapsed = time.time() - t_ocr
-                rate = completed / elapsed if elapsed > 0 else 0
-                eta = (total_jobs - completed) / rate if rate > 0 else 0
+                rate    = completed / elapsed if elapsed > 0 else 0
+                eta     = (total_jobs - completed) / rate if rate > 0 else 0
                 print(f"  OCR: {completed}/{total_jobs} ({completed * 100 // total_jobs}%) "
                       f"— {elapsed:.0f}s elapsed — ~{eta:.0f}s remaining")
 
@@ -343,10 +392,20 @@ def ocr_frames(
 # Entry point
 # ---------------------------------------------------------------------------
 
+# Map region name → output filename (server_log keeps "log.json" for compat
+# with postprocess.py and analyse.py)
+_OUTPUT_NAMES = {
+    "server_log": "log.json",
+    "local_chat": "local_chat.json",
+}
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Extract Server Log from gameplay video")
+    parser = argparse.ArgumentParser(description="Extract chat logs from gameplay video")
     parser.add_argument("video", help="Path to the video file")
-    parser.add_argument("--calibration", default="calibration.json", help="Calibration file")
+    parser.add_argument("--calibration", default=None,
+                        help="Calibration file (default: output/<video>/calibration.json, "
+                             "then calibration.json)")
     parser.add_argument("--output-dir", default=None,
                         help="Output directory (default: output/<video_name>/)")
     parser.add_argument("--start", type=float, default=0,
@@ -358,31 +417,71 @@ def main():
     parser.add_argument("--diff-threshold", type=float, default=5.0,
                         help="Mean pixel difference threshold to trigger processing (default: 5.0)")
     parser.add_argument("--diff-scale", type=int, default=DIFF_SCALE,
-                        help=f"Downscale factor for frame diff comparison (default: {DIFF_SCALE}; lower = more sensitive but slower)")
+                        help=f"Downscale factor for frame diff comparison "
+                             f"(default: {DIFF_SCALE}; lower = more sensitive but slower)")
     parser.add_argument("--workers", type=int, default=None,
                         help="Number of OCR worker processes (default: cpu_count)")
     parser.add_argument("--save-frames", action="store_true",
-                        help="Also save the full (pre-overlap) crops to _frames/")
+                        help="Also save the full (pre-overlap) crops to _frames_<region>/")
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
     output_dir = Path(args.output_dir) if args.output_dir else Path("output") / video_name
     if args.clean and output_dir.exists():
-        shutil.rmtree(output_dir)
-        print(f"Cleaned {output_dir}")
+        # Remove only the files produced by this script — preserve calibration.json and bg_*.png.
+        for crops_dir in output_dir.glob("_crops_*"):
+            shutil.rmtree(crops_dir)
+        for fname in ("log.json", "local_chat.json"):
+            p = output_dir / fname
+            if p.exists():
+                p.unlink()
+        print(f"Cleaned OCR outputs in {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    # Calibration: explicit flag → per-video _calibration/ folder → root fallback
+    if args.calibration:
+        cal_path = args.calibration
+    elif (output_dir / "_calibration" / "calibration.json").exists():
+        cal_path = str(output_dir / "_calibration" / "calibration.json")
+    else:
+        cal_path = "calibration.json"
+    print(f"Using calibration: {cal_path}")
+    cal = load_calibration(cal_path)
+
+    # Support both old format (server_log only) and new dual-window format
+    regions = {k: cal[k] for k in ("local_chat", "server_log") if k in cal}
+    if not regions:
+        print("Error: calibration must contain at least a 'server_log' region")
+        sys.exit(1)
+
+    # Per-region background templates: prefer per-video bg_<name>.png, fall back to
+    # the global bg_template.png for server_log, None for everything else.
+    global_bg      = load_bg_template()
+    global_bg_gray = cv2.cvtColor(global_bg, cv2.COLOR_BGR2GRAY)
+
+    cal_dir = output_dir / "_calibration"
+    bg_grays: dict[str, "np.ndarray | None"] = {}
+    for name in regions:
+        per_video_bg = cal_dir / f"bg_{name}.png"
+        if per_video_bg.exists():
+            img = cv2.imread(str(per_video_bg))
+            bg_grays[name] = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            print(f"  bg template: {per_video_bg}")
+        elif name == "server_log":
+            bg_grays[name] = global_bg_gray
+        else:
+            bg_grays[name] = None
+
     print("Loading glyphs...")
-    glyphs = prepare_glyphs()
-    bg = load_bg_template()
+    glyphs      = prepare_glyphs()
     word_glyphs = load_word_glyphs()
 
-    t_start = time.time()
-
-    manifest = extract_frames(
+    t_start   = time.time()
+    manifests = extract_frames(
         video_path=args.video,
         output_dir=output_dir,
-        calibration_path=args.calibration,
+        regions=regions,
+        bg_grays=bg_grays,
         start=args.start,
         end=args.end,
         diff_threshold=args.diff_threshold,
@@ -390,24 +489,34 @@ def main():
         save_frames=args.save_frames,
     )
 
-    job_manifest, ocr_results = ocr_frames(
-        manifest=manifest,
-        glyphs=glyphs,
-        bg=bg,
-        word_glyphs=word_glyphs,
-        workers=args.workers,
-    )
+    for name, manifest in manifests.items():
+        print(f"\nPhase 2: {name}")
+        per_video_bg_path = cal_dir / f"bg_{name}.png"
+        if per_video_bg_path.exists():
+            bg_for_ocr = cv2.imread(str(per_video_bg_path))
+        elif name == "server_log":
+            bg_for_ocr = global_bg
+        else:
+            bg_for_ocr = None
+        job_manifest, ocr_results = ocr_frames(
+            manifest=manifest,
+            glyphs=glyphs,
+            bg=bg_for_ocr,
+            word_glyphs=word_glyphs,
+            workers=args.workers,
+        )
 
-    log_entries = assemble_entries(job_manifest, ocr_results)
+        join = (name == "server_log")
+        entries = assemble_entries(job_manifest, ocr_results, join_continuations=join)
 
-    output_path = output_dir / "log.json"
-    with open(output_path, "w") as f:
-        json.dump(log_entries, f, indent=2)
+        out_filename = _OUTPUT_NAMES.get(name, f"{name}.json")
+        out_path     = output_dir / out_filename
+        with open(out_path, "w") as f:
+            json.dump(entries, f, indent=2)
+        print(f"  {len(entries)} entries → {out_path}")
 
     total_elapsed = time.time() - t_start
     print(f"\nDone in {total_elapsed:.1f}s")
-    print(f"{len(log_entries)} log entries from {len(job_manifest)} OCR calls.")
-    print(f"Output saved to {output_path}")
 
 
 if __name__ == "__main__":
