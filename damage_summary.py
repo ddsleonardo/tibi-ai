@@ -77,11 +77,11 @@ def build_damage_table(entries: list[dict]) -> pd.DataFrame:
         frame  = e["frame"]
 
         # Clear rune attribution tracking when moving to a new frame.
-        # Only wipe pending_rune if it hasn't been re-set since the last
-        # attribution (i.e. pending_frame == rune_attributed_frame means
-        # the same rune use was already consumed).
+        # Only wipe pending_rune if it was set before (or at) the last
+        # attributed frame — meaning it's the rune that was already consumed.
+        # If it was set after, a new rune was used and should be kept.
         if rune_attributed_frame is not None and frame != rune_attributed_frame:
-            if pending_frame == rune_attributed_frame:
+            if pending_frame < rune_attributed_frame:
                 pending_rune = None
             rune_attributed_frame = None
 
