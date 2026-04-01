@@ -7,9 +7,11 @@ Usage:
 
 import argparse
 import json
+import bisect
 import re
 import urllib.parse
 import urllib.request
+from collections import defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -32,6 +34,10 @@ DAMAGE_RUNES = {
 }
 
 RUNE_ATTRIBUTION_FRAMES = 9
+SPELL_ATTRIBUTION_FRAMES = 9  # same window as runes; spells fire near-instantly
+
+# exori/exevo spells that deal NO damage — exclude from attribution
+_NON_DAMAGE_SPELLS = {"exori kor", "exori moe"}
 
 RUNE_ELEMENT = {
     "great fireball": "fire",
@@ -149,6 +155,41 @@ def build_damage_df(entries: list[dict]) -> pd.DataFrame:
     # Drop DoT ticks and other negligible hits (≤10 damage) — these are a
     # damage-over-time component unrelated to active combat hits.
     df = df[df["amount"] > 30].reset_index(drop=True)
+    return df
+
+
+def _assign_spell_sources(df: pd.DataFrame, spell_entries: list[dict]) -> pd.DataFrame:
+    """Assign damage spells from spell_log to unassigned 'you' attacks.
+
+    Only considers exevo/exori spells, excluding non-damage ones (_NON_DAMAGE_SPELLS).
+    Matches the nearest spell cast within ±SPELL_ATTRIBUTION_FRAMES of the attack frame.
+    Only fills rows where player=='you' and source is currently unset.
+    """
+    spell_by_frame: dict[int, list[str]] = defaultdict(list)
+    for e in spell_entries:
+        spell = e.get("spell", "").lower().strip()
+        if spell in _NON_DAMAGE_SPELLS:
+            continue
+        if spell.startswith("exevo") or spell.startswith("exori"):
+            spell_by_frame[e["frame"]].append(spell)
+
+    if not spell_by_frame:
+        return df
+
+    sorted_frames = sorted(spell_by_frame)
+
+    def _nearest(frame: int) -> str | None:
+        lo = bisect.bisect_left(sorted_frames, frame - SPELL_ATTRIBUTION_FRAMES)
+        hi = bisect.bisect_right(sorted_frames, frame + SPELL_ATTRIBUTION_FRAMES)
+        candidates = sorted_frames[lo:hi]
+        if not candidates:
+            return None
+        nearest = min(candidates, key=lambda f: abs(f - frame))
+        return spell_by_frame[nearest][0]
+
+    mask = (df["player"] == "you") & (df["source"].isna())
+    df = df.copy()
+    df.loc[mask, "source"] = df.loc[mask, "frame"].apply(_nearest)
     return df
 
 
@@ -849,6 +890,16 @@ def main():
     if df.empty:
         print("No damage entries found.")
         return
+
+    # ── Spell attribution ──
+    spell_path = output_dir / "spell_log.json"
+    if spell_path.exists():
+        with open(spell_path) as f:
+            spell_entries = json.load(f)
+        before = df["source"].isna().sum()
+        df = _assign_spell_sources(df, spell_entries)
+        after = df["source"].isna().sum()
+        print(f"Spell attribution: {before - after} attacks assigned, {after} still unassigned")
 
     df_norm = _normalise_players(df)
 
