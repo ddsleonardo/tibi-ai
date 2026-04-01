@@ -270,11 +270,14 @@ def _parse_spell_bonuses(text: str) -> dict[str, float]:
 
 def _fmt_modifiers(mods: dict) -> str:
     """Return a compact human-readable summary of modifiers."""
+    def _pct(val: float) -> str:
+        return f"{(val - 1) * 100:g}%"
+
     lines = [
-        f"  crit_damage:     {mods['crit_damage']}",
-        f"  crit_chance:     {mods['crit_chance']}",
-        f"  bounty_talisman: {mods.get('bounty_talisman') or '(not set)'}",
-        f"  prey_damage:     {mods['prey_damage']}",
+        f"  crit_damage:     {_pct(mods['crit_damage'])}",
+        f"  crit_chance:     {_pct(mods['crit_chance'])}",
+        f"  bounty_talisman: {_pct(mods['bounty_talisman']) if mods.get('bounty_talisman') else '(not set)'}",
+        f"  prey_damage:     {_pct(mods['prey_damage'])}",
     ]
     r = mods.get("refined", {})
     def _fmt_elem(d: dict) -> str:
@@ -301,15 +304,16 @@ def _collect_modifiers(existing: dict | None = None) -> dict:
     r = e.get("refined", {})
 
     def _ask(prompt: str, default: float | None) -> float | None:
-        shown = str(default) if default is not None else "skip"
-        raw = input(f"  {prompt} [{shown}]: ").strip()
-        return _parse_float(raw, default)
+        pct_default = f"{(default - 1) * 100:g}" if default is not None else "skip"
+        raw = input(f"  {prompt} (%) [{pct_default}]: ").strip()
+        pct = _parse_float(raw, (default - 1) * 100 if default is not None else None)
+        return pct / 100 + 1 if pct is not None else None
 
     print("\n=== Basic modifiers ===")
-    crit_damage     = _ask("Critical damage multiplier",  e.get("crit_damage",    1.5))
-    crit_chance     = _ask("Critical chance multiplier",  e.get("crit_chance",    1.1))
-    bounty_talisman = _ask("Bounty talisman multiplier",  e.get("bounty_talisman"))
-    prey_damage     = _ask("Prey damage multiplier",      e.get("prey_damage",    1.25))
+    crit_damage     = _ask("Critical damage bonus",  e.get("crit_damage",    1.5))
+    crit_chance     = _ask("Critical chance bonus",  e.get("crit_chance",    1.1))
+    bounty_talisman = _ask("Bounty talisman bonus",  e.get("bounty_talisman"))
+    prey_damage     = _ask("Prey damage bonus",      e.get("prey_damage",    1.25))
 
     print(f"\n=== Refined modifiers (% bonus over base, {_ELEM_CODE_DISPLAY}) ===")
     ans = input("  Set refined modifiers? [y/N]: ").strip().lower()
