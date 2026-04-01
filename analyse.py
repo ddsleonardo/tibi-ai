@@ -33,7 +33,7 @@ DAMAGE_RUNES = {
     "energy bomb",
 }
 
-RUNE_ATTRIBUTION_FRAMES = 9
+RUNE_ATTRIBUTION_FRAMES = 12  # rune item_use to damage can span ~11 frames observed
 SPELL_ATTRIBUTION_FRAMES = 9  # same window as runes; spells fire near-instantly
 
 # exori/exevo spells that deal NO damage — exclude from attribution
