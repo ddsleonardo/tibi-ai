@@ -114,12 +114,78 @@ def _match_to_creatures(canonical_names: set[str], creature_db: list[str]) -> di
     return matches
 
 
+_CHAT_NAME_RE = re.compile(r'^\d{2}:\d{2}:\d{2} (.+?) \[\d+\]: ')
+
+
 def _load_entity_map(path: Path) -> dict:
     """Load saved entity classifications from disk."""
     if path.exists():
         with open(path) as f:
             return json.load(f)
     return {}
+
+
+def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
+    """Extract player names from local_chat entries and pre-classify them.
+
+    Players are identified by the 'Name [level]: message' format in local chat.
+    The most frequent speaker is likely the recording character — user is asked
+    to confirm. Result stored in entity_map under '_you' key.
+
+    Skips everything if entity_map already has a '_you' entry.
+    """
+    entity_map = _load_entity_map(entity_map_path)
+    if "_you" in entity_map:
+        return
+
+    # Count raw (un-normalised) names from local_chat
+    raw_counts: Counter = Counter()
+    for e in raw_entries:
+        if e.get("source") != "local_chat":
+            continue
+        m = _CHAT_NAME_RE.match(e.get("text", ""))
+        if m:
+            raw_counts[m.group(1)] += 1
+
+    if not raw_counts:
+        return
+
+    # Normalise names and group OCR variants → canonical names with total counts
+    norm_counts: Counter = Counter()
+    for raw, c in raw_counts.items():
+        norm_counts[_normalize_name(raw)] += c
+
+    all_norm = list(norm_counts.keys())
+    variant_map = _group_similar_names(all_norm)
+    canonical_counts: Counter = Counter()
+    for norm, canon in variant_map.items():
+        canonical_counts[canon] += norm_counts[norm]
+
+    print(f"\nLocal chat players found: {', '.join(f'{n} ({c}x)' for n, c in canonical_counts.most_common())}")
+
+    # Classify all as players (keys are already normalised, matching _resolve_entities lookup)
+    for canon in canonical_counts:
+        entity_map[canon] = "player"
+
+    # Most frequent speaker is probably the recording character — confirm with user
+    most_frequent, count = canonical_counts.most_common(1)[0]
+    while True:
+        answer = input(f"\nMost frequent local chat speaker: '{most_frequent}' ({count} msgs). "
+                       f"Is this your character? [Enter=yes / type correct name]: ").strip()
+        if answer == "":
+            entity_map["_you"] = most_frequent
+            break
+        else:
+            you_norm = _normalize_name(answer)
+            entity_map["_you"] = you_norm
+            entity_map[you_norm] = "player"
+            if you_norm != most_frequent:
+                entity_map[f"_name:{most_frequent}"] = answer
+            break
+
+    with open(entity_map_path, "w") as f:
+        json.dump(entity_map, f, indent=2)
+    print(f"  Your character: {entity_map['_you']}")
 
 
 def _resolve_entities(clean_entries: list, entity_map_path: Path) -> list:
@@ -351,6 +417,10 @@ def main():
         else:
             print(f"Skipping {filename} (not found)")
 
+    # Pre-classify players found in local chat (before TibiaWiki lookup)
+    entity_map_path = output_dir / "entity_map.json"
+    _seed_players_from_chat(entries, entity_map_path)
+
     total = len(entries)
     print(f"Classifying {total} entries across {cpu_count()} cores...")
 
@@ -377,7 +447,6 @@ def main():
             rejected_entries.append(r)
 
     # Entity resolution
-    entity_map_path = output_dir / "entity_map.json"
     clean_entries = _resolve_entities(clean_entries, entity_map_path)
 
     # Count types after resolution
