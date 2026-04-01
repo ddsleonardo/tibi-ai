@@ -24,7 +24,7 @@ def _classify_entry(item: dict) -> dict:
     """Classify a single entry. Returns dict with 'matched' key."""
     result = match_line(item["text"])
     base = {
-        "source": item.get("source", "server_log"),
+        "log_source": item.get("log_source", "server_log"),
         "timestamp": item["timestamp"],
         "frame": item["frame"],
         "line": item.get("line", 0),
@@ -141,7 +141,7 @@ def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
     # Count raw (un-normalised) names from local_chat
     raw_counts: Counter = Counter()
     for e in raw_entries:
-        if e.get("source") != "local_chat":
+        if e.get("log_source") != "local_chat":
             continue
         m = _CHAT_NAME_RE.match(e.get("text", ""))
         if m:
@@ -411,7 +411,7 @@ def main():
         if p.exists():
             with open(p) as f:
                 for e in json.load(f):
-                    e["source"] = source_name
+                    e["log_source"] = source_name
                     entries.append(e)
             print(f"Loaded {filename} ({source_name})")
         else:
@@ -470,10 +470,10 @@ def main():
     print(f"Matched: {len(clean_entries)} | Rejected: {len(rejected_entries)}")
 
     # Per-source breakdown
-    all_sources = sorted({e.get("source", "server_log") for e in clean_entries + rejected_entries})
+    all_sources = sorted({e.get("log_source", "server_log") for e in clean_entries + rejected_entries})
     for src in all_sources:
-        n_clean = sum(1 for e in clean_entries if e.get("source") == src)
-        n_rej   = sum(1 for e in rejected_entries if e.get("source") == src)
+        n_clean = sum(1 for e in clean_entries if e.get("log_source") == src)
+        n_rej   = sum(1 for e in rejected_entries if e.get("log_source") == src)
         print(f"  {src}: {n_clean} matched, {n_rej} rejected")
 
     print()
