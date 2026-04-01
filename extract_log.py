@@ -218,6 +218,7 @@ def extract_frames(
     start: float = 0,
     end: float | None = None,
     diff_threshold: float = 5.0,
+    diff_thresholds: "dict[str, float] | None" = None,
     diff_scale: int = DIFF_SCALE,
     save_frames: bool = False,
 ) -> dict[str, list[tuple]]:
@@ -301,8 +302,9 @@ def extract_frames(
             else:
                 crop_cmp = crop_small
 
+            region_threshold = (diff_thresholds or {}).get(name, diff_threshold)
             differ = frames_differ_fg if bg_gray is not None else frames_differ
-            if prev_crop_smalls[name] is None or differ(crop_cmp, prev_crop_smalls[name], diff_threshold):
+            if prev_crop_smalls[name] is None or differ(crop_cmp, prev_crop_smalls[name], region_threshold):
                 crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
                 h         = crop_gray.shape[0]
 
@@ -485,6 +487,7 @@ def main():
         start=args.start,
         end=args.end,
         diff_threshold=args.diff_threshold,
+        diff_thresholds={"local_chat": 3.5},
         diff_scale=args.diff_scale,
         save_frames=args.save_frames,
     )
