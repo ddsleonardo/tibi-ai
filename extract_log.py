@@ -395,7 +395,7 @@ def ocr_frames(
 # Map region name → output filename (server_log keeps "log.json" for compat
 # with postprocess.py and analyse.py)
 _OUTPUT_NAMES = {
-    "server_log": "log.json",
+    "server_log": "server_log.json",
     "local_chat": "local_chat.json",
 }
 
@@ -431,7 +431,7 @@ def main():
         # Remove only the files produced by this script — preserve calibration.json and bg_*.png.
         for crops_dir in output_dir.glob("_crops_*"):
             shutil.rmtree(crops_dir)
-        for fname in ("log.json", "local_chat.json"):
+        for fname in ("server_log.json", "local_chat.json"):
             p = output_dir / fname
             if p.exists():
                 p.unlink()

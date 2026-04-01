@@ -841,7 +841,7 @@ def main():
     video_name = Path(args.video).stem
     output_dir = Path(args.output_dir) if args.output_dir else Path("output") / video_name
 
-    with open(output_dir / "clean_log.json") as f:
+    with open(output_dir / "battle_log.json") as f:
         entries = json.load(f)
 
     # ── Damage DataFrame ──

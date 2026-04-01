@@ -417,7 +417,7 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Load all available log sources and tag each entry with its source
-    _SOURCES = [("log.json", "server_log"), ("local_chat.json", "local_chat")]
+    _SOURCES = [("server_log.json", "server_log"), ("local_chat.json", "local_chat")]
     entries = []
     for filename, source_name in _SOURCES:
         p = output_dir / filename
