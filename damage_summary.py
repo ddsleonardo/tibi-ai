@@ -404,21 +404,30 @@ def _fetch_resistances(creatures: set[str]) -> dict[str, dict[str, float]]:
 
 
 def _effective_crit_damage(source: str | None, element: str | None, mods: dict) -> float:
-    """Resolve crit damage multiplier: per-spell > all-runes > per-element > default."""
+    """Return the effective crit damage multiplier for this hit.
+
+    Refined bonuses are additive to the base (e.g. base 50% + 10% rune bonus = 1.6).
+    All applicable bonuses stack: per-spell/all-runes + per-element both apply.
+    Crit × prey × bounty are then multiplied together in _add_true_damage.
+    """
     base    = mods.get("crit_damage", 1.5)
     refined = mods.get("refined", {})
-    bonus: float | None = None
+    total_bonus = 0.0
 
     if source:
         if source not in DAMAGE_RUNES:
-            bonus = refined.get("crit_damage_by_spell", {}).get(source)
+            b = refined.get("crit_damage_by_spell", {}).get(source)
         else:
-            bonus = refined.get("crit_damage_all_runes")
+            b = refined.get("crit_damage_all_runes")
+        if b is not None:
+            total_bonus += b / 100
 
-    if bonus is None and element:
-        bonus = refined.get("crit_damage_by_element", {}).get(element)
+    if element:
+        b = refined.get("crit_damage_by_element", {}).get(element)
+        if b is not None:
+            total_bonus += b / 100
 
-    return base * (1 + bonus / 100) if bonus is not None else base
+    return base + total_bonus
 
 
 def _add_true_damage(
