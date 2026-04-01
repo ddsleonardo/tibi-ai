@@ -24,6 +24,7 @@ def _classify_entry(item: dict) -> dict:
     """Classify a single entry. Returns dict with 'matched' key."""
     result = match_line(item["text"])
     base = {
+        "source": item.get("source", "server_log"),
         "timestamp": item["timestamp"],
         "frame": item["frame"],
         "line": item.get("line", 0),
@@ -198,20 +199,29 @@ def _resolve_entities(clean_entries: list, entity_map_path: Path) -> list:
         # Ask user about unmatched plausible names
         if plausible:
             print(f"\n{len(plausible)} unmatched entities. These are likely players.")
-            print("Confirm each as [p]layer, or [c]reature if wrong:")
-            print("  (press Enter to accept player)\n")
+            print("Confirm each as [p]layer or [c]reature.")
+            print("  Enter         → player")
+            print("  c             → creature (keep OCR name)")
+            print("  c <real name> → creature with corrected name\n")
             for name in sorted(plausible):
                 count = sum(name_counts[v] for v, c in variant_map.items() if c == name)
                 while True:
-                    answer = input(f"  '{name}' ({count}x) — [p]layer / [c]reature? ").strip().lower()
-                    if answer in ("", "p", "player"):
+                    answer = input(f"  '{name}' ({count}x) — [p]layer / [c]reature? ").strip()
+                    low = answer.lower()
+                    if low in ("", "p", "player"):
                         entity_map[name] = "player"
                         break
-                    elif answer in ("c", "creature"):
+                    elif low == "c" or low == "creature":
                         entity_map[name] = "creature"
                         break
+                    elif low.startswith("c "):
+                        corrected = answer[2:].strip()
+                        entity_map[name] = "creature"
+                        entity_map[f"_name:{name}"] = corrected
+                        print(f"    → creature: {corrected}")
+                        break
                     else:
-                        print("    Please enter 'p' or 'c' (or Enter for player)")
+                        print("    Please enter 'p', 'c', or 'c <correct name>'")
 
     # Save entity map
     with open(entity_map_path, "w") as f:
@@ -327,9 +337,19 @@ def main():
     output_dir = Path(args.output_dir) if args.output_dir else Path("output") / video_name
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    input_path = output_dir / "log.json"
-    with open(input_path) as f:
-        entries = json.load(f)
+    # Load all available log sources and tag each entry with its source
+    _SOURCES = [("log.json", "server_log"), ("local_chat.json", "local_chat")]
+    entries = []
+    for filename, source_name in _SOURCES:
+        p = output_dir / filename
+        if p.exists():
+            with open(p) as f:
+                for e in json.load(f):
+                    e["source"] = source_name
+                    entries.append(e)
+            print(f"Loaded {filename} ({source_name})")
+        else:
+            print(f"Skipping {filename} (not found)")
 
     total = len(entries)
     print(f"Classifying {total} entries across {cpu_count()} cores...")
@@ -379,6 +399,14 @@ def main():
     elapsed = time.time() - t0
     print(f"\nOriginal: {total} entries")
     print(f"Matched: {len(clean_entries)} | Rejected: {len(rejected_entries)}")
+
+    # Per-source breakdown
+    all_sources = sorted({e.get("source", "server_log") for e in clean_entries + rejected_entries})
+    for src in all_sources:
+        n_clean = sum(1 for e in clean_entries if e.get("source") == src)
+        n_rej   = sum(1 for e in rejected_entries if e.get("source") == src)
+        print(f"  {src}: {n_clean} matched, {n_rej} rejected")
+
     print()
     print("By type:")
     for t, c in sorted(type_counts.items(), key=lambda x: -x[1]):
