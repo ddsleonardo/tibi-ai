@@ -1,0 +1,1402 @@
+[
+  {
+    "name": "Enchant Party",
+    "words": "utori mas sio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Conjure Piercing Bolt",
+    "words": "exevo con grav",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Animate Dead",
+    "words": "adana mort",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Chill Out",
+    "words": "exevo infir frigo hur",
+    "element": "Ice",
+    "basepower": 10,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Energy Wave",
+    "words": "exevo vis hur",
+    "element": "Energy",
+    "basepower": 150,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Summon Creature",
+    "words": "utevo res \"creature name\"",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Bruise Bane",
+    "words": "exura infir ico",
+    "element": null,
+    "basepower": 40,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Swift Foot",
+    "words": "utamo tempo san",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Chained Penance",
+    "words": "exori med pug",
+    "element": null,
+    "basepower": 70,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Double Jab",
+    "words": "exori pug",
+    "element": null,
+    "basepower": 40,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Enlighten Party",
+    "words": "utevo mas sio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Summon Knight Familiar",
+    "words": "utevo gran res eq",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Terra Wave",
+    "words": "exevo tera hur",
+    "element": "Earth",
+    "basepower": 120,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Lesser Front Sweep",
+    "words": "exori infir min",
+    "element": "Physical",
+    "basepower": 14,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Poison Field",
+    "words": "adevo grav pox",
+    "element": "Earth",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Divine Healing",
+    "words": "exura san",
+    "element": null,
+    "basepower": 250,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Avatar of Steel",
+    "words": "uteta res eq",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Avalanche",
+    "words": "adori mas frigo",
+    "element": "Ice",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Stalagmite",
+    "words": "adori tera",
+    "element": "Earth",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Cure Poison",
+    "words": "exana pox",
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Eternal Winter",
+    "words": "exevo gran mas frigo",
+    "element": "Ice",
+    "basepower": 200,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Lesser Mystic Repulse",
+    "words": "exori infir amp pug",
+    "element": null,
+    "basepower": 25,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Enchant Staff",
+    "words": "exeta vis",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Poison Bomb",
+    "words": "adevo mas pox",
+    "element": "Earth",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Holy Missile",
+    "words": "adori san",
+    "element": "Holy",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Mystic Repulse",
+    "words": "exori amp pug",
+    "element": null,
+    "basepower": 72,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Chameleon",
+    "words": "adevo ina",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Energy Bomb",
+    "words": "adevo mas vis",
+    "element": "Energy",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Haste",
+    "words": "utani hur",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Executioner's Throw",
+    "words": "exori amp kor",
+    "element": "Physical",
+    "basepower": 60,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Broadcast",
+    "words": "exisa mas \"message\"",
+    "element": null,
+    "basepower": null,
+    "subclass": null
+  },
+  {
+    "name": "Mass Healing",
+    "words": "exura gran mas res",
+    "element": null,
+    "basepower": 200,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Inflict Wound",
+    "words": "utori kor",
+    "element": "Physical",
+    "basepower": 90,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Magic Shield",
+    "words": "utamo vita",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Summon Druid Familiar",
+    "words": "utevo gran res dru",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Divine Empowerment",
+    "words": "utevo grav san",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Rage of the Skies",
+    "words": "exevo gran mas vis",
+    "element": "Energy",
+    "basepower": 200,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Hell's Core",
+    "words": "exevo gran mas flam",
+    "element": "Fire",
+    "basepower": 250,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Avatar of Light",
+    "words": "uteta res sac",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Magic Patch",
+    "words": "exura infir",
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Sap Strength",
+    "words": "exori kor",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Conjure Wand of Darkness",
+    "words": "exevo gran mort",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Magic Wall",
+    "words": "adevo grav tera",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Arrow Call",
+    "words": "exevo infir con",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Icicle",
+    "words": "adori frigo",
+    "element": "Ice",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Mentor Other",
+    "words": "uteta tio \"name\"",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Undead Legion",
+    "words": "exana mas mort",
+    "element": null,
+    "basepower": null,
+    "subclass": "Summon"
+  },
+  {
+    "name": "Fire Wave",
+    "words": "exevo flam hur",
+    "element": "Fire",
+    "basepower": 40,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Groundshaker",
+    "words": "exori mas",
+    "element": "Physical",
+    "basepower": 32,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Conjure Poisoned Arrow",
+    "words": "exevo con pox",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Find Person",
+    "words": "exiva \"name\"",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Conjure Bolt",
+    "words": "exevo con mort",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Mass Spirit Mend",
+    "words": "exura mas nia",
+    "element": null,
+    "basepower": 90,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Physical Strike",
+    "words": "exori moe ico",
+    "element": "Physical",
+    "basepower": 50,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Front Sweep",
+    "words": "exori min",
+    "element": "Physical",
+    "basepower": 72,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Restoration",
+    "words": "exura max vita",
+    "element": null,
+    "basepower": 375,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Light",
+    "words": "utevo lux",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Fire Bomb",
+    "words": "adevo mas flam",
+    "element": "Fire",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Apprentice's Strike",
+    "words": "exori min flam",
+    "element": "Fire",
+    "basepower": 15,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Great Energy Beam",
+    "words": "exevo gran vis lux",
+    "element": "Energy",
+    "basepower": 170,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Levitate",
+    "words": "exani hur up<br />exani hur down",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Terra Burst",
+    "words": "exevo ulus tera",
+    "element": "earth",
+    "basepower": 115,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Practise Fire Wave",
+    "words": "exevo dis flam hur",
+    "element": "Fire",
+    "basepower": 30,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Cancel Magic Shield",
+    "words": "exana vita",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Conjure Explosive Arrow",
+    "words": "exevo con flam",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Thunderstorm",
+    "words": "adori mas vis",
+    "element": "Energy",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Scorch",
+    "words": "exevo infir flam hur",
+    "element": "Fire",
+    "basepower": 10,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Gift of Life",
+    "words": null,
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Ultimate Healing",
+    "words": "exura vita",
+    "element": null,
+    "basepower": 250,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Avatar of Storm",
+    "words": "uteta res ven",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Energy Strike",
+    "words": "exori vis",
+    "element": "Energy",
+    "basepower": 45,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Energy Field",
+    "words": "adevo grav vis",
+    "element": "Energy",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Berserk",
+    "words": "exori",
+    "element": "Physical",
+    "basepower": 44,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Cure Curse",
+    "words": "exana mort",
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Food (Spell)",
+    "words": "exevo pan",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Annihilation",
+    "words": "exori gran ico",
+    "element": "Physical",
+    "basepower": 125,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Ethereal Spear",
+    "words": "exori con",
+    "element": "Physical",
+    "basepower": 25,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Conjure Royal Star",
+    "words": "exevo gran con grav",
+    "element": null,
+    "basepower": null,
+    "subclass": "Conjure"
+  },
+  {
+    "name": "Convince Creature",
+    "words": "adeta sio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Avatar of Balance",
+    "words": "uteta res tio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Heal Party",
+    "words": "utura mas sio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Envenom",
+    "words": "utori pox",
+    "element": "Earth",
+    "basepower": 350,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Charge",
+    "words": "utani tempo hur",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Conjure Spectral Bolt",
+    "words": "exevo gran con vis",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Buzz",
+    "words": "exori infir vis",
+    "element": "Energy",
+    "basepower": 15,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Fair Wound Cleansing",
+    "words": "exura med ico",
+    "element": null,
+    "basepower": 450,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Strong Terra Strike",
+    "words": "exori gran tera",
+    "element": "Earth",
+    "basepower": 90,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Divine Grenade",
+    "words": "exevo tempo mas san",
+    "element": "Holy",
+    "basepower": 190,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Mud Attack",
+    "words": "exori infir tera",
+    "element": "Earth",
+    "basepower": 15,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Swift Jab",
+    "words": "exori infir pug",
+    "element": null,
+    "basepower": 12,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Avatar of Nature",
+    "words": "uteta res dru",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Intense Wound Cleansing",
+    "words": "exura gran ico",
+    "element": null,
+    "basepower": 2000,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Conjure Diamond Arrow",
+    "words": "exevo gran con hur",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Lightning",
+    "words": "exori amp vis",
+    "element": "Energy",
+    "basepower": 70,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Electrify",
+    "words": "utori vis",
+    "element": "Energy",
+    "basepower": 120,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Spirit Mend",
+    "words": "exura gran tio",
+    "element": null,
+    "basepower": 220,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Great Fire Wave",
+    "words": "exevo gran flam hur",
+    "element": "Fire",
+    "basepower": 100,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Focus Harmony",
+    "words": "utevo nia",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Protect Party",
+    "words": "utamo mas sio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Fierce Berserk",
+    "words": "exori gran",
+    "element": "Physical",
+    "basepower": 92,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Tiger Clash",
+    "words": "exori infir nia",
+    "element": null,
+    "basepower": 15,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Summon Monk Familiar",
+    "words": "utevo gran res tio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Terra Strike",
+    "words": "exori tera",
+    "element": "Earth",
+    "basepower": 45,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Force Strike",
+    "words": "exori mort",
+    "element": "Physical",
+    "basepower": null,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Virtue Healing",
+    "words": null,
+    "element": null,
+    "basepower": 10,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Ultimate Flame Strike",
+    "words": "exori max flam",
+    "element": "Fire",
+    "basepower": 150,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Strong Ice Wave",
+    "words": "exevo gran frigo hur",
+    "element": "Ice",
+    "basepower": 150,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Fireball",
+    "words": "adori flam",
+    "element": "Fire",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Practise Healing",
+    "words": "exura dis",
+    "element": null,
+    "basepower": 20,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Forceful Uppercut",
+    "words": "exori gran pug",
+    "element": null,
+    "basepower": 130,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Expose Weakness",
+    "words": "exori moe",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Chivalrous Challenge",
+    "words": "exeta amp res",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Great Fireball",
+    "words": "adori mas flam",
+    "element": "Fire",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Poison Wall",
+    "words": "adevo mas grav pox",
+    "element": "Earth",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Spiritual Outburst",
+    "words": "exori gran mas nia",
+    "element": null,
+    "basepower": 42,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Blood Rage",
+    "words": "utito tempo",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Cure Bleeding",
+    "words": "exana kor",
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Magic Rope",
+    "words": "exani tera",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Balanced Brawl",
+    "words": "exori mas res",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Strong Energy Strike",
+    "words": "exori gran vis",
+    "element": "Energy",
+    "basepower": 90,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Wrath of Nature",
+    "words": "exevo gran mas tera",
+    "element": "Earth",
+    "basepower": 150,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Ice Wave",
+    "words": "exevo frigo hur",
+    "element": "Ice",
+    "basepower": 35,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Conjure Arrow",
+    "words": "exevo con",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Restore Balance",
+    "words": "exura tio sio \"name\"",
+    "element": null,
+    "basepower": 425,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Energy Beam",
+    "words": "exevo vis lux",
+    "element": "Energy",
+    "basepower": 60,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Lesser Ethereal Spear",
+    "words": "exori infir con",
+    "element": "Physical",
+    "basepower": 9,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Paralyse",
+    "words": "adana ani",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Heal Friend",
+    "words": "exura sio \"name\"",
+    "element": null,
+    "basepower": 260,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Divine Caldera",
+    "words": "exevo mas san",
+    "element": "Holy",
+    "basepower": 140,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Enchant Spear",
+    "words": "exeta con",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Great Light",
+    "words": "utevo gran lux",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Intense Healing Rune",
+    "words": "adura gran",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Summon Sorcerer Familiar",
+    "words": "utevo gran res ven",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Great Death Beam",
+    "words": "exevo max mort",
+    "element": "Death",
+    "basepower": 170,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Sudden Death",
+    "words": "adori gran mort",
+    "element": "Death",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Heavy Magic Missile",
+    "words": "adori vis",
+    "element": "Energy",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Ultimate Energy Strike",
+    "words": "exori max vis",
+    "element": "Energy",
+    "basepower": 150,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Challenge",
+    "words": "exeta res",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Whirlwind Throw",
+    "words": "exori hur",
+    "element": "Physical",
+    "basepower": null,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Virtue of Harmony",
+    "words": "utori virtu",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Light Magic Missile",
+    "words": "adori min vis",
+    "element": "Energy",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Soulfire",
+    "words": "adevo res flam",
+    "element": "Fire",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Ultimate Terra Strike",
+    "words": "exori max tera",
+    "element": "Earth",
+    "basepower": 150,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Creature Illusion",
+    "words": "utevo res ina \"creature\"",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Flurry of Blows",
+    "words": "exori mas pug",
+    "element": null,
+    "basepower": 55,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Conjure Power Bolt",
+    "words": "exevo con vis",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Stone Shower",
+    "words": "adori mas tera",
+    "element": "Earth",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Ice Strike",
+    "words": "exori frigo",
+    "element": "Ice",
+    "basepower": 45,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Destroy Field",
+    "words": "adito grav",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Holy Flash",
+    "words": "utori san",
+    "element": "Holy",
+    "basepower": 200,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Find Fiend",
+    "words": "exiva moe res",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Strong Ethereal Spear",
+    "words": "exori gran con",
+    "element": "Physical",
+    "basepower": 38,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Nature's Embrace",
+    "words": "exura gran sio \"name\"",
+    "element": null,
+    "basepower": 650,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Fire Field",
+    "words": "adevo grav flam",
+    "element": "Fire",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Practise Magic Missile",
+    "words": "adori dis min vis",
+    "element": "Energy",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Strong Haste",
+    "words": "utani gran hur",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Second Wind",
+    "words": null,
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Sharpshooter",
+    "words": "utito tempo san",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Ultimate Explosion",
+    "words": "exevo gran mas vis",
+    "element": "Physical",
+    "basepower": null,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Recovery",
+    "words": "utura",
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Cure Electrification",
+    "words": "exana vis",
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Divine Dazzle",
+    "words": "exana amp res",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Curse",
+    "words": "utori mort",
+    "element": "Death",
+    "basepower": 120,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Strong Ice Strike",
+    "words": "exori gran frigo",
+    "element": "Ice",
+    "basepower": 90,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Intense Healing",
+    "words": "exura gran",
+    "element": null,
+    "basepower": 120,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Ultimate Ice Strike",
+    "words": "exori max frigo",
+    "element": "Ice",
+    "basepower": 150,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Invisible",
+    "words": "utana vid",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Flame Strike",
+    "words": "exori flam",
+    "element": "Fire",
+    "basepower": 45,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Death Strike",
+    "words": "exori mort",
+    "element": "Death",
+    "basepower": 45,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Explosion",
+    "words": "adevo mas hur",
+    "element": "Physical",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Devastating Knockout",
+    "words": "exori gran nia",
+    "element": null,
+    "basepower": 62,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Brutal Strike",
+    "words": "exori ico",
+    "element": "Physical",
+    "basepower": 39,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Conjure Sniper Arrow",
+    "words": "exevo con hur",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Train Party",
+    "words": "utito mas sio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Fire Wall",
+    "words": "adevo mas grav flam",
+    "element": "Fire",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Poison Storm",
+    "words": "exevo gran mas pox",
+    "element": "Earth",
+    "basepower": null,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Divine Missile",
+    "words": "exori san",
+    "element": "Holy",
+    "basepower": 60,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Strong Flame Strike",
+    "words": "exori gran flam",
+    "element": "Fire",
+    "basepower": 90,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Wound Cleansing",
+    "words": "exura ico",
+    "element": null,
+    "basepower": 150,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Cancel Invisibility",
+    "words": "exana ina",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Virtue of Justice",
+    "words": "utito virtu",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Ultimate Light",
+    "words": "utevo vis lux",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Wild Growth",
+    "words": "adevo grav vita",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Greater Tiger Clash",
+    "words": "exori nia",
+    "element": null,
+    "basepower": 44,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Virtue of Sustain",
+    "words": "utura tio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Focus Serenity",
+    "words": "utamo tio",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Light Healing",
+    "words": "exura",
+    "element": null,
+    "basepower": 40,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Disintegrate",
+    "words": "adito tera",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Ignite",
+    "words": "utori flam",
+    "element": "Fire",
+    "basepower": 120,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Cure Burning",
+    "words": "exana flam",
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Energy Wall",
+    "words": "adevo mas grav vis",
+    "element": "Energy",
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Sweeping Takedown",
+    "words": "exori mas nia",
+    "element": null,
+    "basepower": 48,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Intense Recovery",
+    "words": "utura gran",
+    "element": null,
+    "basepower": null,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Ice Burst",
+    "words": "exevo ulus frigo",
+    "element": "Ice",
+    "basepower": 115,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Summon Paladin Familiar",
+    "words": "utevo gran res sac",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Cure Poison Rune",
+    "words": "adana pox",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Salvation",
+    "words": "exura gran san",
+    "element": null,
+    "basepower": 400,
+    "subclass": "Healing"
+  },
+  {
+    "name": "Ultimate Healing Rune",
+    "words": "adura vita",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  },
+  {
+    "name": "Greater Flurry of Blows",
+    "words": "exori gran mas pug",
+    "element": null,
+    "basepower": 86,
+    "subclass": "Attack"
+  },
+  {
+    "name": "Protector",
+    "words": "utamo tempo",
+    "element": null,
+    "basepower": null,
+    "subclass": "Support"
+  }
+]
