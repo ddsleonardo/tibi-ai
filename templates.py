@@ -222,7 +222,7 @@ def _strip_bonus(body: str) -> tuple[str, str | None]:
 #   - "… attack by [UPPER]"     → named player is the attacker
 # ---------------------------------------------------------------------------
 
-_INT_FIELDS = {"amount", "count", "from_level", "to_level"}
+_INT_FIELDS = {"amount", "count", "from_level", "to_level", "level"}
 
 _TEMPLATES: list[tuple[str, re.Pattern, dict]] = [
 
@@ -359,6 +359,13 @@ _TEMPLATES: list[tuple[str, re.Pattern, dict]] = [
 
     ("level_up",
      re.compile(r'^You advanced from Level (?P<from_level>\d+) to Level (?P<to_level>\d+)\.$'),
+     {}),
+
+    # ── Local chat spell casts ─────────────────────────────────────────────
+
+    # "The Trooper [529]: exori gran"
+    ("spell_cast",
+     re.compile(r'^(?P<player>.+?) \[(?P<level>\d+)\]: (?P<spell>.+?)\.$'),
      {}),
 ]
 

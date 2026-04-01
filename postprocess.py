@@ -19,6 +19,18 @@ from templates import match_line
 
 TIBIAWIKI_CREATURES_URL = "https://tibiawiki.dev/api/creatures"
 
+# ---------------------------------------------------------------------------
+# Output routing
+# ---------------------------------------------------------------------------
+# Maps entry type → output filename. Unrouted matched entries go to the
+# default. Add new categories here as the pipeline grows (loot_log, etc.).
+
+_OUTPUT_ROUTING: dict[str, str] = {
+    "spell_cast": "spell_log.json",
+}
+_DEFAULT_OUTPUT  = "battle_log.json"
+_REJECTED_OUTPUT = "rejected_log.json"
+
 
 def _classify_entry(item: dict) -> dict:
     """Classify a single entry. Returns dict with 'matched' key."""
@@ -437,54 +449,52 @@ def main():
 
     print()
 
-    # Split results
-    clean_entries = []
-    rejected_entries = []
+    # Route results into output bins
+    output_bins: dict[str, list] = {}
+    rejected_entries: list = []
 
     for r in results:
         if r.pop("matched"):
-            clean_entries.append(r)
+            dest = _OUTPUT_ROUTING.get(r["type"], _DEFAULT_OUTPUT)
+            output_bins.setdefault(dest, []).append(r)
         else:
             rejected_entries.append(r)
 
-    # Entity resolution
-    clean_entries = _resolve_entities(clean_entries, entity_map_path)
+    # Entity resolution applies to all matched entries across all bins
+    all_matched = [e for entries in output_bins.values() for e in entries]
+    all_matched = _resolve_entities(all_matched, entity_map_path)
 
-    # Count types after resolution
-    type_counts = {}
-    for r in clean_entries:
-        t = r["type"]
-        type_counts[t] = type_counts.get(t, 0) + 1
+    # Re-bin after resolution (types may have changed during resolution)
+    output_bins = {}
+    for r in all_matched:
+        dest = _OUTPUT_ROUTING.get(r["type"], _DEFAULT_OUTPUT)
+        output_bins.setdefault(dest, []).append(r)
 
-    # Save outputs
-    output_path = output_dir / "clean_log.json"
-    with open(output_path, "w") as f:
-        json.dump(clean_entries, f, indent=2)
+    # Save matched outputs
+    for filename, entries in sorted(output_bins.items()):
+        path = output_dir / filename
+        with open(path, "w") as f:
+            json.dump(entries, f, indent=2)
 
-    rejected_path = output_dir / "rejected_log.json"
+    # Save rejected
+    rejected_path = output_dir / _REJECTED_OUTPUT
     with open(rejected_path, "w") as f:
         json.dump(rejected_entries, f, indent=2)
 
     # Summary
     elapsed = time.time() - t0
-    print(f"\nOriginal: {total} entries")
-    print(f"Matched: {len(clean_entries)} | Rejected: {len(rejected_entries)}")
-
-    # Per-source breakdown
-    all_sources = sorted({e.get("log_source", "server_log") for e in clean_entries + rejected_entries})
-    for src in all_sources:
-        n_clean = sum(1 for e in clean_entries if e.get("log_source") == src)
-        n_rej   = sum(1 for e in rejected_entries if e.get("log_source") == src)
-        print(f"  {src}: {n_clean} matched, {n_rej} rejected")
-
+    n_matched = sum(len(v) for v in output_bins.values())
+    print(f"\nOriginal: {total} | Matched: {n_matched} | Rejected: {len(rejected_entries)}")
     print()
-    print("By type:")
-    for t, c in sorted(type_counts.items(), key=lambda x: -x[1]):
-        print(f"  {t}: {c}")
-    print()
-    print(f"Clean log saved to {output_path}")
-    print(f"Rejected log saved to {rejected_path} ({len(rejected_entries)} entries)")
-    print(f"Done in {elapsed:.1f}s")
+    for filename, entries in sorted(output_bins.items()):
+        type_counts: dict[str, int] = {}
+        for e in entries:
+            type_counts[e["type"]] = type_counts.get(e["type"], 0) + 1
+        print(f"{filename} ({len(entries)} entries):")
+        for t, c in sorted(type_counts.items(), key=lambda x: -x[1]):
+            print(f"  {t}: {c}")
+    print(f"{_REJECTED_OUTPUT}: {len(rejected_entries)} entries")
+    print(f"\nDone in {elapsed:.1f}s")
 
 
 if __name__ == "__main__":
