@@ -69,9 +69,13 @@ def _fetch_creature_names() -> list[str]:
 
 
 def _group_similar_names(names: list[str], threshold: float = 0.75) -> dict[str, str]:
-    """Group OCR variants by fuzzy similarity. Returns {variant: canonical}."""
-    # Sort by frequency (most common first) to pick best canonical form
-    sorted_names = sorted(names, key=len, reverse=True)
+    """Group OCR variants by fuzzy similarity. Returns {variant: canonical}.
+
+    The first name in each group (i.e. the first element of `names` that
+    starts a new group) becomes canonical. Callers should pass `names` sorted
+    by frequency descending so the most common variant is canonical.
+    """
+    sorted_names = list(names)  # preserve caller's ordering
 
     groups = {}  # canonical -> [members]
     mapping = {}  # variant -> canonical
@@ -167,7 +171,9 @@ def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
     for raw, c in raw_counts.items():
         norm_counts[_normalize_name(raw)] += c
 
-    all_norm = list(norm_counts.keys())
+    # Sort by frequency descending so _group_similar_names picks the most
+    # common variant as canonical (it uses the first-seen name per group)
+    all_norm = sorted(norm_counts.keys(), key=lambda n: -norm_counts[n])
     variant_map = _group_similar_names(all_norm)
     canonical_counts: Counter = Counter()
     for norm, canon in variant_map.items():
