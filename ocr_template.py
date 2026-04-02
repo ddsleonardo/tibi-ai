@@ -152,7 +152,7 @@ def detect_lines(bw: np.ndarray) -> list[int]:
     y = 0
     while y < h:
         if row_sums[y] >= 5:
-            lines.append(y - 2)
+            lines.append(max(0, y - 2))
             y += GAME_LINE_STRIDE
         else:
             y += 1
