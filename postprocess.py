@@ -179,27 +179,28 @@ def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
     for norm, canon in variant_map.items():
         canonical_counts[canon] += norm_counts[norm]
 
-    print(f"\nLocal chat players found: {', '.join(f'{n} ({c}x)' for n, c in canonical_counts.most_common())}")
+    ranked = canonical_counts.most_common()
+    print("\nLocal chat players found:")
+    for i, (name, count) in enumerate(ranked, 1):
+        print(f"  [{i}] {name} ({count}x)")
 
     # Classify all as players (keys are already normalised, matching _resolve_entities lookup)
     for canon in canonical_counts:
         entity_map[canon] = "player"
 
-    # Most frequent speaker is probably the recording character — confirm with user
-    most_frequent, count = canonical_counts.most_common(1)[0]
+    # Ask user to pick their character by number (default = 1, most frequent)
     while True:
-        answer = input(f"\nMost frequent local chat speaker: '{most_frequent}' ({count} msgs). "
-                       f"Is this your character? [Enter=yes / type correct name]: ").strip()
+        answer = input(f"\nWhich is your character? [1]: ").strip()
         if answer == "":
-            entity_map["_you"] = most_frequent
-            break
+            choice = 1
+        elif answer.isdigit() and 1 <= int(answer) <= len(ranked):
+            choice = int(answer)
         else:
-            you_norm = _normalize_name(answer)
-            entity_map["_you"] = you_norm
-            entity_map[you_norm] = "player"
-            if you_norm != most_frequent:
-                entity_map[f"_name:{most_frequent}"] = answer
-            break
+            print(f"    Please enter a number between 1 and {len(ranked)}")
+            continue
+        you_norm = ranked[choice - 1][0]
+        entity_map["_you"] = you_norm
+        break
 
     with open(entity_map_path, "w") as f:
         json.dump(entity_map, f, indent=2)
