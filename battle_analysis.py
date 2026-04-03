@@ -26,6 +26,11 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
+DAMAGE_RUNES = {
+    "great fireball", "avalanche", "stone shower",
+    "thunderstorm", "sudden death",
+}
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -164,13 +169,18 @@ def chart_true_damage_per_source(df: pd.DataFrame, out: Path):
 # Chart 4: Critical rate per source (horizontal bar)
 # ---------------------------------------------------------------------------
 
-def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
+def _source_category(source: str) -> str:
+    if source == "(auto-attack)":
+        return "(auto-attack)"
+    if source in DAMAGE_RUNES:
+        return "runes"
+    return "spells"
+
+
+def _crit_stats_per_source(df: pd.DataFrame) -> pd.DataFrame:
+    """Return per-damage_id crit stats with source filled as (auto-attack)."""
     data = df[~df["kill"]].copy()
     data["source"] = data["source"].fillna("(auto-attack)")
-    if data.empty:
-        _placeholder_png(out, "No damage data")
-        return
-
     per_id = (data.groupby(["damage_id", "source"])
               .agg(crit=("critical", "any"))
               .reset_index())
@@ -178,21 +188,49 @@ def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
              .agg(attacks=("crit", "count"), crits=("crit", "sum"))
              .reset_index())
     stats["crit_rate"] = stats["crits"] / stats["attacks"] * 100
-    stats = stats.sort_values("crit_rate", ascending=True)
+    return stats
 
-    # Y labels include attack count: "thunderstorm (938)"
+
+def _draw_crit_bars(ax, stats: pd.DataFrame, title: str):
+    stats = stats.sort_values("crit_rate", ascending=True).copy()
     stats["label"] = stats.apply(
         lambda r: f"{r['source']} ({int(r['attacks'])})", axis=1)
-
-    fig, ax = _fig_and_ax(len(stats), height=max(4, len(stats) * 0.6))
     ax.barh(stats["label"], stats["crit_rate"], color="tomato")
+    x_max = stats["crit_rate"].max()
     for _, row in stats.iterrows():
-        ax.text(row["crit_rate"] + 0.3, row["label"],
+        ax.text(row["crit_rate"] + x_max * 0.01, row["label"],
                 f'{row["crit_rate"]:.1f}%', va="center", fontsize=8)
-
-    ax.set_title("Critical Rate per Source (per damage_id)")
+    ax.set_title(title)
     ax.set_xlabel("Critical rate (%)")
     ax.set_ylabel("")
+
+
+def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
+    if df[~df["kill"]].empty:
+        _placeholder_png(out, "No damage data")
+        return
+
+    stats = _crit_stats_per_source(df)
+
+    # Left panel: grouped (auto-attack / runes / spells)
+    stats["category"] = stats["source"].apply(_source_category)
+    grouped = (stats.groupby("category")
+               .agg(attacks=("attacks", "sum"), crits=("crits", "sum"))
+               .reset_index()
+               .rename(columns={"category": "source"}))
+    grouped["crit_rate"] = grouped["crits"] / grouped["attacks"] * 100
+
+    n_right = len(stats)
+    fig, (ax_l, ax_r) = plt.subplots(
+        1, 2,
+        figsize=(max(12, n_right * 0.9 + 4), max(4, n_right * 0.5)),
+        gridspec_kw={"width_ratios": [1, max(1, n_right // 3)]},
+    )
+
+    _draw_crit_bars(ax_l, grouped, "By category")
+    _draw_crit_bars(ax_r, stats,   "By source")
+
+    fig.suptitle("Critical Rate per Source (per damage_id)", fontsize=12)
     _save(fig, out)
 
 
@@ -393,17 +431,22 @@ def build_summary_md(
     ]
 
     if not df.empty:
-        crit_all = df[~df["kill"]].copy()
-        crit_all["source"] = crit_all["source"].fillna("(auto-attack)")
-        crit_per_id = (crit_all.groupby(["damage_id", "source"])
-                       .agg(crit=("critical", "any"))
-                       .reset_index())
-        crit_src = (crit_per_id.groupby("source")
-                    .agg(attacks=("crit", "count"), crits=("crit", "sum"))
-                    .reset_index())
-        crit_src["crit_rate"] = (crit_src["crits"] / crit_src["attacks"] * 100).round(1)
+        crit_src = _crit_stats_per_source(df)
+
+        # Grouped table
+        crit_src["category"] = crit_src["source"].apply(_source_category)
+        grouped = (crit_src.groupby("category")
+                   .agg(attacks=("attacks", "sum"), crits=("crits", "sum"))
+                   .reset_index()
+                   .rename(columns={"category": "source"}))
+        grouped["crit_rate"] = (grouped["crits"] / grouped["attacks"] * 100).round(1)
+        grouped = grouped.sort_values("crit_rate", ascending=False)
+
+        crit_src["crit_rate"] = crit_src["crit_rate"].round(1)
         crit_src = crit_src.sort_values("crit_rate", ascending=False)
-        lines += [_md_table(crit_src), ""]
+
+        lines += ["### By category", "", _md_table(grouped), ""]
+        lines += ["### By source", "", _md_table(crit_src[["source", "attacks", "crits", "crit_rate"]]), ""]
 
         if mods and mods.get("crit_chance"):
             ref = round((mods["crit_chance"] - 1) * 100, 1)

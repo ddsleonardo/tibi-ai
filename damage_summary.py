@@ -27,7 +27,7 @@ EXP_GAINED   = "experience_gained"
 
 DAMAGE_RUNES = {
     "great fireball", "avalanche", "stone shower", "thunderstorm",
-    "sudden death", "energy bomb",
+    "sudden death",
 }
 
 RUNE_ATTRIBUTION_FRAMES  = 12  # max frames between item_use and damage
@@ -45,7 +45,6 @@ RUNE_ELEMENT: dict[str, str] = {
     "stone shower":   "earth",
     "thunderstorm":   "energy",
     "sudden death":   "death",
-    "energy bomb":    "energy",
 }
 
 EXPOSE_WEAKNESS_BONUS = 0.04  # flat boost to creature's elemental sensitivity
