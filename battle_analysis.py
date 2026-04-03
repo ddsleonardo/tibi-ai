@@ -117,20 +117,23 @@ def chart_damage_per_creature(df: pd.DataFrame, out: Path):
 
     fig, ax = _fig_and_ax(len(order))
     sns.boxplot(data=data, x="creature", y="amount", order=order,
-                whis=(5, 95), color="steelblue", fliersize=0, ax=ax)
+                hue="player", whis=(5, 95), fliersize=0, ax=ax)
+    sns.stripplot(data=data, x="creature", y="amount", order=order,
+                  hue="player", dodge=True, alpha=0.2, size=4,
+                  jitter=True, ax=ax, legend=False)
 
-    # Dots: critical=red, non-critical=grey
-    for crit, color in [(False, "grey"), (True, "red")]:
-        sub = data[data["critical"] == crit]
-        xs = [order.index(c) for c in sub["creature"]]
-        ax.scatter(xs, sub["amount"].values, color=color, alpha=0.35,
-                   s=10, zorder=3, label="Critical" if crit else "Non-critical")
+    # Overlay crit hits as red stars (centred on creature x, no dodge)
+    crit = data[data["critical"]]
+    if not crit.empty:
+        xs = [order.index(c) for c in crit["creature"]]
+        ax.scatter(xs, crit["amount"].values, color="red", alpha=0.6,
+                   s=25, zorder=5, marker="*", label="Critical")
+        ax.legend(loc="upper right")
 
     ax.set_title("Damage per Creature (sourced hits, no kill hits)")
     ax.set_xlabel("")
     ax.set_ylabel("Damage")
     ax.tick_params(axis="x", rotation=45)
-    ax.legend(loc="upper right", markerscale=2)
     _save(fig, out)
 
 
@@ -144,7 +147,7 @@ def chart_damage_per_source(df: pd.DataFrame, out: Path):
         _placeholder_png(out, "No sourced damage data")
         return
 
-    per_id = (data.groupby("damage_id")
+    per_id = (data.groupby(["damage_id", "player"])
               .agg(amount=("amount", "mean"), source=("source", "first"))
               .reset_index())
     per_id = per_id[per_id["source"].notna()]
@@ -154,9 +157,10 @@ def chart_damage_per_source(df: pd.DataFrame, out: Path):
 
     fig, ax = _fig_and_ax(len(order))
     sns.boxplot(data=per_id, x="source", y="amount", order=order,
-                whis=(5, 95), color="steelblue", fliersize=0, ax=ax)
+                hue="player", whis=(5, 95), fliersize=0, ax=ax)
     sns.stripplot(data=per_id, x="source", y="amount", order=order,
-                  color="navy", alpha=0.25, size=4, jitter=True, ax=ax)
+                  hue="player", dodge=True, alpha=0.2, size=4,
+                  jitter=True, ax=ax, legend=False)
 
     ax.set_title("Damage per Source (mean per damage_id, no kill hits)")
     ax.set_xlabel("")
@@ -175,7 +179,7 @@ def chart_true_damage_per_source(df: pd.DataFrame, out: Path):
         _placeholder_png(out, "No true damage data available")
         return
 
-    per_id = (data.groupby("damage_id")
+    per_id = (data.groupby(["damage_id", "player"])
               .agg(true_damage=("true_damage", "mean"), source=("source", "first"))
               .reset_index())
     per_id = per_id[per_id["source"].notna() & per_id["true_damage"].notna()]
@@ -189,9 +193,10 @@ def chart_true_damage_per_source(df: pd.DataFrame, out: Path):
 
     fig, ax = _fig_and_ax(len(order))
     sns.boxplot(data=per_id, x="source", y="true_damage", order=order,
-                whis=(5, 95), color="darkorange", fliersize=0, ax=ax)
+                hue="player", whis=(5, 95), fliersize=0, ax=ax)
     sns.stripplot(data=per_id, x="source", y="true_damage", order=order,
-                  color="saddlebrown", alpha=0.25, size=4, jitter=True, ax=ax)
+                  hue="player", dodge=True, alpha=0.2, size=4,
+                  jitter=True, ax=ax, legend=False)
 
     ax.set_title("True Damage per Source (mean per damage_id, no kill hits)")
     ax.set_xlabel("")
@@ -213,41 +218,29 @@ def _source_category(source: str) -> str:
 
 
 def _crit_stats_per_source(df: pd.DataFrame) -> pd.DataFrame:
-    """Return per-damage_id crit stats with source filled as (auto-attack)."""
+    """Return per-damage_id crit stats by source and player."""
     data = df[~df["kill"]].copy()
     data["source"] = data["source"].fillna("(auto-attack)")
-    per_id = (data.groupby(["damage_id", "source"])
+    per_id = (data.groupby(["damage_id", "source", "player"])
               .agg(crit=("critical", "any"))
               .reset_index())
-    stats = (per_id.groupby("source")
+    stats = (per_id.groupby(["source", "player"])
              .agg(attacks=("crit", "count"), crits=("crit", "sum"))
              .reset_index())
     stats["crit_rate"] = stats["crits"] / stats["attacks"] * 100
     return stats
 
 
-def _draw_crit_bars(ax, stats: pd.DataFrame, title: str, vertical: bool = False):
-    stats = stats.sort_values("crit_rate", ascending=not vertical).copy()
-    stats["label"] = stats.apply(
-        lambda r: f"{r['source']} ({int(r['attacks'])})", axis=1)
-    if vertical:
-        ax.bar(stats["label"], stats["crit_rate"], color="tomato")
-        y_max = stats["crit_rate"].max()
-        for _, row in stats.iterrows():
-            ax.text(row["label"], row["crit_rate"] + y_max * 0.01,
-                    f'{row["crit_rate"]:.1f}%', ha="center", va="bottom", fontsize=8)
-        ax.set_xticks(range(len(stats)))
-        ax.set_xticklabels(stats["label"], rotation=35, ha="right")
-        ax.set_ylabel("Critical rate (%)")
-        ax.set_xlabel("")
-    else:
-        ax.barh(stats["label"], stats["crit_rate"], color="tomato")
-        x_max = stats["crit_rate"].max()
-        for _, row in stats.iterrows():
-            ax.text(row["crit_rate"] + x_max * 0.01, row["label"],
-                    f'{row["crit_rate"]:.1f}%', va="center", fontsize=8)
-        ax.set_xlabel("Critical rate (%)")
-        ax.set_ylabel("")
+def _draw_crit_bars(ax, stats: pd.DataFrame, title: str):
+    """Draw grouped crit rate bars using seaborn barplot with hue=player."""
+    order = (stats.groupby("source")["crit_rate"].mean()
+             .sort_values(ascending=False).index.tolist())
+    sns.barplot(data=stats, x="source", y="crit_rate", hue="player",
+                order=order, ax=ax, palette="tab10")
+    ax.set_xticks(range(len(order)))
+    ax.set_xticklabels(order, rotation=35, ha="right")
+    ax.set_ylabel("Critical rate (%)")
+    ax.set_xlabel("")
     ax.set_title(title)
 
 
@@ -260,21 +253,21 @@ def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
 
     # Left panel: grouped (auto-attack / runes / spells)
     stats["category"] = stats["source"].apply(_source_category)
-    grouped = (stats.groupby("category")
+    grouped = (stats.groupby(["category", "player"])
                .agg(attacks=("attacks", "sum"), crits=("crits", "sum"))
                .reset_index()
                .rename(columns={"category": "source"}))
     grouped["crit_rate"] = grouped["crits"] / grouped["attacks"] * 100
 
-    n_right = len(stats)
+    n_sources = stats["source"].nunique()
     fig, (ax_l, ax_r) = plt.subplots(
         1, 2,
-        figsize=(max(12, n_right * 0.9 + 4), max(4, n_right * 0.5)),
-        gridspec_kw={"width_ratios": [1, max(1, n_right // 3)]},
+        figsize=(max(12, n_sources * 0.9 + 4), max(4, n_sources * 0.5)),
+        gridspec_kw={"width_ratios": [1, max(1, n_sources // 3)]},
     )
 
-    _draw_crit_bars(ax_l, grouped, "By category", vertical=True)
-    _draw_crit_bars(ax_r, stats,   "By source",   vertical=True)
+    _draw_crit_bars(ax_l, grouped, "By category")
+    _draw_crit_bars(ax_r, stats,   "By source")
 
     fig.suptitle("Critical Rate per Source (per damage_id)", fontsize=12)
     _save(fig, out)
@@ -290,27 +283,24 @@ def chart_crit_rate_per_creature(df: pd.DataFrame, out: Path):
         _placeholder_png(out, "No sourced damage data")
         return
 
-    # Per damage_id: mark crit if any hit in that id was critical
-    per_id = (data.groupby(["damage_id", "creature"])
+    # Per damage_id × player: mark crit if any hit in that group was critical
+    per_id = (data.groupby(["damage_id", "creature", "player"])
               .agg(crit=("critical", "any"))
               .reset_index())
 
-    stats = (per_id.groupby("creature")
+    stats = (per_id.groupby(["creature", "player"])
              .agg(damage_ids=("crit", "count"), crit_ids=("crit", "sum"))
              .reset_index())
     stats["crit_rate"] = stats["crit_ids"] / stats["damage_ids"] * 100
-    stats = stats.sort_values("crit_rate", ascending=False).copy()
-    stats["label"] = stats.apply(
-        lambda r: f"{r['creature']} ({int(r['damage_ids'])})", axis=1)
 
-    fig, ax = _fig_and_ax(len(stats))
-    ax.bar(stats["label"], stats["crit_rate"], color="salmon")
-    y_max = stats["crit_rate"].max()
-    for _, row in stats.iterrows():
-        ax.text(row["label"], row["crit_rate"] + y_max * 0.01,
-                f'{row["crit_rate"]:.1f}%', ha="center", va="bottom", fontsize=8)
-    ax.set_xticks(range(len(stats)))
-    ax.set_xticklabels(stats["label"], rotation=35, ha="right")
+    order = (stats.groupby("creature")["crit_rate"].mean()
+             .sort_values(ascending=False).index.tolist())
+
+    fig, ax = _fig_and_ax(len(order))
+    sns.barplot(data=stats, x="creature", y="crit_rate", hue="player",
+                order=order, ax=ax, palette="tab10")
+    ax.set_xticks(range(len(order)))
+    ax.set_xticklabels(order, rotation=35, ha="right")
 
     ax.set_title("Critical Rate per Creature (sourced attacks, no kill hits)")
     ax.set_ylabel("Critical rate (%)")
@@ -436,17 +426,17 @@ def build_summary_md(
     ]
 
     if not sourced.empty:
-        per_id = (sourced.groupby("damage_id")
+        per_id = (sourced.groupby(["damage_id", "player"])
                   .agg(amount=("amount", "mean"), source=("source", "first"))
                   .reset_index())
         per_id = per_id[per_id["source"].notna()]
-        src_stats = (per_id.groupby("source")["amount"]
+        src_stats = (per_id.groupby(["player", "source"])["amount"]
                      .agg(["count", "mean", "median", "min", "max", "std"])
                      .reset_index())
-        src_stats.columns = ["source", "damage_ids", "mean", "median", "min", "max", "std"]
+        src_stats.columns = ["player", "source", "damage_ids", "mean", "median", "min", "max", "std"]
         for col in ["mean", "median", "min", "max", "std"]:
             src_stats[col] = src_stats[col].round(1)
-        src_stats = src_stats.sort_values("median", ascending=False)
+        src_stats = src_stats.sort_values(["player", "median"], ascending=[True, False])
         lines += ["### Stats (per damage_id mean amount)", "", _md_table(src_stats), ""]
 
     # --- Section 3: True damage per source ---
@@ -459,18 +449,18 @@ def build_summary_md(
 
     td_data = df[df["source"].notna() & ~df["kill"] & df["true_damage"].notna()]
     if not td_data.empty:
-        td_per_id = (td_data.groupby("damage_id")
+        td_per_id = (td_data.groupby(["damage_id", "player"])
                     .agg(true_damage=("true_damage", "mean"), source=("source", "first"))
                     .reset_index())
         td_per_id = td_per_id[td_per_id["source"].notna() & td_per_id["true_damage"].notna()]
         if not td_per_id.empty:
-            td_stats = (td_per_id.groupby("source")["true_damage"]
+            td_stats = (td_per_id.groupby(["player", "source"])["true_damage"]
                         .agg(["count", "mean", "median", "min", "max", "std"])
                         .reset_index())
-            td_stats.columns = ["source", "damage_ids", "mean", "median", "min", "max", "std"]
+            td_stats.columns = ["player", "source", "damage_ids", "mean", "median", "min", "max", "std"]
             for col in ["mean", "median", "min", "max", "std"]:
                 td_stats[col] = td_stats[col].round(1)
-            td_stats = td_stats.sort_values("median", ascending=False)
+            td_stats = td_stats.sort_values(["player", "median"], ascending=[True, False])
             lines += ["### Stats (per damage_id mean true damage)", "", _md_table(td_stats), ""]
 
     # --- Section 4: Crit rate per source ---
@@ -486,18 +476,18 @@ def build_summary_md(
 
         # Grouped table
         crit_src["category"] = crit_src["source"].apply(_source_category)
-        grouped = (crit_src.groupby("category")
+        grouped = (crit_src.groupby(["category", "player"])
                    .agg(attacks=("attacks", "sum"), crits=("crits", "sum"))
                    .reset_index()
                    .rename(columns={"category": "source"}))
         grouped["crit_rate"] = (grouped["crits"] / grouped["attacks"] * 100).round(1)
-        grouped = grouped.sort_values("crit_rate", ascending=False)
+        grouped = grouped.sort_values(["player", "crit_rate"], ascending=[True, False])
 
         crit_src["crit_rate"] = crit_src["crit_rate"].round(1)
-        crit_src = crit_src.sort_values("crit_rate", ascending=False)
+        crit_src = crit_src.sort_values(["player", "crit_rate"], ascending=[True, False])
 
-        lines += ["### By category", "", _md_table(grouped), ""]
-        lines += ["### By source", "", _md_table(crit_src[["source", "attacks", "crits", "crit_rate"]]), ""]
+        lines += ["### By category", "", _md_table(grouped[["player", "source", "attacks", "crits", "crit_rate"]]), ""]
+        lines += ["### By source", "", _md_table(crit_src[["player", "source", "attacks", "crits", "crit_rate"]]), ""]
 
         if mods and mods.get("crit_chance"):
             ref = round((mods["crit_chance"] - 1) * 100, 1)
@@ -512,15 +502,15 @@ def build_summary_md(
     ]
 
     if not sourced.empty:
-        per_id_c = (sourced.groupby(["damage_id", "creature"])
+        per_id_c = (sourced.groupby(["damage_id", "creature", "player"])
                     .agg(crit=("critical", "any"))
                     .reset_index())
-        crit_cre = (per_id_c.groupby("creature")
+        crit_cre = (per_id_c.groupby(["player", "creature"])
                     .agg(damage_ids=("crit", "count"), crit_ids=("crit", "sum"))
                     .reset_index())
         crit_cre["crit_rate"] = (crit_cre["crit_ids"] / crit_cre["damage_ids"] * 100).round(1)
-        crit_cre = crit_cre.sort_values("crit_rate", ascending=False)
-        lines += [_md_table(crit_cre), ""]
+        crit_cre = crit_cre.sort_values(["player", "crit_rate"], ascending=[True, False])
+        lines += [_md_table(crit_cre[["player", "creature", "damage_ids", "crit_ids", "crit_rate"]]), ""]
 
     # --- Section 6: Creature healing ---
     lines += [
@@ -571,23 +561,23 @@ def build_summary_md(
         for e in heal_entries:
             heal_totals[e["creature"]] = heal_totals.get(e["creature"], 0) + e["amount"]
 
-        per_id_s = (sourced.groupby(["damage_id", "creature"])
+        per_id_s = (sourced.groupby(["damage_id", "creature", "player"])
                     .agg(crit=("critical", "any"))
                     .reset_index())
-        cre_sum = (per_id_s.groupby("creature")
+        cre_sum = (per_id_s.groupby(["player", "creature"])
                    .agg(damage_ids=("crit", "count"), crit_ids=("crit", "sum"))
                    .reset_index())
 
-        hit_stats = (sourced.groupby("creature")
+        hit_stats = (sourced.groupby(["player", "creature"])
                      .agg(hits=("amount", "count"), mean_dmg=("amount", "mean"))
                      .reset_index())
         hit_stats["mean_dmg"] = hit_stats["mean_dmg"].round(1)
 
-        summary_df = cre_sum.merge(hit_stats, on="creature")
+        summary_df = cre_sum.merge(hit_stats, on=["player", "creature"])
         summary_df["crit_rate"] = (summary_df["crit_ids"] / summary_df["damage_ids"] * 100).round(1)
         summary_df["total_healing"] = summary_df["creature"].map(heal_totals).fillna(0).astype(int)
-        summary_df = summary_df[["creature", "hits", "damage_ids", "mean_dmg", "crit_rate", "total_healing"]]
-        summary_df = summary_df.sort_values("hits", ascending=False)
+        summary_df = summary_df[["player", "creature", "hits", "damage_ids", "mean_dmg", "crit_rate", "total_healing"]]
+        summary_df = summary_df.sort_values(["player", "hits"], ascending=[True, False])
         lines += [_md_table(summary_df), ""]
 
     return "\n".join(lines)
