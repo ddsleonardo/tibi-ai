@@ -273,8 +273,8 @@ def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
         gridspec_kw={"width_ratios": [1, max(1, n_right // 3)]},
     )
 
-    _draw_crit_bars(ax_l, grouped, "By category")
-    _draw_crit_bars(ax_r, stats,   "By source", vertical=True)
+    _draw_crit_bars(ax_l, grouped, "By category", vertical=True)
+    _draw_crit_bars(ax_r, stats,   "By source",   vertical=True)
 
     fig.suptitle("Critical Rate per Source (per damage_id)", fontsize=12)
     _save(fig, out)
@@ -299,17 +299,22 @@ def chart_crit_rate_per_creature(df: pd.DataFrame, out: Path):
              .agg(damage_ids=("crit", "count"), crit_ids=("crit", "sum"))
              .reset_index())
     stats["crit_rate"] = stats["crit_ids"] / stats["damage_ids"] * 100
-    stats = stats.sort_values("crit_rate", ascending=True)
+    stats = stats.sort_values("crit_rate", ascending=False).copy()
+    stats["label"] = stats.apply(
+        lambda r: f"{r['creature']} ({int(r['damage_ids'])})", axis=1)
 
-    fig, ax = _fig_and_ax(len(stats), height=max(4, len(stats) * 0.6))
-    ax.barh(stats["creature"], stats["crit_rate"], color="salmon")
+    fig, ax = _fig_and_ax(len(stats))
+    ax.bar(stats["label"], stats["crit_rate"], color="salmon")
+    y_max = stats["crit_rate"].max()
     for _, row in stats.iterrows():
-        ax.text(row["crit_rate"] + 0.3, row["creature"],
-                f'{int(row["damage_ids"])} attacks', va="center", fontsize=8)
+        ax.text(row["label"], row["crit_rate"] + y_max * 0.01,
+                f'{row["crit_rate"]:.1f}%', ha="center", va="bottom", fontsize=8)
+    ax.set_xticks(range(len(stats)))
+    ax.set_xticklabels(stats["label"], rotation=35, ha="right")
 
     ax.set_title("Critical Rate per Creature (sourced attacks, no kill hits)")
-    ax.set_xlabel("Critical rate (%)")
-    ax.set_ylabel("")
+    ax.set_ylabel("Critical rate (%)")
+    ax.set_xlabel("")
     _save(fig, out)
 
 
