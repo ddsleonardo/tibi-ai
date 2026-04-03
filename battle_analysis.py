@@ -170,19 +170,22 @@ def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
         _placeholder_png(out, "No sourced damage data")
         return
 
-    stats = (data.groupby("source")
-             .agg(hits=("critical", "count"), crits=("critical", "sum"))
+    per_id = (data.groupby(["damage_id", "source"])
+              .agg(crit=("critical", "any"))
+              .reset_index())
+    stats = (per_id.groupby("source")
+             .agg(attacks=("crit", "count"), crits=("crit", "sum"))
              .reset_index())
-    stats["crit_rate"] = stats["crits"] / stats["hits"] * 100
+    stats["crit_rate"] = stats["crits"] / stats["attacks"] * 100
     stats = stats.sort_values("crit_rate", ascending=True)
 
     fig, ax = _fig_and_ax(len(stats), height=max(4, len(stats) * 0.6))
     ax.barh(stats["source"], stats["crit_rate"], color="tomato")
     for _, row in stats.iterrows():
         ax.text(row["crit_rate"] + 0.3, row["source"],
-                f'{row["hits"]} hits', va="center", fontsize=8)
+                f'{int(row["attacks"])} attacks', va="center", fontsize=8)
 
-    ax.set_title("Critical Rate per Source")
+    ax.set_title("Critical Rate per Source (per damage_id)")
     ax.set_xlabel("Critical rate (%)")
     ax.set_ylabel("")
     _save(fig, out)
@@ -385,10 +388,13 @@ def build_summary_md(
     ]
 
     if not sourced.empty:
-        crit_src = (sourced.groupby("source")
-                    .agg(hits=("critical", "count"), crits=("critical", "sum"))
+        crit_per_id = (sourced.groupby(["damage_id", "source"])
+                       .agg(crit=("critical", "any"))
+                       .reset_index())
+        crit_src = (crit_per_id.groupby("source")
+                    .agg(attacks=("crit", "count"), crits=("crit", "sum"))
                     .reset_index())
-        crit_src["crit_rate"] = (crit_src["crits"] / crit_src["hits"] * 100).round(1)
+        crit_src["crit_rate"] = (crit_src["crits"] / crit_src["attacks"] * 100).round(1)
         crit_src = crit_src.sort_values("crit_rate", ascending=False)
         lines += [_md_table(crit_src), ""]
 
