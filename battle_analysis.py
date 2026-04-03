@@ -33,6 +33,41 @@ DAMAGE_RUNES = {
 
 
 # ---------------------------------------------------------------------------
+# Spell name mapping
+# ---------------------------------------------------------------------------
+
+def _load_spell_name_map(spells_path: Path) -> dict[str, str]:
+    """Return {words: name} from spells.json. Empty dict if file missing."""
+    if not spells_path.exists():
+        return {}
+    with open(spells_path) as f:
+        spells = json.load(f)
+    return {s["words"]: s["name"] for s in spells if s.get("words") and s.get("name")}
+
+
+def _apply_spell_names(df: pd.DataFrame, spell_name_map: dict[str, str]) -> pd.DataFrame:
+    """Replace spell words in the source column with their proper spell names.
+
+    Rune names and NaN are left unchanged.
+    """
+    if not spell_name_map:
+        return df
+    df = df.copy()
+    def _map(s):
+        if not isinstance(s, str):
+            return s
+        if s in spell_name_map:
+            return spell_name_map[s]
+        # Runes: title-case (e.g. "thunderstorm" → "Thunderstorm")
+        if s.lower() in DAMAGE_RUNES:
+            return s.title()
+        return s
+
+    df["source"] = df["source"].apply(_map)
+    return df
+
+
+# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -172,7 +207,7 @@ def chart_true_damage_per_source(df: pd.DataFrame, out: Path):
 def _source_category(source: str) -> str:
     if source == "(auto-attack)":
         return "(auto-attack)"
-    if source in DAMAGE_RUNES:
+    if source.lower() in DAMAGE_RUNES:
         return "runes"
     return "spells"
 
@@ -191,18 +226,29 @@ def _crit_stats_per_source(df: pd.DataFrame) -> pd.DataFrame:
     return stats
 
 
-def _draw_crit_bars(ax, stats: pd.DataFrame, title: str):
-    stats = stats.sort_values("crit_rate", ascending=True).copy()
+def _draw_crit_bars(ax, stats: pd.DataFrame, title: str, vertical: bool = False):
+    stats = stats.sort_values("crit_rate", ascending=not vertical).copy()
     stats["label"] = stats.apply(
         lambda r: f"{r['source']} ({int(r['attacks'])})", axis=1)
-    ax.barh(stats["label"], stats["crit_rate"], color="tomato")
-    x_max = stats["crit_rate"].max()
-    for _, row in stats.iterrows():
-        ax.text(row["crit_rate"] + x_max * 0.01, row["label"],
-                f'{row["crit_rate"]:.1f}%', va="center", fontsize=8)
+    if vertical:
+        ax.bar(stats["label"], stats["crit_rate"], color="tomato")
+        y_max = stats["crit_rate"].max()
+        for _, row in stats.iterrows():
+            ax.text(row["label"], row["crit_rate"] + y_max * 0.01,
+                    f'{row["crit_rate"]:.1f}%', ha="center", va="bottom", fontsize=8)
+        ax.set_xticks(range(len(stats)))
+        ax.set_xticklabels(stats["label"], rotation=35, ha="right")
+        ax.set_ylabel("Critical rate (%)")
+        ax.set_xlabel("")
+    else:
+        ax.barh(stats["label"], stats["crit_rate"], color="tomato")
+        x_max = stats["crit_rate"].max()
+        for _, row in stats.iterrows():
+            ax.text(row["crit_rate"] + x_max * 0.01, row["label"],
+                    f'{row["crit_rate"]:.1f}%', va="center", fontsize=8)
+        ax.set_xlabel("Critical rate (%)")
+        ax.set_ylabel("")
     ax.set_title(title)
-    ax.set_xlabel("Critical rate (%)")
-    ax.set_ylabel("")
 
 
 def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
@@ -228,7 +274,7 @@ def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
     )
 
     _draw_crit_bars(ax_l, grouped, "By category")
-    _draw_crit_bars(ax_r, stats,   "By source")
+    _draw_crit_bars(ax_r, stats,   "By source", vertical=True)
 
     fig.suptitle("Critical Rate per Source (per damage_id)", fontsize=12)
     _save(fig, out)
@@ -564,6 +610,13 @@ def main():
         return
     df = pd.read_csv(csv_path)
     print(f"Loaded {len(df)} rows from damage.csv")
+
+    # Map spell words → proper names; title-case rune names
+    spells_path = Path(__file__).parent / "spells.json"
+    spell_name_map = _load_spell_name_map(spells_path)
+    df = _apply_spell_names(df, spell_name_map)
+    if spell_name_map:
+        print(f"Applied spell names from spells.json")
 
     # Load battle_log.json
     log_path = output_dir / "battle_log.json"
