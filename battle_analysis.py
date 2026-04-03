@@ -165,9 +165,10 @@ def chart_true_damage_per_source(df: pd.DataFrame, out: Path):
 # ---------------------------------------------------------------------------
 
 def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
-    data = df[df["source"].notna() & ~df["kill"]].copy()
+    data = df[~df["kill"]].copy()
+    data["source"] = data["source"].fillna("(auto-attack)")
     if data.empty:
-        _placeholder_png(out, "No sourced damage data")
+        _placeholder_png(out, "No damage data")
         return
 
     per_id = (data.groupby(["damage_id", "source"])
@@ -179,11 +180,15 @@ def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
     stats["crit_rate"] = stats["crits"] / stats["attacks"] * 100
     stats = stats.sort_values("crit_rate", ascending=True)
 
+    # Y labels include attack count: "thunderstorm (938)"
+    stats["label"] = stats.apply(
+        lambda r: f"{r['source']} ({int(r['attacks'])})", axis=1)
+
     fig, ax = _fig_and_ax(len(stats), height=max(4, len(stats) * 0.6))
-    ax.barh(stats["source"], stats["crit_rate"], color="tomato")
+    ax.barh(stats["label"], stats["crit_rate"], color="tomato")
     for _, row in stats.iterrows():
-        ax.text(row["crit_rate"] + 0.3, row["source"],
-                f'{int(row["attacks"])} attacks', va="center", fontsize=8)
+        ax.text(row["crit_rate"] + 0.3, row["label"],
+                f'{row["crit_rate"]:.1f}%', va="center", fontsize=8)
 
     ax.set_title("Critical Rate per Source (per damage_id)")
     ax.set_xlabel("Critical rate (%)")
@@ -387,8 +392,10 @@ def build_summary_md(
         "",
     ]
 
-    if not sourced.empty:
-        crit_per_id = (sourced.groupby(["damage_id", "source"])
+    if not df.empty:
+        crit_all = df[~df["kill"]].copy()
+        crit_all["source"] = crit_all["source"].fillna("(auto-attack)")
+        crit_per_id = (crit_all.groupby(["damage_id", "source"])
                        .agg(crit=("critical", "any"))
                        .reset_index())
         crit_src = (crit_per_id.groupby("source")
