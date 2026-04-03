@@ -22,8 +22,9 @@ import pandas as pd
 # Constants
 # ---------------------------------------------------------------------------
 
-DAMAGE_TYPES = {"damage_dealt", "damage_dealt_by_player"}
-EXP_GAINED   = "experience_gained"
+DAMAGE_TYPES   = {"damage_dealt", "damage_dealt_by_player"}
+EXP_GAINED     = "experience_gained"
+_RECOVERY_TYPES = {"passive_heal", "mana_gained"}
 
 DAMAGE_RUNES = {
     "great fireball", "avalanche", "stone shower", "thunderstorm",
@@ -68,7 +69,7 @@ def build_damage_table(entries: list[dict]) -> pd.DataFrame:
     pending_frame: int = 0
     rune_attributed_frame: int | None = None
 
-    for e in entries:
+    for i, e in enumerate(entries):
         if e["type"] == "item_use":
             item = e.get("item", "").lower().rstrip(". '\"")
             matched_rune = next((r for r in DAMAGE_RUNES if r in item), None)
@@ -113,22 +114,38 @@ def build_damage_table(entries: list[dict]) -> pd.DataFrame:
         bonus_l = bonus.lower()
         charms  = _CHARM_RE.findall(bonus)
 
+        # Collect on-hit recovery from immediately following entries (same frame).
+        # Only applicable to your own hits — damage_dealt_by_player has no recovery.
+        recovery_hp   = 0
+        recovery_mana = 0
+        if e["type"] == "damage_dealt":
+            j = i + 1
+            while j < len(entries) and entries[j]["type"] in _RECOVERY_TYPES:
+                rec = entries[j]
+                if rec["type"] == "passive_heal":
+                    recovery_hp   += rec["amount"]
+                elif rec["type"] == "mana_gained":
+                    recovery_mana += rec["amount"]
+                j += 1
+
         rows.append({
-            "damage_id": damage_id,
-            "frame":     frame,
-            "timestamp": e["timestamp"],
-            "game_time": e["game_time"],
-            "player":    player,
-            "creature":  e["creature"],
-            "amount":    e["amount"],
-            "critical":  e.get("critical", False),
-            "source":    source,
-            "kill":      False,
-            "bonus_raw": bonus or None,
-            "is_bounty": "bounty" in bonus_l,
-            "is_prey":   "prey"   in bonus_l,
-            "is_exposed": "expose" in bonus_l,
-            "charms":    ", ".join(charms) if charms else None,
+            "damage_id":    damage_id,
+            "frame":        frame,
+            "timestamp":    e["timestamp"],
+            "game_time":    e["game_time"],
+            "player":       player,
+            "creature":     e["creature"],
+            "amount":       e["amount"],
+            "critical":     e.get("critical", False),
+            "source":       source,
+            "kill":         False,
+            "bonus_raw":    bonus or None,
+            "is_bounty":    "bounty" in bonus_l,
+            "is_prey":      "prey"   in bonus_l,
+            "is_exposed":   "expose" in bonus_l,
+            "charms":       ", ".join(charms) if charms else None,
+            "recovery_hp":  recovery_hp,
+            "recovery_mana": recovery_mana,
         })
 
     df = pd.DataFrame(rows)
