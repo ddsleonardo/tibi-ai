@@ -23,11 +23,37 @@ Replace `extract_log.py`'s frame-scanning phase with a cleaner, more modular mod
 
 **Mod-13 line finding**: Instead of scanning for bright-pixel rows (the `detect_lines` approach in `ocr_template.py`), we average lit pixels per phase (row index mod 13) across the whole image. The 2 gap phases should average near zero across a typical frame. This is more robust to partially-empty frames.
 
-### Thresholds to determine
+### Threshold investigation results (prison_minus3_pt1, first 5000 frames)
 
-Notebook investigation needed before committing `STAGE1_THRESHOLD` and `STAGE2_THRESHOLD`. Investigation plan: scan ~2000 frames of `prison_minus3_pt1`, plot s1/s2 score distributions, look for bimodal gap, spot-check frames at candidate thresholds. Compare resulting harvest count against existing `_crops_server_log/` output.
+- 94.6% of frames score exactly 0 on the bottom-line diff — clean separation from noise
+- Distribution trough at ~0.013; noise cluster runs 0.01–0.10; real events cluster at 0.15–0.40
+- Frames in the 0.10–0.40 range were inspected via sequential reads (seeking is imprecise in H.264 — always use sequential reads for verification)
+- Stage 2 (bottom-200px at 50%) provided no additional discrimination: every frame passing Stage 1 also passed Stage 2 at any tested threshold
+- **Final threshold: `DIFF_THRESHOLD = 0.10`** (single-stage, bottom-line only)
 
 ### Files
 - New: `frame_harvesting.py`
 - Unchanged: `extract_log.py`, `ocr_template.py`
 - Plan: `/home/donleo/.claude/plans/whimsical-stirring-hummingbird.md`
+
+---
+
+## 2026-04-07 — frame_harvesting.py scoped to extraction only
+
+### Prompt / Intent
+
+Simplify `frame_harvesting.py` to a single responsibility: detect changed frames and save full-region crops. Remove all OCR, overlap detection, and project imports. Make the file self-contained.
+
+### Key decisions
+
+**No overlap/shift detection**: Removed `find_overlap` entirely. Each detected change saves the complete region crop. Downstream stages will handle scroll detection if needed.
+
+**No project imports**: All dependencies (`remove_background`, `format_timestamp`, `load_calibration`, etc.) copied inline. Constants `GAME_LINE_STRIDE=13` and `GLYPH_HEIGHT=11` hardcoded. This makes the file a clean, standalone Stage 1 tool.
+
+**Output renamed**: `_crops_*` → `_frames_*` to reflect that these are full crops, not trimmed overlaps.
+
+**Manifest simplified**: `(frame_number, timestamp, crop_path)` — shift field removed.
+
+**Calibration guard**: If no calibration file is found, exit immediately with a message pointing to `calibrate.py` rather than proceeding with a silent failure.
+
+**Progress bar**: Live `\r`-updating bar showing %, frame count, per-region counts, and ETA. Updates every 100 frames. No extra dependencies.

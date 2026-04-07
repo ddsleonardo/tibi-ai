@@ -1,15 +1,20 @@
 """
-Frame harvesting pipeline — replaces extract_log.extract_frames().
+Frame harvesting — Stage 1 of the pipeline.
 
-Scans a gameplay video for log changes using a true B&W binarization (threshold
-128) and a two-stage, scale-invariant diff metric. Line positions are derived
-once from a mod-13 analysis on the midpoint frame.
+Scans a gameplay video for changes in each calibrated chat region and saves
+one full-region crop per detected change to disk. No OCR, no overlap detection.
 
-Usage (CLI drop-in for extract_log.py):
-    python frame_harvesting.py <video_path>
-    python frame_harvesting.py <video_path> --start 60 --end 300 --clean
+Output (per video):
+    output/<video>/
+        _frames_server_log/   000123.png ...  manifest.json
+        _frames_local_chat/   000456.png ...  manifest.json
+        _debug_harvest/       linemap_*.png
 
-The OCR phase (ocr_frames, assemble_entries) is still provided by extract_log.py.
+The manifests produced here are the input to the next pipeline stage (OCR).
+
+Usage:
+    python frame_harvesting.py videos/<video>.mp4
+    python frame_harvesting.py videos/<video>.mp4 --start 60 --end 300 --clean
 """
 
 import argparse
@@ -18,35 +23,75 @@ import logging
 import shutil
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from ocr_template import (
-    remove_background,
-    prepare_glyphs,
-    load_word_glyphs,
-    ocr_crop,
-    load_bg_template,
-    GAME_LINE_STRIDE,
-    GLYPH_HEIGHT,
-)
-
 # ---------------------------------------------------------------------------
-# Tuneable constants
+# Constants
 # ---------------------------------------------------------------------------
 
-# Diff threshold — tuned via interactive investigation (see dev_log.md).
-DIFF_THRESHOLD: float = 0.10   # bottom-line score at or above this → change detected
+# Font geometry (Tibia's fixed-width bitmap font)
+GAME_LINE_STRIDE: int = 13   # 11px glyph + 2px gap
+GLYPH_HEIGHT:     int = 11
 
-# avg lit pixels per phase below this → treat as a gap row
+# Background subtraction: max per-channel distance to count as background
+BG_DIFF_THRESHOLD: int = 30
+
+# Binarization: pixels above this → 255 (on), below → 0 (off)
+BINARIZE_THRESHOLD: int = 128
+
+# Cheap pre-filter: mean raw-gray pixel diff at 1/4 scale below this → skip process_frame.
+# Static H.264 frames produce ~0.5–2.0 from compression noise; real scroll events produce 5–20+.
+CHEAP_THRESHOLD: float = 2.0
+CHEAP_SCALE: int = 4  # downscale factor for the cheap pre-filter
+
+# Diff: bottom-line score at or above this → frame has changed
+# Tuned via interactive investigation — see investigations/dev_log.md
+DIFF_THRESHOLD: float = 0.10
+
+# avg lit pixels per mod-13 phase below this → treat as a gap row
 NEAR_ZERO_THRESH: float = 1.0
 
-BINARIZE_THRESHOLD: int = 128    # pixels > this → 255 (on), else 0 (off)
+# Progress bar update interval (frames)
+PROGRESS_INTERVAL: int = 100
 
 log = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Utilities (inlined from extract_log / ocr_template — no project imports)
+# ---------------------------------------------------------------------------
+
+def load_calibration(path: str) -> dict:
+    with open(path) as f:
+        return json.load(f)
+
+
+def format_timestamp(frame_number: int, fps: float) -> str:
+    total_seconds = frame_number / fps
+    minutes = int(total_seconds // 60)
+    seconds = total_seconds % 60
+    return f"{minutes:02d}:{seconds:05.2f}"
+
+
+def remove_background(frame: np.ndarray, bg: np.ndarray) -> np.ndarray:
+    """Zero out pixels that match the background template."""
+    h = min(frame.shape[0], bg.shape[0])
+    w = min(frame.shape[1], bg.shape[1])
+    diff = np.abs(frame[:h, :w].astype(np.int16) - bg[:h, :w].astype(np.int16))
+    mask = np.max(diff, axis=2) <= BG_DIFF_THRESHOLD
+    cleaned = frame.copy()
+    cleaned[:h, :w][mask] = 0
+    return cleaned
+
+
+def load_bg_template(path: Path) -> np.ndarray | None:
+    if path.exists():
+        return cv2.imread(str(path))
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -56,7 +101,7 @@ log = logging.getLogger(__name__)
 @dataclass
 class LineMap:
     """Fixed-position text-line layout for a calibrated region."""
-    line_ys: list[int]       # y of the first (top) pixel of each text line in the crop
+    line_ys: list[int]       # y of the first (top) pixel of each text line
     line_start_phase: int    # y % GAME_LINE_STRIDE where lines begin
     crop_height: int
     crop_width: int
@@ -76,12 +121,13 @@ class LineMap:
 def process_frame(crop_bgr: np.ndarray, bg_bgr: np.ndarray) -> np.ndarray:
     """Convert a BGR crop to true B&W: bg-subtract → grayscale → threshold 128.
 
-    All diff and line logic in this module operates exclusively on the
-    uint8 {0, 255} array returned here.
+    All diff and line logic operates exclusively on the uint8 {0, 255} array
+    returned here.
     """
     no_bg = remove_background(crop_bgr, bg_bgr)
     gray  = cv2.cvtColor(no_bg, cv2.COLOR_BGR2GRAY)
-    return np.where(gray > BINARIZE_THRESHOLD, 255, 0).astype(np.uint8)
+    _, bw = cv2.threshold(gray, BINARIZE_THRESHOLD, 255, cv2.THRESH_BINARY)
+    return bw
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +135,6 @@ def process_frame(crop_bgr: np.ndarray, bg_bgr: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 def _derive_line_start(zero_phases: list[int], avg_by_phase: np.ndarray) -> int:
-    """Given the gap phases, return the phase where text lines begin."""
     return int((max(zero_phases) + 1) % GAME_LINE_STRIDE)
 
 
@@ -99,8 +144,9 @@ def _find_zero_phases(avg_by_phase: np.ndarray, thresh: float) -> list[int]:
 
 def _read_frame_near(video_path: str, target: int, radius: int = 50) -> np.ndarray | None:
     """Try to read a frame at target, then try ±radius offsets."""
-    cap = cv2.VideoCapture(video_path)
-    candidates = [target] + [target + d for d in range(1, radius + 1) for d in (d, -d)]
+    cap        = cv2.VideoCapture(video_path)
+    candidates = [target] + [target + d for step in range(1, radius + 1)
+                              for d in (step, -step)]
     frame = None
     for idx in candidates:
         if idx < 0:
@@ -123,87 +169,73 @@ def find_lines(
 ) -> LineMap:
     """Determine fixed text-line positions in a calibrated region.
 
-    Args:
-        frame: Full BGR video frame (e.g. midpoint frame of the video).
+    Takes a single BGR frame (e.g. the video midpoint). Uses mod-GAME_LINE_STRIDE
+    analysis: the two phases with near-zero average lit-pixel count are the 2-px
+    gap rows; the phase immediately after is where text lines begin.
 
-    Uses mod-GAME_LINE_STRIDE analysis: the two phases with near-zero average
-    lit-pixel count are the 2-px gap rows between text lines.
-
-    Saves a debug PNG (processed frame with line boundaries drawn in light
-    blue) to debug_dir if provided.
+    Saves a debug PNG with line boundaries drawn in light blue if debug_dir
+    is provided.
     """
     r        = region
-    crop_bgr = frame[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]]
+    crop_bgr = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
     bw       = process_frame(crop_bgr, bg_bgr)
     H, W     = bw.shape
 
     lit_per_row  = (bw > 0).sum(axis=1)
-    avg_by_phase = np.array([lit_per_row[p::GAME_LINE_STRIDE].mean()
-                              for p in range(GAME_LINE_STRIDE)])
+    avg_by_phase = np.array(
+        [lit_per_row[p::GAME_LINE_STRIDE].mean() for p in range(GAME_LINE_STRIDE)]
+    )
 
     zero_phases = _find_zero_phases(avg_by_phase, NEAR_ZERO_THRESH)
 
     if len(zero_phases) == 2:
         line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
-        log.info(f"[{region_name}] gap phases: {zero_phases}, line_start_phase: {line_start_phase}")
+        log.info(f"[{region_name}] gap phases: {zero_phases}, start phase: {line_start_phase}")
 
     elif len(zero_phases) in (0, 1):
-        # Midpoint frame may be unusually text-dense — relax threshold
-        relaxed = NEAR_ZERO_THRESH * 3
+        relaxed     = NEAR_ZERO_THRESH * 3
         zero_phases = _find_zero_phases(avg_by_phase, relaxed)
         if len(zero_phases) >= 2:
-            zero_phases = sorted(zero_phases)[:2]
+            zero_phases      = sorted(zero_phases)[:2]
             line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
-            log.warning(f"[{region_name}] Only {len(_find_zero_phases(avg_by_phase, NEAR_ZERO_THRESH))} "
-                        f"gap phases at thresh {NEAR_ZERO_THRESH}; relaxed to {relaxed} → "
-                        f"gap phases {zero_phases}, line_start_phase {line_start_phase}")
+            log.warning(f"[{region_name}] relaxed threshold to {relaxed} → phases {zero_phases}")
         else:
             line_start_phase = 0
-            log.error(f"[{region_name}] Could not identify gap phases. avg_by_phase={avg_by_phase.tolist()}. "
-                      f"Defaulting line_start_phase=0.")
+            log.error(f"[{region_name}] could not identify gap phases; defaulting to 0. "
+                      f"avg_by_phase={avg_by_phase.tolist()}")
 
     elif len(zero_phases) in (3, 4):
-        # Frame nearly empty — use two lowest-average phases
-        sorted_phases = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
-        zero_phases   = sorted_phases[:2]
-        line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
-        log.warning(f"[{region_name}] {len(zero_phases)} near-zero phases found; "
-                    f"using two lowest: {zero_phases}, line_start_phase: {line_start_phase}")
-
-    else:  # 5+
-        # Frame is nearly blank — use two lowest-average phases and warn
         sorted_phases    = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
         zero_phases      = sorted_phases[:2]
         line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
-        log.warning(f"[{region_name}] {len(_find_zero_phases(avg_by_phase, NEAR_ZERO_THRESH))} near-zero phases "
-                    f"— frame may be mostly blank. Using two lowest: {zero_phases}, "
-                    f"line_start_phase: {line_start_phase}. Consider passing a busier frame.")
+        log.warning(f"[{region_name}] {len(zero_phases)} near-zero phases; using lowest two: {zero_phases}")
+
+    else:  # 5+
+        sorted_phases    = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
+        zero_phases      = sorted_phases[:2]
+        line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
+        log.warning(f"[{region_name}] frame appears mostly blank; using lowest two phases {zero_phases}. "
+                    f"Consider passing a busier frame.")
 
     line_ys = [y for y in range(H) if y % GAME_LINE_STRIDE == line_start_phase]
 
-    # Debug PNG: draw light blue rows at top and bottom of each line
     if debug_dir is not None:
         debug_dir.mkdir(parents=True, exist_ok=True)
-        vis = cv2.cvtColor(bw, cv2.COLOR_GRAY2BGR)
+        vis        = cv2.cvtColor(bw, cv2.COLOR_GRAY2BGR)
         light_blue = (230, 216, 173)  # BGR
         for y in line_ys:
-            vis[y, :] = light_blue
-            bottom    = min(y + GLYPH_HEIGHT - 1, H - 1)
-            vis[bottom, :] = light_blue
+            vis[y, :]                              = light_blue
+            vis[min(y + GLYPH_HEIGHT - 1, H - 1), :] = light_blue
         cv2.imwrite(str(debug_dir / f"linemap_{region_name}.png"), vis)
 
-    line_map = LineMap(line_ys=line_ys, line_start_phase=line_start_phase,
-                       crop_height=H, crop_width=W)
-    log.info(f"[{region_name}] {line_map.n_lines} lines, phase {line_start_phase}")
-    return line_map
+    lm = LineMap(line_ys=line_ys, line_start_phase=line_start_phase,
+                 crop_height=H, crop_width=W)
+    log.info(f"[{region_name}] {lm.n_lines} lines, phase {line_start_phase}")
+    return lm
 
 
 def get_nth_line(bw: np.ndarray, line_map: LineMap, n: int) -> np.ndarray:
-    """Extract the nth text-line crop (up to GLYPH_HEIGHT rows tall).
-
-    Callers should check that the result has at least 3 rows before using
-    it for matching (partial lines at crop edges may be shorter).
-    """
+    """Extract the nth text-line crop (up to GLYPH_HEIGHT rows tall)."""
     y = line_map.line_ys[n]
     return bw[y : min(y + GLYPH_HEIGHT, bw.shape[0]), :]
 
@@ -213,11 +245,7 @@ def get_nth_line(bw: np.ndarray, line_map: LineMap, n: int) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 def frame_diff_score(a: np.ndarray, b: np.ndarray) -> float:
-    """Scale-invariant diff between two B&W crops of the same shape.
-
-    Returns (lit pixels in absdiff) / (avg lit pixels in a and b).
-    Gives 0.0 when both frames are dark, avoiding division-by-zero.
-    """
+    """Scale-invariant diff: lit pixels in absdiff / avg lit pixels in a and b."""
     diff_lit = int((cv2.absdiff(a, b) > 0).sum())
     avg_lit  = ((a > 0).sum() + (b > 0).sum()) / 2.0
     return diff_lit / avg_lit if avg_lit > 0 else 0.0
@@ -229,11 +257,7 @@ def frames_differ(
     line_map: LineMap,
     threshold: float = DIFF_THRESHOLD,
 ) -> bool:
-    """Detect change by comparing the bottom text line of two processed frames.
-
-    Uses a scale-invariant score: differing lit pixels / avg lit pixels.
-    Score >= threshold → change detected.
-    """
+    """Detect change by comparing the bottom text line of two processed frames."""
     n         = line_map.bottom_line_idx()
     prev_line = get_nth_line(prev_bw, line_map, n)
     curr_line = get_nth_line(curr_bw, line_map, n)
@@ -243,7 +267,32 @@ def frames_differ(
 
 
 # ---------------------------------------------------------------------------
-# Step 4: harvest_video  (implemented after threshold investigation)
+# Progress bar
+# ---------------------------------------------------------------------------
+
+def _progress_bar(
+    frame_number: int,
+    start_frame: int,
+    end_frame: int,
+    elapsed: float,
+    counts: dict[str, int],
+    bar_width: int = 20,
+) -> str:
+    total   = max(1, end_frame - start_frame)
+    done    = frame_number - start_frame
+    pct     = done / total
+    filled  = int(pct * bar_width)
+    bar     = "█" * filled + "░" * (bar_width - filled)
+    rate    = done / elapsed if elapsed > 0 else 0
+    eta_s   = int((total - done) / rate) if rate > 0 else 0
+    eta_str = f"{eta_s // 60:02d}:{eta_s % 60:02d}"
+    counts_str = "  ".join(f"{n}: {c}" for n, c in counts.items())
+    return (f"\r[{bar}] {pct:3.0%}  frame {frame_number}/{end_frame}"
+            f"  {counts_str}  ETA {eta_str}")
+
+
+# ---------------------------------------------------------------------------
+# Step 4: Harvest video
 # ---------------------------------------------------------------------------
 
 def harvest_video(
@@ -255,45 +304,39 @@ def harvest_video(
     end: float | None = None,
     threshold: float = DIFF_THRESHOLD,
 ) -> dict[str, list[tuple]]:
-    """Scan video for log changes in all regions, saving crops to disk.
+    """Scan video for log changes in all regions, saving one crop per change.
 
     Returns {region_name: manifest} where each manifest entry is:
-        (frame_number: int, shift: int | None, timestamp: str, crop_path: str)
-
-    Compatible with extract_log.ocr_frames() and extract_log.assemble_entries().
+        (frame_number: int, timestamp: str, crop_path: str)
     """
-    from extract_log import find_overlap, format_timestamp  # TODO: move here when extract_log is retired
-
-    crops_dirs     = {name: output_dir / f"_crops_{name}" for name in regions}
-    manifest_paths = {name: crops_dirs[name] / "manifest.json" for name in regions}
+    frames_dirs    = {name: output_dir / f"_frames_{name}" for name in regions}
+    manifest_paths = {name: frames_dirs[name] / "manifest.json" for name in regions}
     debug_dir      = output_dir / "_debug_harvest"
 
     # Early-exit if all manifests already exist
     if all(p.exists() for p in manifest_paths.values()):
-        print("Phase 1: Skipping (all manifests already exist)")
+        print("Skipping scan — all manifests already exist.")
         manifests = {}
         for name, mp in manifest_paths.items():
             with open(mp) as f:
                 manifests[name] = [tuple(e) for e in json.load(f)]
         return manifests
 
-    for cd in crops_dirs.values():
-        cd.mkdir(parents=True, exist_ok=True)
+    for fd in frames_dirs.values():
+        fd.mkdir(parents=True, exist_ok=True)
 
-    # Read midpoint frame once, then build line maps for all regions
-    print("Phase 1: Detecting line positions...")
+    # Read midpoint frame once for line map derivation
     cap_tmp      = cv2.VideoCapture(video_path)
-    total_frames_tmp = int(cap_tmp.get(cv2.CAP_PROP_FRAME_COUNT))
-    mid          = total_frames_tmp // 2
-    cap_tmp.set(cv2.CAP_PROP_POS_FRAMES, mid)
-    ret_mid, mid_frame = cap_tmp.read()
+    total_frames = int(cap_tmp.get(cv2.CAP_PROP_FRAME_COUNT))
     cap_tmp.release()
-    if not ret_mid:
-        mid_frame = _read_frame_near(video_path, mid)
+    mid          = total_frames // 2
+
+    mid_frame = _read_frame_near(video_path, mid)
     if mid_frame is None:
-        print(f"Error: could not read midpoint frame ({mid})")
+        print(f"Error: could not read midpoint frame ({mid}) from {video_path}")
         sys.exit(1)
 
+    print("Detecting line positions...")
     line_maps: dict[str, LineMap] = {}
     for name, region in regions.items():
         lm = find_lines(mid_frame, region, bg_bgrs[name],
@@ -301,31 +344,25 @@ def harvest_video(
         line_maps[name] = lm
         print(f"  {name}: {lm.n_lines} lines, phase {lm.line_start_phase}")
 
-    # Pre-compute grayscale backgrounds for find_overlap
-    bg_grays = {
-        name: cv2.cvtColor(bg, cv2.COLOR_BGR2GRAY)
-        for name, bg in bg_bgrs.items()
-    }
-
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         print(f"Error: cannot open video '{video_path}'")
         sys.exit(1)
 
-    fps          = cap.get(cv2.CAP_PROP_FPS)
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    print(f"Video: {total_frames} frames at {fps:.1f} fps ({total_frames / fps:.1f}s)")
-
+    fps         = cap.get(cv2.CAP_PROP_FPS)
     start_frame = int(start * fps)
     end_frame   = int(end * fps) if end is not None else total_frames
     if start_frame > 0:
         cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
-    print(f"Processing frames {start_frame}–{end_frame} ({start:.0f}s–{end_frame / fps:.0f}s)")
-    print("Phase 1: Scanning for changes...")
 
-    manifests  = {name: [] for name in regions}
-    prev_bw    = {name: None for name in regions}
-    prev_gray  = {name: None for name in regions}
+    print(f"Scanning frames {start_frame}–{end_frame} "
+          f"({start:.0f}s–{end_frame / fps:.0f}s)  "
+          f"[threshold={threshold}]")
+
+    manifests   = {name: [] for name in regions}
+    prev_bw     = {name: None for name in regions}
+    prev_small  = {name: None for name in regions}
+    counts      = {name: 0 for name in regions}
 
     frame_number = start_frame
     t_start      = time.time()
@@ -337,41 +374,48 @@ def harvest_video(
 
         for name, region in regions.items():
             r        = region
-            crop_bgr = frame[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]]
-            bw       = process_frame(crop_bgr, bg_bgrs[name])
+            crop_bgr = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
+
+            # Cheap pre-filter: downscaled raw-gray diff to skip process_frame on static frames.
+            gray_small = cv2.resize(
+                cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY),
+                (crop_bgr.shape[1] // CHEAP_SCALE, crop_bgr.shape[0] // CHEAP_SCALE),
+                interpolation=cv2.INTER_AREA,
+            )
+            if prev_small[name] is not None:
+                if np.mean(cv2.absdiff(gray_small, prev_small[name])) < CHEAP_THRESHOLD:
+                    prev_small[name] = gray_small
+                    continue
+            prev_small[name] = gray_small
+
+            bw = process_frame(crop_bgr, bg_bgrs[name])
 
             if prev_bw[name] is None or frames_differ(
                 prev_bw[name], bw, line_maps[name], threshold
             ):
-                crop_gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
-
-                shift = None
-                if prev_gray[name] is not None:
-                    shift = find_overlap(prev_gray[name], crop_gray, bg_grays[name])
-
-                crop_to_save = crop_bgr[crop_bgr.shape[0] - shift:, :] if shift is not None else crop_bgr
-                crop_path    = str(crops_dirs[name] / f"{frame_number:06d}.png")
-                cv2.imwrite(crop_path, crop_to_save)
-
+                crop_path = str(frames_dirs[name] / f"{frame_number:06d}.png")
+                cv2.imwrite(crop_path, bw)
                 timestamp = format_timestamp(frame_number, fps)
-                manifests[name].append((frame_number, shift, timestamp, crop_path))
-
-                prev_gray[name] = crop_gray
+                manifests[name].append((frame_number, timestamp, crop_path))
+                counts[name] += 1
 
             prev_bw[name] = bw
 
         frame_number += 1
 
-        if frame_number % 3000 == 0:
-            elapsed = time.time() - t_start
-            pct     = (frame_number - start_frame) / max(1, end_frame - start_frame) * 100
-            counts  = ", ".join(f"{n}: {len(manifests[n])}" for n in regions)
-            print(f"  {pct:.0f}% ({frame_number}/{end_frame}) — {counts} — {elapsed:.1f}s")
+        if frame_number % PROGRESS_INTERVAL == 0 or frame_number == end_frame:
+            bar = _progress_bar(
+                frame_number, start_frame, end_frame,
+                time.time() - t_start, counts,
+            )
+            print(bar, end="", flush=True)
 
     cap.release()
+    print()  # newline after progress bar
+
     elapsed = time.time() - t_start
-    counts  = ", ".join(f"{n}: {len(manifests[n])}" for n in regions)
-    print(f"  Scan complete: {counts} in {elapsed:.1f}s")
+    summary = "  ".join(f"{n}: {len(manifests[n])} frames" for n in regions)
+    print(f"Done in {elapsed:.1f}s — {summary}")
 
     for name, mp in manifest_paths.items():
         with open(mp, "w") as f:
@@ -384,80 +428,70 @@ def harvest_video(
 # CLI entry point
 # ---------------------------------------------------------------------------
 
-_OUTPUT_NAMES = {
-    "server_log": "server_log.json",
-    "local_chat":  "local_chat.json",
-}
-
-
 def main():
-    from extract_log import (
-        load_calibration, ocr_frames, assemble_entries,
+    parser = argparse.ArgumentParser(
+        description="Stage 1: harvest changed frames from gameplay video"
     )
-
-    parser = argparse.ArgumentParser(description="Harvest changed frames from gameplay video")
     parser.add_argument("video")
-    parser.add_argument("--calibration", default=None)
-    parser.add_argument("--output-dir", default=None)
-    parser.add_argument("--start", type=float, default=0.0)
-    parser.add_argument("--end",   type=float, default=None)
-    parser.add_argument("--clean", action="store_true")
+    parser.add_argument("--calibration",    default=None,
+                        help="Path to calibration.json (default: auto-detect)")
+    parser.add_argument("--output-dir",     default=None)
+    parser.add_argument("--start",          type=float, default=0.0)
+    parser.add_argument("--end",            type=float, default=None)
+    parser.add_argument("--clean",          action="store_true",
+                        help="Delete previous _frames_* output before running")
     parser.add_argument("--diff-threshold", type=float, default=DIFF_THRESHOLD)
-    parser.add_argument("--workers", type=int, default=None)
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
     output_dir = Path(args.output_dir) if args.output_dir else Path("output") / video_name
 
+    # Resolve calibration path
+    if args.calibration:
+        cal_path = Path(args.calibration)
+    elif (output_dir / "_calibration" / "calibration.json").exists():
+        cal_path = output_dir / "_calibration" / "calibration.json"
+    elif Path("calibration.json").exists():
+        cal_path = Path("calibration.json")
+    else:
+        cal_path = output_dir / "_calibration" / "calibration.json"  # for error message
+
+    if not cal_path.exists():
+        print(f"No calibration found at {cal_path}")
+        print(f"Run first:  python calibrate.py {args.video}")
+        sys.exit(1)
+
+    print(f"Using calibration: {cal_path}")
+
     if args.clean and output_dir.exists():
-        for crops_dir in output_dir.glob("_crops_*"):
-            shutil.rmtree(crops_dir)
+        for frames_dir in output_dir.glob("_frames_*"):
+            shutil.rmtree(frames_dir)
         debug_dir = output_dir / "_debug_harvest"
         if debug_dir.exists():
             shutil.rmtree(debug_dir)
-        for fname in _OUTPUT_NAMES.values():
-            p = output_dir / fname
-            if p.exists():
-                p.unlink()
-        print(f"Cleaned outputs in {output_dir}")
+        print(f"Cleaned previous output in {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    if args.calibration:
-        cal_path = args.calibration
-    elif (output_dir / "_calibration" / "calibration.json").exists():
-        cal_path = str(output_dir / "_calibration" / "calibration.json")
-    else:
-        cal_path = "calibration.json"
-    print(f"Using calibration: {cal_path}")
-    cal = load_calibration(cal_path)
-
+    cal     = load_calibration(str(cal_path))
     regions = {k: cal[k] for k in ("local_chat", "server_log") if k in cal}
     if not regions:
         print("Error: calibration must contain 'server_log' and/or 'local_chat'")
         sys.exit(1)
 
-    cal_dir  = output_dir / "_calibration"
-    global_bg = load_bg_template()
-
+    cal_dir = output_dir / "_calibration"
     bg_bgrs: dict[str, np.ndarray] = {}
     for name in regions:
         per_video = cal_dir / f"bg_{name}.png"
         if per_video.exists():
             bg_bgrs[name] = cv2.imread(str(per_video))
             print(f"  bg template: {per_video}")
-        elif name == "server_log" and global_bg is not None:
-            bg_bgrs[name] = global_bg
         else:
-            # Fallback: blank background (no subtraction effect)
+            # Blank background — no subtraction effect
             r = regions[name]
             bg_bgrs[name] = np.zeros((r["h"], r["w"], 3), dtype=np.uint8)
+            print(f"  bg template: none (using blank for {name})")
 
-    print("Loading glyphs...")
-    glyphs      = prepare_glyphs()
-    word_glyphs = load_word_glyphs()
-
-    t_start   = time.time()
-    manifests = harvest_video(
+    harvest_video(
         video_path=args.video,
         output_dir=output_dir,
         regions=regions,
@@ -467,35 +501,6 @@ def main():
         threshold=args.diff_threshold,
     )
 
-    for name, manifest in manifests.items():
-        print(f"\nPhase 2: {name}")
-        per_video_bg_path = cal_dir / f"bg_{name}.png"
-        if per_video_bg_path.exists():
-            bg_for_ocr = cv2.imread(str(per_video_bg_path))
-        elif name == "server_log" and global_bg is not None:
-            bg_for_ocr = global_bg
-        else:
-            bg_for_ocr = None
-
-        job_manifest, ocr_results = ocr_frames(
-            manifest=manifest,
-            glyphs=glyphs,
-            bg=bg_for_ocr,
-            word_glyphs=word_glyphs,
-            workers=args.workers,
-        )
-
-        join    = (name == "server_log")
-        entries = assemble_entries(job_manifest, ocr_results, join_continuations=join)
-
-        out_path = output_dir / _OUTPUT_NAMES.get(name, f"{name}.json")
-        with open(out_path, "w") as f:
-            json.dump(entries, f, indent=2)
-        print(f"  {len(entries)} entries → {out_path}")
-
-    print(f"\nDone in {time.time() - t_start:.1f}s")
-
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     main()
