@@ -113,6 +113,23 @@ class LineMap:
     def bottom_line_idx(self) -> int:
         return len(self.line_ys) - 1
 
+    def to_dict(self) -> dict:
+        return {
+            "line_ys":          self.line_ys,
+            "line_start_phase": self.line_start_phase,
+            "crop_height":      self.crop_height,
+            "crop_width":       self.crop_width,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "LineMap":
+        return cls(
+            line_ys=d["line_ys"],
+            line_start_phase=d["line_start_phase"],
+            crop_height=d["crop_height"],
+            crop_width=d["crop_width"],
+        )
+
 
 # ---------------------------------------------------------------------------
 # Step 1: Frame processing
@@ -343,6 +360,9 @@ def harvest_video(
                         debug_dir=debug_dir, region_name=name)
         line_maps[name] = lm
         print(f"  {name}: {lm.n_lines} lines, phase {lm.line_start_phase}")
+        linemap_path = frames_dirs[name] / "linemap.json"
+        with open(linemap_path, "w") as f:
+            json.dump(lm.to_dict(), f)
 
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():

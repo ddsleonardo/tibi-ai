@@ -38,6 +38,40 @@ Replace `extract_log.py`'s frame-scanning phase with a cleaner, more modular mod
 
 ---
 
+## 2026-04-08 — overlap_crops.py: Stage 2 overlap detection and canonical cropping
+
+### Prompt / Intent
+
+New file `overlap_crops.py` (Stage 2). Reads `_frames_*/` B&W crops from Stage 1, detects how many new log lines appeared between consecutive frames, and saves canonical crops to `_crops_*/`.
+
+### Key decisions
+
+**Two-stage probe algorithm**: Rather than the old brute-force scan over all pixel-shift multiples (`extract_log.find_overlap`), the new approach is:
+1. Single-line probe: compare last line of prev against each line of curr (except the last, which must be new), scanning from the bottom up. The last line of prev should appear one stride higher per new line scrolled in.
+2. Wide block check on a probe hit: compare the full claimed overlap region (last k+1 lines of prev vs first k+1 lines of curr). Confirms the result and handles false positives from repeated identical messages.
+
+**Same thresholds**: `MIN_OVERLAP_SIMILARITY = 80.0` and `OVERLAP_WITHIN_PCT = 2.0` copied verbatim from `extract_log.find_overlap`.
+
+**Canonical crop format**: Each saved PNG contains only the new lines, padded with exactly 1 gap pixel on top and 1 on bottom. Text lines are therefore always at pixel rows `1, 14, 27, ...` (= `1 + n × 13`) — the crop is self-describing for downstream OCR. Height is exactly `n_new × GAME_LINE_STRIDE` pixels.
+
+**LineMap persistence**: `frame_harvesting.harvest_video()` now writes `_frames_<region>/linemap.json` after detecting line positions. Stage 2 loads this instead of needing the video file — `--clean` on Stage 2 cannot accidentally re-trigger Stage 1.
+
+**Manifest format**: 4-tuple `(frame_number, n_new_lines, timestamp, crop_path)` where `n_new_lines` is `null` (JSON) for full-scroll frames (first frame or no detectable overlap).
+
+**`--clean` safety**: only removes `_crops_*` folders, never `_frames_*`.
+
+### Output
+
+- `_crops_server_log/` and `_crops_local_chat/` with canonical B&W PNGs + `manifest.json`
+- First 60 seconds of `prison_minus3_pt1`: server_log 3 full / 34 partial, local_chat 2 full / 1 partial
+
+### Files
+
+- New: `overlap_crops.py`
+- Modified: `frame_harvesting.py` (LineMap.to_dict/from_dict, linemap.json write)
+
+---
+
 ## 2026-04-07 — frame_harvesting.py scoped to extraction only
 
 ### Prompt / Intent
