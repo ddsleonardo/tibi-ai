@@ -233,7 +233,7 @@ def extract_frames(
     [(frame_number, shift, timestamp, crop_path), ...].
     """
     crops_dirs     = {name: output_dir / f"_crops_{name}" for name in regions}
-    manifest_paths = {name: crops_dirs[name] / "manifest.json" for name in regions}
+    manifest_paths = {name: crops_dirs[name] / "_manifest.json" for name in regions}
 
     # Skip Phase 1 entirely if all manifests exist
     if all(d.exists() and p.exists()

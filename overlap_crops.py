@@ -158,7 +158,7 @@ def process_manifests(
         (frame_number, n_new_lines, timestamp, crop_path)
     """
     crops_dirs     = {name: output_dir / f"_crops_{name}" for name in regions}
-    manifest_paths = {name: crops_dirs[name] / "manifest.json" for name in regions}
+    manifest_paths = {name: crops_dirs[name] / "_manifest.json" for name in regions}
 
     if clean:
         for d in crops_dirs.values():
@@ -183,7 +183,7 @@ def process_manifests(
         frames_dir = output_dir / f"_frames_{name}"
 
         # Load Stage 1 manifest
-        frames_manifest_path = frames_dir / "manifest.json"
+        frames_manifest_path = frames_dir / "_manifest.json"
         if not frames_manifest_path.exists():
             print(f"  [{name}] No _frames_* manifest found at {frames_manifest_path} — skipping")
             all_manifests[name] = []

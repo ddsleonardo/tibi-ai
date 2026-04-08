@@ -6,8 +6,8 @@ one full-region crop per detected change to disk. No OCR, no overlap detection.
 
 Output (per video):
     output/<video>/
-        _frames_server_log/   000123.png ...  manifest.json
-        _frames_local_chat/   000456.png ...  manifest.json
+        _frames_server_log/   000123.png ...  __manifest.json
+        _frames_local_chat/   000456.png ...  __manifest.json
         _debug_harvest/       linemap_*.png
 
 The manifests produced here are the input to the next pipeline stage (OCR).
@@ -151,31 +151,6 @@ def process_frame(crop_bgr: np.ndarray, bg_bgr: np.ndarray) -> np.ndarray:
 # Step 2: Line finding
 # ---------------------------------------------------------------------------
 
-def _derive_line_start(zero_phases: list[int], avg_by_phase: np.ndarray) -> int:
-    return int((max(zero_phases) + 1) % GAME_LINE_STRIDE)
-
-
-def _find_zero_phases(avg_by_phase: np.ndarray, thresh: float) -> list[int]:
-    return [p for p in range(GAME_LINE_STRIDE) if avg_by_phase[p] < thresh]
-
-
-def _read_frame_near(video_path: str, target: int, radius: int = 50) -> np.ndarray | None:
-    """Try to read a frame at target, then try ±radius offsets."""
-    cap        = cv2.VideoCapture(video_path)
-    candidates = [target] + [target + d for step in range(1, radius + 1)
-                              for d in (step, -step)]
-    frame = None
-    for idx in candidates:
-        if idx < 0:
-            continue
-        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-        ret, f = cap.read()
-        if ret:
-            frame = f
-            break
-    cap.release()
-    return frame
-
 
 def find_lines(
     region: dict,
@@ -216,13 +191,12 @@ def find_lines(
         avg_by_phase = np.array(
             [lit_per_row[p::GAME_LINE_STRIDE].mean() for p in range(GAME_LINE_STRIDE)]
         )
-        zero_phases = _find_zero_phases(avg_by_phase, NEAR_ZERO_THRESH)
+        zero_phases = [p for p in range(GAME_LINE_STRIDE) if avg_by_phase[p] < NEAR_ZERO_THRESH]
         if len(zero_phases) >= 2:
-            zero_phases      = sorted(zero_phases)[:2] if len(zero_phases) > 2 else zero_phases
-            line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
+            line_start_phase = int((max(zero_phases) + 1) % GAME_LINE_STRIDE)
         else:
             sorted_phases    = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
-            line_start_phase = _derive_line_start(sorted_phases[:2], avg_by_phase)
+            line_start_phase = int((max(sorted_phases[:2]) + 1) % GAME_LINE_STRIDE)
         log.warning(f"[{region_name}] derived line_start_phase={line_start_phase} from frame "
                     f"(re-run calibrate.py to store this permanently)")
 
@@ -319,7 +293,7 @@ def harvest_video(
         (frame_number: int, timestamp: str, crop_path: str)
     """
     frames_dirs    = {name: output_dir / f"_frames_{name}" for name in regions}
-    manifest_paths = {name: frames_dirs[name] / "manifest.json" for name in regions}
+    manifest_paths = {name: frames_dirs[name] / "_manifest.json" for name in regions}
     debug_dir      = output_dir / "_debug_harvest"
 
     # Early-exit if all manifests already exist
