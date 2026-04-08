@@ -38,6 +38,28 @@ Replace `extract_log.py`'s frame-scanning phase with a cleaner, more modular mod
 
 ---
 
+## 2026-04-08 — Line finding moved to calibration
+
+### Prompt / Intent
+
+`frame_harvesting.py` was re-deriving line positions (mod-13 phase analysis) on every run by seeking to the midpoint frame. Since line positions are a fixed property of the screen region layout, this belongs in calibration — computed once and stored.
+
+### Key decisions
+
+**Phase computed once per calibration**: `calibrate.py` now calls `_compute_line_start_phase()` after `snap_to_grid` and stores `line_start_phase` in each region entry of `calibration.json`. Both regions share the same phase (they're vertically aligned), so it's computed from `local_chat` and applied to both.
+
+**No midpoint frame read in frame_harvesting**: `harvest_video()` builds `LineMap` objects directly from `calibration["line_start_phase"]` — no video open, no seeking. `find_lines()` signature changed: `region` is the first arg; `frame`/`bg_bgr` are optional and only used if `line_start_phase` is absent (legacy calibration files).
+
+**One shared line map**: All regions share the same `line_ys` (identical `y` and `h`). Line positions are computed once; per-region `LineMap` objects differ only in `crop_width`.
+
+**Legacy fallback**: If calibration lacks `line_start_phase`, `find_lines` falls back to the old mod-13 derivation from a supplied frame (with a warning to re-run `calibrate.py`).
+
+### Files
+
+- Modified: `calibrate.py`, `frame_harvesting.py`
+
+---
+
 ## 2026-04-08 — overlap_crops.py: Stage 2 overlap detection and canonical cropping
 
 ### Prompt / Intent

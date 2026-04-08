@@ -157,6 +157,32 @@ def auto_detect(frame: np.ndarray) -> dict:
     }
 
 
+def _compute_line_start_phase(frame: np.ndarray, region: dict) -> int:
+    """Find line_start_phase via mod-GAME_LINE_STRIDE analysis on the region crop.
+
+    Averages lit pixels per phase index across all rows.  The two phases with
+    near-zero averages are the 2-pixel gap between lines; the phase immediately
+    after is where text lines begin.
+    """
+    r    = region
+    crop = frame[r["y"]:r["y"]+r["h"], r["x"]:r["x"]+r["w"]]
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    _, bw = cv2.threshold(gray, 128, 255, cv2.THRESH_BINARY)
+
+    lit_per_row  = (bw > 0).sum(axis=1)
+    avg_by_phase = np.array(
+        [lit_per_row[p::GAME_LINE_STRIDE].mean() for p in range(GAME_LINE_STRIDE)]
+    )
+
+    near_zero = [p for p in range(GAME_LINE_STRIDE) if avg_by_phase[p] < 1.0]
+    if len(near_zero) >= 2:
+        return int((max(near_zero) + 1) % GAME_LINE_STRIDE)
+
+    # Fallback: use the two lowest phases
+    sorted_phases = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
+    return int((max(sorted_phases[:2]) + 1) % GAME_LINE_STRIDE)
+
+
 def snap_to_grid(regions: dict, frame: np.ndarray) -> dict:
     """Re-snap y boundaries to the 13px text line grid after user adjustment."""
     bw = _binarize(frame)
@@ -391,6 +417,11 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
             n = int(self.headers.get("Content-Length", 0))
             submitted = json.loads(self.rfile.read(n))
             snapped   = snap_to_grid(submitted, frame)
+            # All regions share the same y/h alignment — compute phase once
+            ref_region = snapped.get("local_chat") or next(iter(snapped.values()))
+            phase = _compute_line_start_phase(frame, ref_region)
+            for name in snapped:
+                snapped[name]["line_start_phase"] = phase
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(json.dumps(snapped, indent=2))
             print(f"\nSaved to {output_path}:")

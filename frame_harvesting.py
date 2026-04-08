@@ -178,70 +178,62 @@ def _read_frame_near(video_path: str, target: int, radius: int = 50) -> np.ndarr
 
 
 def find_lines(
-    frame: np.ndarray,
     region: dict,
-    bg_bgr: np.ndarray,
     debug_dir: Path | None = None,
     region_name: str = "region",
+    frame: np.ndarray | None = None,
+    bg_bgr: np.ndarray | None = None,
 ) -> LineMap:
-    """Determine fixed text-line positions in a calibrated region.
+    """Build a LineMap for a calibrated region.
 
-    Takes a single BGR frame (e.g. the video midpoint). Uses mod-GAME_LINE_STRIDE
-    analysis: the two phases with near-zero average lit-pixel count are the 2-px
-    gap rows; the phase immediately after is where text lines begin.
+    If region contains 'line_start_phase' (set by calibrate.py), use it
+    directly — no frame or video access needed.
+
+    If 'line_start_phase' is absent (legacy calibration), derive it via
+    mod-GAME_LINE_STRIDE analysis on the provided frame (frame and bg_bgr
+    must both be supplied in that case).
 
     Saves a debug PNG with line boundaries drawn in light blue if debug_dir
     is provided.
     """
-    r        = region
-    crop_bgr = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
-    bw       = process_frame(crop_bgr, bg_bgr)
-    H, W     = bw.shape
+    H = region["h"]
+    W = region["w"]
 
-    lit_per_row  = (bw > 0).sum(axis=1)
-    avg_by_phase = np.array(
-        [lit_per_row[p::GAME_LINE_STRIDE].mean() for p in range(GAME_LINE_STRIDE)]
-    )
+    if "line_start_phase" in region:
+        line_start_phase = region["line_start_phase"]
+    else:
+        # Legacy path: derive from frame
+        if frame is None or bg_bgr is None:
+            raise ValueError(
+                f"[{region_name}] calibration has no line_start_phase — "
+                "re-run calibrate.py, or supply frame and bg_bgr to find_lines()"
+            )
+        r        = region
+        crop_bgr = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
+        bw_tmp   = process_frame(crop_bgr, bg_bgr)
 
-    zero_phases = _find_zero_phases(avg_by_phase, NEAR_ZERO_THRESH)
-
-    if len(zero_phases) == 2:
-        line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
-        log.info(f"[{region_name}] gap phases: {zero_phases}, start phase: {line_start_phase}")
-
-    elif len(zero_phases) in (0, 1):
-        relaxed     = NEAR_ZERO_THRESH * 3
-        zero_phases = _find_zero_phases(avg_by_phase, relaxed)
+        lit_per_row  = (bw_tmp > 0).sum(axis=1)
+        avg_by_phase = np.array(
+            [lit_per_row[p::GAME_LINE_STRIDE].mean() for p in range(GAME_LINE_STRIDE)]
+        )
+        zero_phases = _find_zero_phases(avg_by_phase, NEAR_ZERO_THRESH)
         if len(zero_phases) >= 2:
-            zero_phases      = sorted(zero_phases)[:2]
+            zero_phases      = sorted(zero_phases)[:2] if len(zero_phases) > 2 else zero_phases
             line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
-            log.warning(f"[{region_name}] relaxed threshold to {relaxed} → phases {zero_phases}")
         else:
-            line_start_phase = 0
-            log.error(f"[{region_name}] could not identify gap phases; defaulting to 0. "
-                      f"avg_by_phase={avg_by_phase.tolist()}")
-
-    elif len(zero_phases) in (3, 4):
-        sorted_phases    = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
-        zero_phases      = sorted_phases[:2]
-        line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
-        log.warning(f"[{region_name}] {len(zero_phases)} near-zero phases; using lowest two: {zero_phases}")
-
-    else:  # 5+
-        sorted_phases    = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
-        zero_phases      = sorted_phases[:2]
-        line_start_phase = _derive_line_start(zero_phases, avg_by_phase)
-        log.warning(f"[{region_name}] frame appears mostly blank; using lowest two phases {zero_phases}. "
-                    f"Consider passing a busier frame.")
+            sorted_phases    = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
+            line_start_phase = _derive_line_start(sorted_phases[:2], avg_by_phase)
+        log.warning(f"[{region_name}] derived line_start_phase={line_start_phase} from frame "
+                    f"(re-run calibrate.py to store this permanently)")
 
     line_ys = [y for y in range(H) if y % GAME_LINE_STRIDE == line_start_phase]
 
     if debug_dir is not None:
         debug_dir.mkdir(parents=True, exist_ok=True)
-        vis        = cv2.cvtColor(bw, cv2.COLOR_GRAY2BGR)
+        vis        = np.zeros((H, W, 3), dtype=np.uint8)
         light_blue = (230, 216, 173)  # BGR
         for y in line_ys:
-            vis[y, :]                              = light_blue
+            vis[y, :]                                 = light_blue
             vis[min(y + GLYPH_HEIGHT - 1, H - 1), :] = light_blue
         cv2.imwrite(str(debug_dir / f"linemap_{region_name}.png"), vis)
 
@@ -342,24 +334,34 @@ def harvest_video(
     for fd in frames_dirs.values():
         fd.mkdir(parents=True, exist_ok=True)
 
-    # Read midpoint frame once for line map derivation
     cap_tmp      = cv2.VideoCapture(video_path)
     total_frames = int(cap_tmp.get(cv2.CAP_PROP_FRAME_COUNT))
     cap_tmp.release()
-    mid          = total_frames // 2
 
-    mid_frame = _read_frame_near(video_path, mid)
-    if mid_frame is None:
-        print(f"Error: could not read midpoint frame ({mid}) from {video_path}")
-        sys.exit(1)
+    # All regions share the same y/h alignment — derive line positions once.
+    ref_name   = "local_chat" if "local_chat" in regions else next(iter(regions))
+    ref_region = regions[ref_name]
+    shared_lm  = find_lines(ref_region, debug_dir=None, region_name=ref_name)
+    print(f"Line map: {shared_lm.n_lines} lines, phase {shared_lm.line_start_phase}")
 
-    print("Detecting line positions...")
     line_maps: dict[str, LineMap] = {}
     for name, region in regions.items():
-        lm = find_lines(mid_frame, region, bg_bgrs[name],
-                        debug_dir=debug_dir, region_name=name)
+        lm = LineMap(
+            line_ys=shared_lm.line_ys,
+            line_start_phase=shared_lm.line_start_phase,
+            crop_height=shared_lm.crop_height,
+            crop_width=region["w"],
+        )
         line_maps[name] = lm
-        print(f"  {name}: {lm.n_lines} lines, phase {lm.line_start_phase}")
+        # Write per-region debug PNG (width differs between regions)
+        if debug_dir is not None:
+            debug_dir.mkdir(parents=True, exist_ok=True)
+            vis        = np.zeros((lm.crop_height, lm.crop_width, 3), dtype=np.uint8)
+            light_blue = (230, 216, 173)
+            for y in lm.line_ys:
+                vis[y, :]                                    = light_blue
+                vis[min(y + GLYPH_HEIGHT - 1, lm.crop_height - 1), :] = light_blue
+            cv2.imwrite(str(debug_dir / f"linemap_{name}.png"), vis)
         linemap_path = frames_dirs[name] / "linemap.json"
         with open(linemap_path, "w") as f:
             json.dump(lm.to_dict(), f)
