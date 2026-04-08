@@ -5,10 +5,19 @@ Extracts a frame from near the end of the video, auto-detects the two chat
 windows (Local Chat and Server Log + Loot), opens a browser for the user to
 confirm or adjust, then saves the result.
 
+After the user confirms regions, the script automatically:
+  1. Seeks to the video midpoint and uses mod-13 analysis to locate exact line
+     positions, then tightens y/h so the crop starts on the first text row and
+     covers an integer number of complete 13px strides (line_start_phase = 0).
+  2. Saves linemap_<region>.png visualisations overlaid on that same frame.
+  3. Scans the first --scan-seconds of the video for the emptiest frame per
+     region and saves it as bg_<region>.png.
+
 Usage:
-    python calibrate.py videos/new_layout.mp4
-    # → output/new_layout/calibration.json
+    python calibrate.py videos/<video>.mp4
+    python calibrate.py videos/<video>.mp4 --rescan-bg   # redo bg only
 """
+
 import argparse
 import http.server
 import json
@@ -24,14 +33,16 @@ import numpy as np
 
 from ocr_template import BRIGHTNESS_THRESHOLD, GAME_LINE_STRIDE
 
+GLYPH_HEIGHT: int = 11   # pixel height of each text glyph (11px glyph + 2px gap = 13px stride)
+
 
 # ── Frame extraction ────────────────────────────────────────────────────────────
 
-def extract_frame(video_path: str) -> np.ndarray:
-    """Return a frame at 2/3 of video duration."""
+def extract_frame(video_path: str, fraction: float = 2 / 3) -> np.ndarray:
+    """Return a frame at the given fraction of video duration."""
     cap = cv2.VideoCapture(video_path)
     total = cap.get(cv2.CAP_PROP_FRAME_COUNT)
-    cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * 2 / 3))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * fraction))
     ret, frame = cap.read()
     cap.release()
     if not ret:
@@ -130,45 +141,40 @@ def auto_detect(frame: np.ndarray) -> dict:
     x_sep_start  = separator[0]   - 1   # Local Chat ends here
     x_sep_end    = separator[-1]  + 1   # Server Log starts here
 
-    # ── 3. Snap y to line grid ─────────────────────────────────────────────────
-    lc_bw   = bw[y_top:y_bottom, x_chat_left:x_sep_start]
-    y_first = y_top
-    for dy in range(min(30, chat_h)):
-        if lc_bw[dy].sum() / 255 > 3:
-            y_first = y_top + dy
-            break
-
-    n_lines = (y_bottom - y_first) // GAME_LINE_STRIDE
-    y_end   = y_first + n_lines * GAME_LINE_STRIDE
-
     return {
         "local_chat": {
             "x": x_chat_left,
-            "y": y_first,
+            "y": y_top,
             "w": x_sep_start - x_chat_left,
-            "h": y_end - y_first,
+            "h": y_bottom - y_top,
         },
         "server_log": {
             "x": x_sep_end,
-            "y": y_first,
+            "y": y_top,
             "w": x_chat_right - x_sep_end,
-            "h": y_end - y_first,
+            "h": y_bottom - y_top,
         },
     }
 
 
-def _compute_line_start_phase(frame: np.ndarray, region: dict) -> int:
-    """Find line_start_phase via mod-GAME_LINE_STRIDE analysis on the region crop.
+# ── Line-based tightening ──────────────────────────────────────────────────────
 
-    Averages lit pixels per phase index across all rows.  The two phases with
-    near-zero averages are the 2-pixel gap between lines; the phase immediately
-    after is where text lines begin.
+def tighten_to_lines(region: dict, frame: np.ndarray) -> tuple[dict, list[int]]:
+    """Use mod-GAME_LINE_STRIDE analysis to find where text lines actually land
+    in the rough region crop, then return a tightened {y, h} and the resulting
+    line_ys (always [0, 13, 26, ...] in the tightened crop).
+
+    frame must contain actual text in the region for reliable phase detection.
+    Returns:
+        tightened: dict with updated y and h (x and w are unchanged)
+        line_ys:   list of line top-row offsets within the tightened crop
     """
     r    = region
-    crop = frame[r["y"]:r["y"]+r["h"], r["x"]:r["x"]+r["w"]]
+    crop = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
     gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     _, bw = cv2.threshold(gray, 128, 255, cv2.THRESH_BINARY)
 
+    H = crop.shape[0]
     lit_per_row  = (bw > 0).sum(axis=1)
     avg_by_phase = np.array(
         [lit_per_row[p::GAME_LINE_STRIDE].mean() for p in range(GAME_LINE_STRIDE)]
@@ -176,32 +182,97 @@ def _compute_line_start_phase(frame: np.ndarray, region: dict) -> int:
 
     near_zero = [p for p in range(GAME_LINE_STRIDE) if avg_by_phase[p] < 1.0]
     if len(near_zero) >= 2:
-        return int((max(near_zero) + 1) % GAME_LINE_STRIDE)
+        phase = int((max(near_zero) + 1) % GAME_LINE_STRIDE)
+    else:
+        # Fallback: two lowest phases (may be inaccurate on frames with little text)
+        sorted_phases = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
+        phase = int((max(sorted_phases[:2]) + 1) % GAME_LINE_STRIDE)
 
-    # Fallback: use the two lowest phases
-    sorted_phases = sorted(range(GAME_LINE_STRIDE), key=lambda p: avg_by_phase[p])
-    return int((max(sorted_phases[:2]) + 1) % GAME_LINE_STRIDE)
+    # Lines within the rough crop
+    rough_line_ys = [y for y in range(H) if y % GAME_LINE_STRIDE == phase]
+    n_lines = len(rough_line_ys)
+
+    # Tighten: position the crop so there is exactly 1 gap row at the top
+    # (before the first glyph) and 1 gap row at the bottom (after the last
+    # glyph), with h = n_lines * GAME_LINE_STRIDE covering all strides exactly.
+    # This gives line_start_phase = 1 (lines at rows 1, 14, 27, ...).
+    # The rough crop from the browser always includes at least one gap row above
+    # the first glyph (rough_line_ys[0] >= 1), so backing up by 1 is safe.
+    offset = rough_line_ys[0] - 1   # rows to skip from top of rough crop
+    new_y  = r["y"] + offset
+    new_h  = n_lines * GAME_LINE_STRIDE
+
+    tightened = dict(r)   # copy x, w, and any other keys
+    tightened["y"] = new_y
+    tightened["h"] = new_h
+    tightened["line_start_phase"] = 1
+
+    line_ys = [1 + i * GAME_LINE_STRIDE for i in range(n_lines)]
+    return tightened, line_ys
 
 
-def snap_to_grid(regions: dict, frame: np.ndarray) -> dict:
-    """Re-snap y boundaries to the 13px text line grid after user adjustment."""
-    bw = _binarize(frame)
-    lc = regions["local_chat"]
+def save_linemap_vis(cal_dir: Path, regions: dict, frame: np.ndarray, line_ys: list[int]) -> None:
+    """Save a linemap PNG per region: the frame crop with cyan lines marking
+    the top and bottom pixel of each text row."""
+    for name, region in regions.items():
+        r    = region
+        crop = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]].copy()
+        H    = crop.shape[0]
+        for y in line_ys:
+            if y < H:
+                crop[y, :] = (0, 255, 255)           # cyan — line top
+            bot = y + GLYPH_HEIGHT - 1
+            if bot < H:
+                crop[bot, :] = (0, 180, 180)          # dimmer cyan — line bottom
+        out_path = cal_dir / f"linemap_{name}.png"
+        cv2.imwrite(str(out_path), crop)
+        print(f"  linemap_{name}.png  ({len(line_ys)} lines)")
 
-    lc_bw   = bw[lc["y"] : lc["y"] + lc["h"], lc["x"] : lc["x"] + lc["w"]]
-    y_first = lc["y"]
-    for dy in range(min(30, lc["h"])):
-        if lc_bw[dy].sum() / 255 > 3:
-            y_first = lc["y"] + dy
+
+# ── Background scanning ────────────────────────────────────────────────────────
+
+def scan_video_for_bg(
+    video_path: str,
+    regions: dict,
+    search_seconds: float = 30,
+) -> dict[str, tuple]:
+    """Scan the first search_seconds for the emptiest frame per region.
+
+    The frame with the fewest bright pixels wins — cursor pixels inflate the
+    count, so the cursor-free empty frame beats one where the cursor happens
+    to be visible.
+
+    Returns {region_name: (crop_bgr, frame_num, timestamp, pixel_count)}.
+    """
+    cap          = cv2.VideoCapture(video_path)
+    fps          = cap.get(cv2.CAP_PROP_FPS)
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    end_frame    = min(int(search_seconds * fps), total_frames)
+
+    best:        dict[str, tuple] = {}
+    best_scores: dict[str, float] = {name: float("inf") for name in regions}
+
+    frame_num = 0
+    while frame_num < end_frame:
+        ret, frame = cap.read()
+        if not ret:
             break
 
-    n_lines   = (lc["y"] + lc["h"] - y_first) // GAME_LINE_STRIDE
-    snapped_h = n_lines * GAME_LINE_STRIDE
+        for name, region in regions.items():
+            r    = region
+            crop = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
+            bw   = _binarize(crop)
+            score = float(bw.sum() / 255)
+            if score < best_scores[name]:
+                best_scores[name] = score
+                secs = frame_num / fps
+                ts   = f"{int(secs // 60):02d}:{secs % 60:05.2f}"
+                best[name] = (crop.copy(), frame_num, ts, score)
 
-    for key in ("local_chat", "server_log"):
-        regions[key]["y"] = y_first
-        regions[key]["h"] = snapped_h
-    return regions
+        frame_num += 1
+
+    cap.release()
+    return best
 
 
 # ── Browser UI ─────────────────────────────────────────────────────────────────
@@ -416,20 +487,14 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
                 self.send_response(404); self.end_headers(); return
             n = int(self.headers.get("Content-Length", 0))
             submitted = json.loads(self.rfile.read(n))
-            snapped   = snap_to_grid(submitted, frame)
-            # All regions share the same y/h alignment — compute phase once
-            ref_region = snapped.get("local_chat") or next(iter(snapped.values()))
-            phase = _compute_line_start_phase(frame, ref_region)
-            for name in snapped:
-                snapped[name]["line_start_phase"] = phase
+            # Save rough regions as-is; tightening happens in main() after
+            # the browser closes, using the video mid frame for line analysis.
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_text(json.dumps(snapped, indent=2))
-            print(f"\nSaved to {output_path}:")
-            print(json.dumps(snapped, indent=2))
+            output_path.write_text(json.dumps(submitted, indent=2))
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
-            self.wfile.write(b"Calibration saved. You can close this tab.")
+            self.wfile.write(b"Regions saved - computing line map, please wait ...")
             done.set()
 
     srv = http.server.HTTPServer(("127.0.0.1", 8765), Handler)
@@ -444,51 +509,47 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
     shutil.rmtree(tmp, ignore_errors=True)
 
 
-# ── Empty-frame detection ───────────────────────────────────────────────────────
+# ── Post-calibration processing ────────────────────────────────────────────────
 
-def find_bg_frames(
-    video_path: str,
-    regions: dict,
-    search_seconds: float = 30,
-) -> dict[str, tuple]:
-    """Scan the first search_seconds of video for the cleanest empty chat frame.
-
-    Checks every frame (not just changed ones) so that a cursor disappearing in a
-    stable window doesn't get missed. The frame with the fewest bright pixels per
-    region is returned — cursor pixels inflate the count, so the cursor-free empty
-    frame wins over one where the cursor happens to be present.
-
-    Returns {region_name: (crop_bgr, frame_num, timestamp, pixel_count)}.
+def post_calibration(video_path: str, cal_path: Path, scan_seconds: float) -> None:
+    """After regions are confirmed in the browser, do the full post-processing:
+      1. Seek to the video midpoint, find exact line positions, tighten regions.
+      2. Save linemap visualisations.
+      3. Scan first scan_seconds for background frames and save bg templates.
     """
-    cap          = cv2.VideoCapture(video_path)
-    fps          = cap.get(cv2.CAP_PROP_FPS)
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    end_frame    = min(int(search_seconds * fps), total_frames)
+    cal     = json.loads(cal_path.read_text())
+    cal_dir = cal_path.parent
 
-    best:        dict[str, tuple] = {}
-    best_scores: dict[str, float] = {name: float("inf") for name in regions}
+    # ── Step 1: tighten y/h from mid-frame line analysis ──────────────────────
+    print("\nExtracting mid frame for line analysis ...")
+    mid_frame = extract_frame(video_path, fraction=0.5)
 
-    frame_num = 0
-    while frame_num < end_frame:
-        ret, frame = cap.read()
-        if not ret:
-            break
+    ref_name   = "local_chat" if "local_chat" in cal else next(iter(cal))
+    ref_region = cal[ref_name]
+    tightened, line_ys = tighten_to_lines(ref_region, mid_frame)
+    n_lines = len(line_ys)
+    print(f"  {n_lines} lines detected  →  y={tightened['y']}  h={tightened['h']}  "
+          f"(line_start_phase=1: 1 gap row top + bottom)")
 
-        for name, region in regions.items():
-            r    = region
-            crop = frame[r["y"]:r["y"] + r["h"], r["x"]:r["x"] + r["w"]]
-            bw   = _binarize(crop)
-            score = float(bw.sum() / 255)
-            if score < best_scores[name]:
-                best_scores[name] = score
-                secs = frame_num / fps
-                ts   = f"{int(secs // 60):02d}:{secs % 60:05.2f}"
-                best[name] = (crop.copy(), frame_num, ts, score)
+    # Apply tightened y/h + phase to all regions (x and w unchanged).
+    for name in cal:
+        cal[name]["y"]                = tightened["y"]
+        cal[name]["h"]                = tightened["h"]
+        cal[name]["line_start_phase"]  = 1
+    cal_path.write_text(json.dumps(cal, indent=2))
+    print(f"  Saved → {cal_path}")
 
-        frame_num += 1
+    # ── Step 2: linemap visualisations ────────────────────────────────────────
+    print("\nSaving linemap visualisations ...")
+    save_linemap_vis(cal_dir, cal, mid_frame, line_ys)
 
-    cap.release()
-    return best
+    # ── Step 3: background scan ────────────────────────────────────────────────
+    print(f"\nScanning first {scan_seconds:.0f}s for background frames ...")
+    bg_results = scan_video_for_bg(video_path, cal, scan_seconds)
+    for name, (crop, frame_num, ts, score) in bg_results.items():
+        out_path = cal_dir / f"bg_{name}.png"
+        cv2.imwrite(str(out_path), crop)
+        print(f"  bg_{name}.png  ← frame {frame_num} ({ts}), {int(score)} bright pixels")
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────
@@ -496,35 +557,30 @@ def find_bg_frames(
 def main():
     parser = argparse.ArgumentParser(description="Calibrate dual-chat window regions")
     parser.add_argument("video", help="Path to the video file")
-    parser.add_argument("--find-bg", action="store_true",
-                        help="Search for empty (cleared) chat frames and save as bg templates. "
+    parser.add_argument("--rescan-bg", action="store_true",
+                        help="Re-scan for background frames without re-opening the browser UI. "
                              "Requires calibration.json to already exist.")
-    parser.add_argument("--search-bg-seconds", type=float, default=30,
-                        help="How far into the video to search for an empty frame (default: 30s)")
+    parser.add_argument("--scan-seconds", type=float, default=30,
+                        help="How far into the video to search for an empty bg frame (default: 30s)")
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
     output_dir = Path("output") / video_name
+    cal_dir    = output_dir / "_calibration"
+    cal_path   = cal_dir / "calibration.json"
 
-    cal_dir = output_dir / "_calibration"
-
-    if args.find_bg:
-        cal_path = cal_dir / "calibration.json"
+    if args.rescan_bg:
         if not cal_path.exists():
             print(f"Error: {cal_path} not found. Run calibration first.")
             return
-        regions = json.loads(cal_path.read_text())
-        print(f"Searching first {args.search_bg_seconds:.0f}s for empty (cleared) frames ...")
-        bg_results = find_bg_frames(args.video, regions, args.search_bg_seconds)
+        cal = json.loads(cal_path.read_text())
+        print(f"Scanning first {args.scan_seconds:.0f}s for background frames ...")
+        bg_results = scan_video_for_bg(args.video, cal, args.scan_seconds)
         for name, (crop, frame_num, ts, score) in bg_results.items():
             out_path = cal_dir / f"bg_{name}.png"
             cv2.imwrite(str(out_path), crop)
-            print(f"  {name}: frame {frame_num} ({ts}), {int(score)} bright pixels → {out_path}")
-        if not bg_results:
-            print("  No frame changes found in search window.")
+            print(f"  bg_{name}.png  ← frame {frame_num} ({ts}), {int(score)} bright pixels")
         return
-
-    output_path = cal_dir / "calibration.json"
 
     print(f"Extracting calibration frame from {args.video} ...")
     frame = extract_frame(args.video)
@@ -547,8 +603,9 @@ def main():
             "server_log": {"x": mid, "y": y0, "w": fw - mid, "h": fh - y0},
         }
 
-    run_browser_ui(frame, regions, output_path)
-    print(f"\nCalibration saved. Run with --find-bg to detect empty background frames.")
+    run_browser_ui(frame, regions, cal_path)
+    post_calibration(args.video, cal_path, args.scan_seconds)
+    print("\nDone. You can now run frame_harvesting.py.")
 
 
 if __name__ == "__main__":
