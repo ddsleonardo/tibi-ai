@@ -257,6 +257,9 @@ def main():
     parser.add_argument("--clean", action="store_true",
                         help="Delete previous _crops_* output before running "
                              "(never touches _frames_*)")
+    parser.add_argument("--regions", nargs="+", metavar="REGION",
+                        help="Only process these regions (e.g. --regions local_chat). "
+                             "Default: all discovered _frames_* folders.")
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
@@ -268,15 +271,25 @@ def main():
         sys.exit(1)
 
     # Discover regions from _frames_* folders
-    regions = sorted(
+    discovered = sorted(
         d.name[len("_frames_"):]
         for d in output_dir.iterdir()
         if d.is_dir() and d.name.startswith("_frames_")
     )
-    if not regions:
+    if not discovered:
         print(f"No _frames_* folders found in {output_dir}")
         print(f"Run first:  python frame_harvesting.py {args.video}")
         sys.exit(1)
+
+    if args.regions:
+        unknown = [r for r in args.regions if r not in discovered]
+        if unknown:
+            print(f"Unknown region(s): {', '.join(unknown)}")
+            print(f"Available: {', '.join(discovered)}")
+            sys.exit(1)
+        regions = args.regions
+    else:
+        regions = discovered
 
     print(f"Output dir: {output_dir}")
     print(f"Regions:    {', '.join(regions)}")
