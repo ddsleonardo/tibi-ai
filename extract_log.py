@@ -176,7 +176,8 @@ def assemble_entries(job_manifest: list, ocr_results: list,
         (player chat has no game timestamp prefix).
     """
     entries = []
-    for idx, (frame_num, shift, timestamp, crop_path) in enumerate(job_manifest):
+    for idx, entry in enumerate(job_manifest):
+        frame_num, shift, timestamp, crop_path = entry["frame_number"], entry["shift"], entry["timestamp"], entry["crop_path"]
         lines = ocr_results[idx]
         status = "new" if shift is not None else "full"
         found_ts = False
@@ -230,7 +231,7 @@ def extract_frames(
     Skips scanning if all per-region manifests already exist.
 
     Returns {region_name: manifest} where manifest is
-    [(frame_number, shift, timestamp, crop_path), ...].
+    [{"frame_number": int, "shift": int | None, "timestamp": str, "crop_path": str}, ...].
     """
     crops_dirs     = {name: output_dir / f"_crops_{name}" for name in regions}
     manifest_paths = {name: crops_dirs[name] / "_manifest.json" for name in regions}
@@ -242,7 +243,7 @@ def extract_frames(
         manifests = {}
         for name, mp in manifest_paths.items():
             with open(mp) as f:
-                manifests[name] = [tuple(e) for e in json.load(f)]
+                manifests[name] = json.load(f)
         return manifests
 
     for cd in crops_dirs.values():
@@ -317,7 +318,7 @@ def extract_frames(
                 timestamp = format_timestamp(frame_number, fps)
                 crop_path = str(crops_dirs[name] / f"{frame_number:06d}.png")
                 cv2.imwrite(crop_path, ocr_crop_img)
-                manifests[name].append((frame_number, shift, timestamp, crop_path))
+                manifests[name].append({"frame_number": frame_number, "shift": shift, "timestamp": timestamp, "crop_path": crop_path})
 
                 if name in frames_dirs:
                     cv2.imwrite(str(frames_dirs[name] / f"{frame_number:06d}.png"), crop)
@@ -371,7 +372,8 @@ def ocr_frames(
 
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
         futures = {}
-        for idx, (*_, crop_path) in enumerate(manifest):
+        for idx, entry in enumerate(manifest):
+            crop_path = entry["crop_path"]
             crop = cv2.imread(crop_path)
             futures[pool.submit(ocr_job, crop, glyphs, bg, word_glyphs)] = idx
 

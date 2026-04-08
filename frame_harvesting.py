@@ -286,11 +286,11 @@ def harvest_video(
     start: float = 0.0,
     end: float | None = None,
     threshold: float = DIFF_THRESHOLD,
-) -> dict[str, list[tuple]]:
+) -> dict[str, list[dict]]:
     """Scan video for log changes in all regions, saving one crop per change.
 
     Returns {region_name: manifest} where each manifest entry is:
-        (frame_number: int, timestamp: str, crop_path: str)
+        {"frame_number": int, "timestamp": str, "crop_path": str}
     """
     frames_dirs    = {name: output_dir / f"_frames_{name}" for name in regions}
     manifest_paths = {name: frames_dirs[name] / "_manifest.json" for name in regions}
@@ -302,7 +302,7 @@ def harvest_video(
         manifests = {}
         for name, mp in manifest_paths.items():
             with open(mp) as f:
-                manifests[name] = [tuple(e) for e in json.load(f)]
+                manifests[name] = json.load(f)
         return manifests
 
     for fd in frames_dirs.values():
@@ -392,7 +392,7 @@ def harvest_video(
                 crop_path = str(frames_dirs[name] / f"{frame_number:06d}.png")
                 cv2.imwrite(crop_path, bw)
                 timestamp = format_timestamp(frame_number, fps)
-                manifests[name].append((frame_number, timestamp, crop_path))
+                manifests[name].append({"frame_number": frame_number, "timestamp": timestamp, "crop_path": crop_path})
                 counts[name] += 1
 
             prev_bw[name] = bw

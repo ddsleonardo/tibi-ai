@@ -155,7 +155,7 @@ def process_manifests(
     """Run overlap detection for all regions and write _crops_* output.
 
     Returns {region_name: manifest} where each entry is:
-        (frame_number, n_new_lines, timestamp, crop_path)
+        {"frame_number": int, "n_new_lines": int | None, "timestamp": str, "crop_path": str}
     """
     crops_dirs     = {name: output_dir / f"_crops_{name}" for name in regions}
     manifest_paths = {name: crops_dirs[name] / "_manifest.json" for name in regions}
@@ -171,13 +171,13 @@ def process_manifests(
         result = {}
         for name, mp in manifest_paths.items():
             with open(mp) as f:
-                result[name] = [tuple(e) for e in json.load(f)]
+                result[name] = json.load(f)
         return result
 
     for d in crops_dirs.values():
         d.mkdir(parents=True, exist_ok=True)
 
-    all_manifests: dict[str, list[tuple]] = {}
+    all_manifests: dict[str, list[dict]] = {}
 
     for name in regions:
         frames_dir = output_dir / f"_frames_{name}"
@@ -190,7 +190,7 @@ def process_manifests(
             continue
 
         with open(frames_manifest_path) as f:
-            frames_manifest = [tuple(e) for e in json.load(f)]  # (frame_num, ts, crop_path)
+            frames_manifest = json.load(f)
 
         # Load LineMap saved by frame_harvesting
         linemap_path = frames_dir / "linemap.json"
@@ -205,10 +205,11 @@ def process_manifests(
 
         print(f"  [{name}] {len(frames_manifest)} frames, {line_map.n_lines} lines/frame")
 
-        manifest: list[tuple] = []
+        manifest: list[dict] = []
         prev_bw: np.ndarray | None = None
 
-        for frame_num, timestamp, crop_path in frames_manifest:
+        for entry in frames_manifest:
+            frame_num, timestamp, crop_path = entry["frame_number"], entry["timestamp"], entry["crop_path"]
             curr_bw = cv2.imread(crop_path, cv2.IMREAD_GRAYSCALE)
             if curr_bw is None:
                 print(f"  [{name}] Warning: could not read {crop_path} — skipping")
@@ -222,7 +223,7 @@ def process_manifests(
             canonical = make_canonical_crop(curr_bw, line_map, n_new)
             out_path  = str(crops_dirs[name] / f"{frame_num:06d}.png")
             cv2.imwrite(out_path, canonical)
-            manifest.append((frame_num, n_new, timestamp, out_path))
+            manifest.append({"frame_number": frame_num, "n_new_lines": n_new, "timestamp": timestamp, "crop_path": out_path})
 
             prev_bw = curr_bw
 
@@ -230,7 +231,7 @@ def process_manifests(
         with open(manifest_paths[name], "w") as f:
             json.dump(manifest, f)
 
-        n_full = sum(1 for _, n, _, _ in manifest if n is None)
+        n_full = sum(1 for e in manifest if e["n_new_lines"] is None)
         n_part = len(manifest) - n_full
         print(f"  [{name}] Done — {len(manifest)} crops "
               f"({n_full} full scroll, {n_part} partial)")
