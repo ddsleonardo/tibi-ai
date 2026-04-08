@@ -160,5 +160,11 @@
     "width": 35,
     "height": 11,
     "source": "004641.png"
+  },
+  "You lose": {
+    "file": "words/You_lose.png",
+    "width": 53,
+    "height": 11,
+    "source": "027176.png"
   }
 }
