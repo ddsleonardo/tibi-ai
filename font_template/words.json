@@ -3,204 +3,272 @@
     "file": "words/loses.png",
     "width": 33,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "hitpoints": {
     "file": "words/hitpoints.png",
     "width": 56,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "hitpoint": {
     "file": "words/hitpoint.png",
     "width": 50,
     "height": 11,
-    "source": "words/hitpoints.png"
+    "source": "words/hitpoints.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "hitpoints.": {
     "file": "words/hitpoints_dot.png",
     "width": 59,
     "height": 11,
-    "source": "words/hitpoints.png"
+    "source": "words/hitpoints.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "hitpoint.": {
     "file": "words/hitpoint_dot.png",
     "width": 52,
     "height": 11,
-    "source": "words/hitpoint.png"
+    "source": "words/hitpoint.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "due to an": {
     "file": "words/due_to_an.png",
     "width": 60,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "due to your": {
     "file": "words/due_to_your.png",
     "width": 75,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "attack": {
     "file": "words/attack.png",
     "width": 40,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "attack.": {
     "file": "words/attack_dot.png",
     "width": 43,
     "height": 11,
-    "source": "words/attack.png"
+    "source": "words/attack.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "attack by": {
     "file": "words/attack_by.png",
     "width": 60,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "critical": {
     "file": "words/critical.png",
     "width": 44,
     "height": 11,
-    "source": "sample_003978.png"
+    "source": "sample_003978.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "charm": {
     "file": "words/charm.png",
     "width": 40,
     "height": 11,
-    "source": "sample_002595.png"
+    "source": "sample_002595.png",
+    "left_pad": 3,
+    "right_pad": 1
   },
   "Bounty Talisman Effect: More Damage Dealt": {
     "file": "words/Bounty_Talisman_Effectcolon_More_Damage_Dealt.png",
     "width": 285,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Bounty": {
     "file": "words/Bounty.png",
     "width": 44,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Talisman": {
     "file": "words/Talisman.png",
     "width": 59,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Effect:": {
     "file": "words/Effectcolon.png",
     "width": 41,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "More": {
     "file": "words/More.png",
     "width": 31,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Damage": {
     "file": "words/Damage.png",
     "width": 52,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Dealt": {
     "file": "words/Dealt.png",
     "width": 34,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 1
   },
   "attack. (": {
     "file": "words/attack_dot_open.png",
     "width": 54,
     "height": 11,
-    "source": "sample_002844.png"
+    "source": "sample_002844.png",
+    "left_pad": 3,
+    "right_pad": 1
   },
   ". (": {
     "file": "words/dot_open.png",
     "width": 13,
     "height": 11,
-    "source": "sample_002844.png"
+    "source": "sample_002844.png",
+    "left_pad": 1,
+    "right_pad": 1
   },
   "low blow": {
     "file": "words/low_blow.png",
     "width": 55,
     "height": 11,
-    "source": "sample_002537.png"
+    "source": "sample_002537.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "overflux": {
     "file": "words/overflux.png",
     "width": 54,
     "height": 11,
-    "source": "sample_007848.png"
+    "source": "sample_007848.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Expose Weakness": {
     "file": "words/Expose_Weakness.png",
     "width": 116,
     "height": 11,
-    "source": "sample_002799.png"
+    "source": "sample_002799.png",
+    "left_pad": 1,
+    "right_pad": 1
   },
   "Expose": {
     "file": "words/Expose.png",
     "width": 46,
     "height": 11,
-    "source": "sample_002799.png"
+    "source": "sample_002799.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Weakness": {
     "file": "words/Weakness.png",
     "width": 65,
     "height": 11,
-    "source": "sample_002799.png"
+    "source": "sample_002799.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "increased damage by": {
     "file": "words/increased_damage_by.png",
     "width": 139,
     "height": 11,
-    "source": "sample_002799.png"
+    "source": "sample_002799.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Using one of": {
     "file": "words/Using_one_of.png",
     "width": 81,
     "height": 11,
-    "source": "sample_003424.png"
+    "source": "sample_003424.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "potions...": {
     "file": "words/potionsdotdotdot.png",
     "width": 59,
     "height": 11,
-    "source": "sample_003424.png"
+    "source": "sample_003424.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "runes...": {
     "file": "words/runesdotdotdot.png",
     "width": 48,
     "height": 11,
-    "source": "sample_003424.png"
+    "source": "sample_003424.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "mana": {
     "file": "words/mana.png",
     "width": 35,
     "height": 11,
-    "source": "004641.png"
+    "source": "004641.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "mana.": {
     "file": "words/mana_dot.png",
     "width": 38,
     "height": 11,
-    "source": "words/mana.png"
+    "source": "words/mana.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "You lose": {
     "file": "words/You_lose.png",
     "width": 53,
     "height": 11,
-    "source": "027176.png"
+    "source": "027176.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "healed": {
     "file": "words/healed.png",
     "width": 42,
     "height": 11,
-    "source": "050493.png"
+    "source": "050493.png",
+    "left_pad": 3,
+    "right_pad": 3
   }
 }

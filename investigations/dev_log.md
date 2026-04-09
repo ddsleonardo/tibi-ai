@@ -113,3 +113,43 @@ Simplify `frame_harvesting.py` to a single responsibility: detect changed frames
 **Calibration guard**: If no calibration file is found, exit immediately with a message pointing to `calibrate.py` rather than proceeding with a silent failure.
 
 **Progress bar**: Live `\r`-updating bar showing %, frame count, per-region counts, and ETA. Updates every 100 frames. No extra dependencies.
+
+---
+
+## 2026-04-09 — New OCR module (`ocr.py`) + word glyph auto-discovery
+
+### Prompt / Intent
+
+Rewrite the OCR line-extraction logic in a new file `ocr.py`, replacing `ocr_template.py` (which is kept but will eventually be deleted once `ocr.py` is validated). Also add `learn_word_glyphs.py` to auto-discover new word glyphs from video frames.
+
+Goals:
+- Line-end trimming: stop matching templates over empty right-hand space
+- Continuation line detection: flag indented wrapped messages at the pixel level
+- Word-glyph padding in JSON: store `left_pad`/`right_pad` per phrase rather than hardcoding in Python
+- Better overlap resolution: pick best-per-x-start word glyph (longest phrase wins ties), then greedy-by-score for characters
+- Thorough inline comments explaining the reasoning behind each design choice
+
+### Key decisions
+
+**New file, not a rewrite of `ocr_template.py`**: `ocr_template.py` continues to work as-is so the existing `extract_log.py` pipeline is not broken during development. `ocr.py` will replace it once validated.
+
+**Line-end trimming (`find_line_end`)**: slides a 25-column window starting at x=60 (past the timestamp). The first position where all 25 columns are empty marks the end of the message content. Clipping the line here (plus 3 trailing columns for template context) prevents the right-hand empty space from generating spurious low-score hits.
+
+**Continuation detection (`is_continuation_line`)**: checks whether fewer than 3% of the 132 pixels (12 cols × 11 rows) at the left edge of the line strip are lit. In Tibia, continuation lines are indented and have no timestamp — this check is more reliable than inspecting the x-position of the first matched glyph.
+
+**Padding stored in `words.json`**: each phrase entry now has `left_pad` and `right_pad` integer fields. These are applied at match time in `ocr_line`. Default is 3/3; uppercase-starting phrases use left=1 (they sit close to the preceding word); certain end-anchored phrases use right=1. The image files remain unpadded — padding is a matching artefact, not part of the glyph.
+
+**Ligatures loaded from disk**: `lig_rt.png`, `lig_tt.png`, `lig_rf.png`, `lig_ff.png` are now actual files in `font_template/glyphs/` and registered in `glyphs.json`. `prepare_glyphs()` no longer builds them in code — it simply applies symmetric (1,1) padding to any multi-character key.
+
+**Word glyph overlap resolution**: collect all hits above threshold, group by text-start x-value, pick highest score (break ties within 0.5% by longest phrase), then sweep left-to-right with `occupied_until`. This replaces the old `has_false_space` guard.
+
+**Character glyph matching**: collect ALL hits from ALL glyphs into one list, sort by score descending, pick greedily. A token is rejected if it overlaps any already-accepted token (word or character). This ensures highest-confidence matches always win regardless of processing order.
+
+**`_ocr_line_raw_tokens`**: private helper that runs character-only OCR and returns per-token scores. Used by `learn_word_glyphs.py` to detect perfect runs without coupling the discovery script to internal OCR logic.
+
+**`learn_word_glyphs.py`**: samples ~0.1% of video frames (configurable), OCRs each line character-by-character, finds runs of ≥ 3 consecutive characters all scoring ≥ 0.9999, deduplicates across frames, and presents each candidate to the user for interactive confirmation. Confirmed glyphs are saved as PNGs and appended to `words.json` with default padding (3, 3). The preview is written to `/tmp/wg_preview.png` (viewable in VS Code) since WSL has no display for `cv2.imshow`.
+
+### Files
+- New: `ocr.py`, `learn_word_glyphs.py`
+- Modified: `font_template/words.json` (added `left_pad`/`right_pad` to all 34 entries)
+- Unchanged for now: `ocr_template.py`, `extract_log.py`
