@@ -34,17 +34,18 @@ from frame_harvesting import LineMap
 # ---------------------------------------------------------------------------
 
 GAME_LINE_STRIDE: int = 13
-GLYPH_HEIGHT:     int = 11
+GLYPH_HEIGHT: int = 11
 
 # Thresholds from extract_log.find_overlap — preserved verbatim
 MIN_OVERLAP_SIMILARITY: float = 80.0  # % — below this → no match
-OVERLAP_WITHIN_PCT:     float = 2.0   # % — tie-breaking tolerance (unused here,
-                                       # kept for parity and future extension)
+OVERLAP_WITHIN_PCT: float = 2.0  # % — tie-breaking tolerance (unused here,
+# kept for parity and future extension)
 
 
 # ---------------------------------------------------------------------------
 # Similarity metric  (identical to extract_log.find_overlap internals)
 # ---------------------------------------------------------------------------
+
 
 def _similarity(a: np.ndarray, b: np.ndarray) -> float:
     """Pixel similarity [0–100%] over the union of lit pixels in a and b.
@@ -63,6 +64,7 @@ def _similarity(a: np.ndarray, b: np.ndarray) -> float:
 # ---------------------------------------------------------------------------
 # Core algorithm
 # ---------------------------------------------------------------------------
+
 
 def _get_line(bw: np.ndarray, line_map: LineMap, n: int) -> np.ndarray:
     """Extract line n (0-indexed) as a pixel strip of height ≤ GLYPH_HEIGHT."""
@@ -93,7 +95,7 @@ def find_new_lines(
         If not, it's a false positive (e.g. a repeated identical message) and
         we continue the probe scan downward.
     """
-    n_lines   = line_map.n_lines
+    n_lines = line_map.n_lines
     prev_last = _get_line(prev_bw, line_map, n_lines - 1)
 
     for k in range(n_lines - 2, -1, -1):
@@ -107,12 +109,12 @@ def find_new_lines(
 
         # Wide check: prev[n_new .. n_lines-1]  vs  curr[0 .. k]
         y_prev_start = line_map.line_ys[n_new]
-        y_prev_end   = min(prev_bw.shape[0], line_map.line_ys[-1] + GLYPH_HEIGHT)
+        y_prev_end = min(prev_bw.shape[0], line_map.line_ys[-1] + GLYPH_HEIGHT)
         y_curr_start = line_map.line_ys[0]
-        y_curr_end   = min(curr_bw.shape[0], line_map.line_ys[k] + GLYPH_HEIGHT)
+        y_curr_end = min(curr_bw.shape[0], line_map.line_ys[k] + GLYPH_HEIGHT)
 
-        prev_block = prev_bw[y_prev_start : y_prev_end, :]
-        curr_block = curr_bw[y_curr_start : y_curr_end, :]
+        prev_block = prev_bw[y_prev_start:y_prev_end, :]
+        curr_block = curr_bw[y_curr_start:y_curr_end, :]
 
         if _similarity(prev_block, curr_block) >= MIN_OVERLAP_SIMILARITY:
             return n_new
@@ -124,6 +126,7 @@ def find_new_lines(
 # ---------------------------------------------------------------------------
 # Canonical crop
 # ---------------------------------------------------------------------------
+
 
 def make_canonical_crop(
     bw: np.ndarray,
@@ -138,14 +141,15 @@ def make_canonical_crop(
     n_new=None means full scroll: take all lines.
     """
     first_line = (line_map.n_lines - n_new) if n_new is not None else 0
-    y_top    = max(0, line_map.line_ys[first_line] - 1)
+    y_top = max(0, line_map.line_ys[first_line] - 1)
     y_bottom = min(bw.shape[0], line_map.line_ys[-1] + GLYPH_HEIGHT + 1)
-    return bw[y_top : y_bottom, :]
+    return bw[y_top:y_bottom, :]
 
 
 # ---------------------------------------------------------------------------
 # Main processing
 # ---------------------------------------------------------------------------
+
 
 def process_manifests(
     output_dir: Path,
@@ -157,7 +161,7 @@ def process_manifests(
     Returns {region_name: manifest} where each entry is:
         {"frame_number": int, "n_new_lines": int | None, "timestamp": str, "crop_path": str}
     """
-    crops_dirs     = {name: output_dir / f"_crops_{name}" for name in regions}
+    crops_dirs = {name: output_dir / f"_crops_{name}" for name in regions}
     manifest_paths = {name: crops_dirs[name] / "_manifest.json" for name in regions}
 
     if clean:
@@ -185,7 +189,9 @@ def process_manifests(
         # Load Stage 1 manifest
         frames_manifest_path = frames_dir / "_manifest.json"
         if not frames_manifest_path.exists():
-            print(f"  [{name}] No _frames_* manifest found at {frames_manifest_path} — skipping")
+            print(
+                f"  [{name}] No _frames_* manifest found at {frames_manifest_path} — skipping"
+            )
             all_manifests[name] = []
             continue
 
@@ -203,13 +209,19 @@ def process_manifests(
         with open(linemap_path) as f:
             line_map = LineMap.from_dict(json.load(f))
 
-        print(f"  [{name}] {len(frames_manifest)} frames, {line_map.n_lines} lines/frame")
+        print(
+            f"  [{name}] {len(frames_manifest)} frames, {line_map.n_lines} lines/frame"
+        )
 
         manifest: list[dict] = []
         prev_bw: np.ndarray | None = None
 
         for entry in frames_manifest:
-            frame_num, timestamp, crop_path = entry["frame_number"], entry["timestamp"], entry["crop_path"]
+            frame_num, timestamp, crop_path = (
+                entry["frame_number"],
+                entry["timestamp"],
+                entry["crop_path"],
+            )
             curr_bw = cv2.imread(crop_path, cv2.IMREAD_GRAYSCALE)
             if curr_bw is None:
                 print(f"  [{name}] Warning: could not read {crop_path} — skipping")
@@ -221,9 +233,16 @@ def process_manifests(
                 n_new = find_new_lines(prev_bw, curr_bw, line_map)
 
             canonical = make_canonical_crop(curr_bw, line_map, n_new)
-            out_path  = str(crops_dirs[name] / f"{frame_num:06d}.png")
+            out_path = str(crops_dirs[name] / f"{frame_num:06d}.png")
             cv2.imwrite(out_path, canonical)
-            manifest.append({"frame_number": frame_num, "n_new_lines": n_new, "timestamp": timestamp, "crop_path": out_path})
+            manifest.append(
+                {
+                    "frame_number": frame_num,
+                    "n_new_lines": n_new,
+                    "timestamp": timestamp,
+                    "crop_path": out_path,
+                }
+            )
 
             prev_bw = curr_bw
 
@@ -233,8 +252,10 @@ def process_manifests(
 
         n_full = sum(1 for e in manifest if e["n_new_lines"] is None)
         n_part = len(manifest) - n_full
-        print(f"  [{name}] Done — {len(manifest)} crops "
-              f"({n_full} full scroll, {n_part} partial)")
+        print(
+            f"  [{name}] Done — {len(manifest)} crops "
+            f"({n_full} full scroll, {n_part} partial)"
+        )
         all_manifests[name] = manifest
 
     return all_manifests
@@ -244,26 +265,44 @@ def process_manifests(
 # CLI
 # ---------------------------------------------------------------------------
 
+
 def main():
     parser = argparse.ArgumentParser(
         description="Stage 2: overlap detection and canonical cropping"
     )
-    parser.add_argument("video", help="Path to the video file (used to resolve output dir)")
-    parser.add_argument("--output-dir", default=None,
-                        help="Output directory (default: output/<video_name>/)")
-    parser.add_argument("--calibration", default=None,
-                        help="Ignored — calibration is not needed for this stage. "
-                             "Accepted for CLI parity.")
-    parser.add_argument("--clean", action="store_true",
-                        help="Delete previous _crops_* output before running "
-                             "(never touches _frames_*)")
-    parser.add_argument("--regions", nargs="+", metavar="REGION",
-                        help="Only process these regions (e.g. --regions local_chat). "
-                             "Default: all discovered _frames_* folders.")
+    parser.add_argument(
+        "video", help="Path to the video file (used to resolve output dir)"
+    )
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="Output directory (default: output/<video_name>/)",
+    )
+    parser.add_argument(
+        "--calibration",
+        default=None,
+        help="Ignored — calibration is not needed for this stage. "
+        "Accepted for CLI parity.",
+    )
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="Delete previous _crops_* output before running "
+        "(never touches _frames_*)",
+    )
+    parser.add_argument(
+        "--regions",
+        nargs="+",
+        metavar="REGION",
+        help="Only process these regions (e.g. --regions local_chat). "
+        "Default: all discovered _frames_* folders.",
+    )
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
-    output_dir = Path(args.output_dir) if args.output_dir else Path("output") / video_name
+    output_dir = (
+        Path(args.output_dir) if args.output_dir else Path("output") / video_name
+    )
 
     if not output_dir.exists():
         print(f"Output directory not found: {output_dir}")
@@ -272,7 +311,7 @@ def main():
 
     # Discover regions from _frames_* folders
     discovered = sorted(
-        d.name[len("_frames_"):]
+        d.name[len("_frames_") :]
         for d in output_dir.iterdir()
         if d.is_dir() and d.name.startswith("_frames_")
     )

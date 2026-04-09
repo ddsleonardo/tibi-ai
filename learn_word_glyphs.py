@@ -164,12 +164,13 @@ def _save_glyph(
         meta = json.load(f)
 
     meta[phrase] = {
-        "file":      f"words/{safe_name}.png",
-        "width":     crop.shape[1],
-        "height":    crop.shape[0],
-        "source":    "learn_word_glyphs",
-        "left_pad":  3,
-        "right_pad": 3,
+        "file":           f"words/{safe_name}.png",
+        "width":          crop.shape[1],
+        "height":         crop.shape[0],
+        "source":         "learn_word_glyphs",
+        "auto_generated": True,
+        "left_pad":       1,
+        "right_pad":      1,
     }
 
     with open(words_meta, "w") as f:
@@ -236,22 +237,39 @@ def discover(
     sample_every = max(1, int(1.0 / sample_rate))
     frame_indices = list(range(0, total_frames, sample_every))
 
-    print(f"Video: {video_path.name}  ({total_frames} frames)")
-    print(f"Region: {region_name}  |  Sampling every {sample_every} frames "
-          f"({len(frame_indices)} samples at {sample_rate:.3%})")
+    print(f"Video : {video_path.name}  ({total_frames} frames)")
+    print(f"Region: {region_name}  |  sampling every {sample_every} frames "
+          f"→ {len(frame_indices)} samples ({sample_rate:.3%})")
+    print(f"Glyphs: {len(glyphs)} character glyphs loaded")
+    print(f"Known word glyphs: {len(_existing_phrases(words_meta))} (will be skipped)")
     print()
 
     # Already-known phrases — skip these when reporting candidates.
     known = _existing_phrases(words_meta)
 
-    # candidates[phrase] = list of (x_start, x_end, line_strip_crop)
+    # candidates[phrase] = (x_start, x_end, line_strip_crop)
     # We keep the first occurrence for display purposes.
     candidates: dict[str, tuple[int, int, np.ndarray]] = {}
 
-    for frame_idx in frame_indices:
+    n_total    = len(frame_indices)
+    n_empty    = 0   # frames with no readable content
+    n_runs     = 0   # total perfect runs found (including duplicates)
+
+    for i, frame_idx in enumerate(frame_indices):
+        # Progress line — overwrite in place.
+        pct = (i + 1) / n_total * 100
+        print(
+            f"\r  Scanning {i+1:>{len(str(n_total))}}/{n_total}  "
+            f"({pct:5.1f}%)  "
+            f"candidates so far: {len(candidates)}  "
+            f"empty frames: {n_empty}",
+            end="", flush=True,
+        )
+
         cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
         ret, full_frame = cap.read()
         if not ret:
+            n_empty += 1
             continue
 
         # Crop the log region.
@@ -264,6 +282,8 @@ def discover(
         else:
             bw = ocr_mod.binarize_white(crop_bgr)
 
+        frame_had_content = False
+
         # Iterate over each line in the region.
         for line_y in linemap.line_ys:
             line_strip = bw[line_y : line_y + ocr_mod.GLYPH_HEIGHT, :]
@@ -271,14 +291,32 @@ def discover(
             if not tokens:
                 continue
 
+            frame_had_content = True
             perfect_runs = _find_perfect_runs(tokens, min_run)
+            n_runs += len(perfect_runs)
+
             for phrase, xs, xe in perfect_runs:
+                # Skip phrases containing special characters — these are almost
+                # always OCR noise or punctuation fragments, not real words.
+                if not re.match(r'^[A-Za-z0-9 ]+$', phrase):
+                    continue
                 if phrase in known or phrase in candidates:
                     continue
                 # Store the first occurrence as the display crop.
                 candidates[phrase] = (xs, xe, line_strip.copy())
 
+        if not frame_had_content:
+            n_empty += 1
+
     cap.release()
+    print()  # end progress line
+    print()
+    print("Scan complete.")
+    print(f"  Frames sampled  : {n_total}")
+    print(f"  Empty frames    : {n_empty}")
+    print(f"  Perfect runs    : {n_runs} (including duplicates)")
+    print(f"  New candidates  : {len(candidates)}")
+    print()
 
     if not candidates:
         print("No new word glyph candidates found.")

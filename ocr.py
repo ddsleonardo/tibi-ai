@@ -179,14 +179,9 @@ def prepare_glyphs(glyph_meta: Path = GLYPH_META,
                    glyph_dir: Path  = GLYPH_DIR) -> list[tuple[str, np.ndarray]]:
     """Load character glyphs and add per-character padding for template matching.
 
-    Padding strategy:
-      • Single characters (len == 1): left=1, right=1.
-        Exception: '1' gets left=2 because it is only 4 px wide and sits very
-        close to neighbours; the extra left context prevents the template from
-        anchoring on the adjacent character instead.
-      • Ligatures (len > 1, e.g. 'rt', 'ff'): left=1, right=1 symmetric.
-        Ligatures are already wider than single chars; symmetric 1-px padding
-        is enough to give matchTemplate context without over-extending.
+    All glyphs (single characters and ligatures) get uniform (1, 1) padding.
+    The '1' digit has an extra black column baked into its PNG so that space
+    detection around it works correctly without code special-casing.
 
     The padding is all-zero (black), matching the empty space between glyphs
     in the binarized line strip.
@@ -199,13 +194,7 @@ def prepare_glyphs(glyph_meta: Path = GLYPH_META,
 
     result = []
     for char, img_f in raw_glyphs:
-        if len(char) == 1:
-            left_pad = 2 if char == '1' else 1
-        else:
-            # Ligature — symmetric padding.
-            left_pad = 1
-        right_pad = 1
-        padded = np.pad(img_f, ((0, 0), (left_pad, right_pad)))
+        padded = np.pad(img_f, ((0, 0), (1, 1)))
         result.append((char, padded))
 
     return result
@@ -467,10 +456,21 @@ def ocr_line(
     # ------------------------------------------------------------------
     # Step 3: Single-character glyph matching.
     # ------------------------------------------------------------------
-    # Collect ALL hits from ALL glyphs into one list first, then sort by score
-    # and pick greedily. This ensures that a very high-confidence 'a' always
-    # beats a lower-confidence 'o' even if 'o' was processed first.
-    char_hits: list[tuple[str, int, int, float]] = []
+    # Strategy: for each glyph, collect hits above threshold. Group all hits
+    # by their x_start position and keep only the highest-scoring candidate
+    # at each x. Then sweep left-to-right with occupied_until to resolve
+    # overlaps between different x positions.
+    #
+    # This is O(n_glyphs × line_width) for matching plus O(hits log hits) for
+    # the sweep — much faster than sorting all hits globally and doing an O(n²)
+    # overlap check for each.
+    #
+    # Word-glyph occupied ranges are pre-checked per hit so character matching
+    # never even considers positions already claimed by a word glyph.
+    word_occupied = [(xs, xe) for xs, xe, _ in word_selected]
+
+    # best_at_x[x_start] = (char, x_start, x_end, score)
+    best_at_x: dict[int, tuple[str, int, int, float]] = {}
 
     for char, glyph_f in glyphs:
         gh, gw = glyph_f.shape
@@ -479,39 +479,32 @@ def ocr_line(
 
         scores = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)[0]
 
-        # Derive the left pad that was applied in prepare_glyphs().
-        # Single-char '1' has left_pad=2; all others (including ligatures)
-        # have left_pad=1. We need this to convert the padded-anchor position p
-        # to the true text-start x-coordinate.
-        if len(char) == 1:
-            left_pad_c = 2 if char == '1' else 1
-        else:
-            left_pad_c = 1  # ligature
-
+        # All glyphs have uniform left_pad=1 (right_pad=1 too). The '1' glyph
+        # has an extra black column baked into its PNG so no special-casing needed.
         for p in np.where(scores >= MATCH_THRESHOLD)[0]:
             p = int(p)
-            x_start = p + left_pad_c
-            # x_end excludes the 1-px right pad, so it marks the last pixel
-            # of the glyph's actual content (not the padding).
-            x_end_c = p + gw - 1
-            char_hits.append((char, x_start, x_end_c, float(scores[p])))
+            xs = p + 1          # skip left pad
+            xe = p + gw - 1     # last pixel of content + right pad
+            score = float(scores[p])
 
-    # Sort all character hits by score descending, then greedily pick.
-    # Build a list of already-occupied intervals (words + accepted chars) and
-    # reject any candidate that overlaps any occupied interval.
-    char_hits.sort(key=lambda c: -c[3])
+            # Skip positions already claimed by a word glyph.
+            if any(xs < oe and xe > ox for ox, oe in word_occupied):
+                continue
 
-    occupied: list[tuple[int, int]] = [(xs, xe) for xs, xe, _ in word_selected]
+            # Keep the best-scoring candidate at each x_start.
+            if xs not in best_at_x or score > best_at_x[xs][3]:
+                best_at_x[xs] = (char, xs, xe, score)
+
+    # Sweep left-to-right: accept the best candidate at each x unless it
+    # overlaps the previously accepted token.
     char_selected: list[tuple[int, int, str]] = []
-
-    for char, xs, xe, _ in char_hits:
-        # Check overlap against all previously accepted tokens.
-        # Overlap condition: intervals [xs, xe] and [ox, oe] overlap if
-        # xs < oe and xe > ox (half-open convention).
-        if any(xs < oe and xe > ox for ox, oe in occupied):
+    occupied_until = -1
+    for xs in sorted(best_at_x):
+        char, xs, xe, _ = best_at_x[xs]
+        if xs < occupied_until:
             continue
         char_selected.append((xs, xe, char))
-        occupied.append((xs, xe))
+        occupied_until = xe
 
     # ------------------------------------------------------------------
     # Step 4: Merge, insert spaces, build final string.
@@ -557,30 +550,30 @@ def _ocr_line_raw_tokens(
     line_f  = bw_line.astype(np.float32) / 255.0
     _, line_w = bw_line.shape
 
-    char_hits: list[tuple[str, int, int, float]] = []
+    best_at_x: dict[int, tuple[str, int, int, float]] = {}
 
     for char, glyph_f in glyphs:
         gh, gw = glyph_f.shape
         if gw > line_w or gh > line_h:
             continue
         scores = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)[0]
-        left_pad_c = 2 if (len(char) == 1 and char == '1') else 1
         for p in np.where(scores >= MATCH_THRESHOLD)[0]:
             p = int(p)
-            char_hits.append((char, p + left_pad_c, p + gw - 1, float(scores[p])))
+            xs = p + 1
+            xe = p + gw - 1
+            score = float(scores[p])
+            if xs not in best_at_x or score > best_at_x[xs][3]:
+                best_at_x[xs] = (char, xs, xe, score)
 
-    char_hits.sort(key=lambda c: -c[3])
-
-    occupied: list[tuple[int, int]] = []
     selected: list[tuple[int, int, str, float]] = []
-
-    for char, xs, xe, score in char_hits:
-        if any(xs < oe and xe > ox for ox, oe in occupied):
+    occupied_until = -1
+    for xs in sorted(best_at_x):
+        char, xs, xe, score = best_at_x[xs]
+        if xs < occupied_until:
             continue
         selected.append((xs, xe, char, score))
-        occupied.append((xs, xe))
+        occupied_until = xe
 
-    selected.sort(key=lambda t: t[0])
     return selected
 
 
