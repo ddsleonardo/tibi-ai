@@ -11,6 +11,24 @@
     "height": 11,
     "source": "sample_002654.png"
   },
+  "hitpoint": {
+    "file": "words/hitpoint.png",
+    "width": 50,
+    "height": 11,
+    "source": "words/hitpoints.png"
+  },
+  "hitpoints.": {
+    "file": "words/hitpoints_dot.png",
+    "width": 59,
+    "height": 11,
+    "source": "words/hitpoints.png"
+  },
+  "hitpoint.": {
+    "file": "words/hitpoint_dot.png",
+    "width": 52,
+    "height": 11,
+    "source": "words/hitpoint.png"
+  },
   "due to an": {
     "file": "words/due_to_an.png",
     "width": 60,
@@ -28,6 +46,12 @@
     "width": 40,
     "height": 11,
     "source": "sample_002654.png"
+  },
+  "attack.": {
+    "file": "words/attack_dot.png",
+    "width": 43,
+    "height": 11,
+    "source": "words/attack.png"
   },
   "attack by": {
     "file": "words/attack_by.png",
@@ -160,6 +184,12 @@
     "width": 35,
     "height": 11,
     "source": "004641.png"
+  },
+  "mana.": {
+    "file": "words/mana_dot.png",
+    "width": 38,
+    "height": 11,
+    "source": "words/mana.png"
   },
   "You lose": {
     "file": "words/You_lose.png",
