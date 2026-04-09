@@ -363,5 +363,25 @@
     "file": null,
     "width": 4,
     "height": 11
+  },
+  "rt": {
+    "file": "glyphs/lig_rt.png",
+    "width": 10,
+    "height": 11
+  },
+  "tt": {
+    "file": "glyphs/lig_tt.png",
+    "width": 10,
+    "height": 11
+  },
+  "rf": {
+    "file": "glyphs/lig_rf.png",
+    "width": 10,
+    "height": 11
+  },
+  "ff": {
+    "file": "glyphs/lig_ff.png",
+    "width": 10,
+    "height": 11
   }
 }
