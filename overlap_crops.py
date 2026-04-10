@@ -27,7 +27,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from pipeline.frame_harvesting import LineMap
+from frame_harvesting import LineMap
 
 # ---------------------------------------------------------------------------
 # Constants

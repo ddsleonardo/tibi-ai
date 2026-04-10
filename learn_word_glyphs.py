@@ -45,7 +45,7 @@ import cv2
 import numpy as np
 
 import lib.ocr as ocr_mod
-from pipeline.frame_harvesting import load_calibration, load_bg_template, process_frame, LineMap
+from frame_harvesting import load_calibration, load_bg_template, process_frame, LineMap
 
 
 # ---------------------------------------------------------------------------
