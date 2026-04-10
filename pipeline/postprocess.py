@@ -15,7 +15,7 @@ from difflib import SequenceMatcher
 from multiprocessing import Pool, cpu_count
 from pathlib import Path
 
-from templates import match_line
+from lib.templates import match_line
 
 TIBIAWIKI_CREATURES_URL = "https://tibiawiki.dev/api/creatures"
 

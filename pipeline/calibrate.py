@@ -31,7 +31,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ocr import BRIGHTNESS_THRESHOLD, GAME_LINE_STRIDE
+from lib.ocr import BRIGHTNESS_THRESHOLD, GAME_LINE_STRIDE
 
 GLYPH_HEIGHT: int = 11   # pixel height of each text glyph (11px glyph + 2px gap = 13px stride)
 

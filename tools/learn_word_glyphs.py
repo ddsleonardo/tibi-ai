@@ -44,9 +44,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# Import from ocr.py (the new OCR module).
-import ocr as ocr_mod
-from frame_harvesting import load_calibration, load_bg_template, process_frame, LineMap
+import lib.ocr as ocr_mod
+from pipeline.frame_harvesting import load_calibration, load_bg_template, process_frame, LineMap
 
 
 # ---------------------------------------------------------------------------

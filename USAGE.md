@@ -14,7 +14,7 @@ source venv/bin/activate
 Select the Server Log and Local Chat region coordinates from a video frame.
 
 ```bash
-python calibrate.py videos/<video>.mp4
+python pipeline/calibrate.py videos/<video>.mp4
 ```
 
 Outputs `output/<video>/calibration.json` and per-region background templates.
@@ -24,7 +24,7 @@ Outputs `output/<video>/calibration.json` and per-region background templates.
 Scans the video sequentially, detects changed frames and saves B&W crops.
 
 ```bash
-python frame_harvesting.py videos/<video>.mp4
+python pipeline/frame_harvesting.py videos/<video>.mp4
 ```
 
 Options:
@@ -43,7 +43,7 @@ Reads the harvested frames, detects how many new lines appeared between frames,
 and saves canonical crops containing only the new lines.
 
 ```bash
-python overlap_crops.py videos/<video>.mp4
+python pipeline/overlap_crops.py videos/<video>.mp4
 ```
 
 Options:
@@ -59,7 +59,7 @@ Outputs:
 Reads the canonical crops and produces structured log JSON.
 
 ```bash
-python run_ocr.py videos/<video>.mp4
+python pipeline/run_ocr.py videos/<video>.mp4
 ```
 
 Options:
@@ -76,7 +76,7 @@ Classifies each log line against message templates and resolves entity names
 (creature vs player) using the TibiaWiki API.
 
 ```bash
-python postprocess.py videos/<video>.mp4
+python pipeline/postprocess.py videos/<video>.mp4
 ```
 
 Outputs:
@@ -89,7 +89,7 @@ Outputs:
 Builds a damage table and detects potential message skips.
 
 ```bash
-python analyse.py videos/<video>.mp4
+python pipeline/analyse.py videos/<video>.mp4
 ```
 
 Outputs:
@@ -105,15 +105,14 @@ source venv/bin/activate
 
 VIDEO="videos/prison_minus3_pt1.mp4"
 
-python calibrate.py "$VIDEO"
-python frame_harvesting.py "$VIDEO"
-python overlap_crops.py "$VIDEO"
-python run_ocr.py "$VIDEO"
-python postprocess.py "$VIDEO"
-python analyse.py "$VIDEO"
+python pipeline/calibrate.py "$VIDEO"
+python pipeline/frame_harvesting.py "$VIDEO"
+python pipeline/overlap_crops.py "$VIDEO"
+python pipeline/run_ocr.py "$VIDEO"
+python pipeline/postprocess.py "$VIDEO"
+python pipeline/analyse.py "$VIDEO"
 ```
 
 ## Utilities
 
-- `python learn_word_glyphs.py <video>` — auto-discover new word glyphs from a video
-- `python calibrate.py <video>` — re-run calibration (re-select regions)
+- `python tools/learn_word_glyphs.py <video>` — auto-discover new word glyphs from a video

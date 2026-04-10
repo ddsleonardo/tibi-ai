@@ -43,7 +43,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-import ocr as ocr_mod
+import lib.ocr as ocr_mod
 
 # ---------------------------------------------------------------------------
 # Constants
