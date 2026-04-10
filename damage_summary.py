@@ -418,7 +418,7 @@ def _load_or_prompt_modifiers(output_dir: Path) -> dict:
 
 def _fetch_resistances(creatures: set[str]) -> dict[str, dict[str, float]]:
     """Fetch elemental resistances for all creatures from TibiaWiki."""
-    from fetch_wiki_api import fetch_creature_resistance
+    from lib.fetch_wiki_api import fetch_creature_resistance
 
     print(f"Fetching resistances for {len(creatures)} creature(s) from TibiaWiki...")
     result = {}

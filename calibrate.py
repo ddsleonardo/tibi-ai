@@ -562,12 +562,43 @@ def main():
                              "Requires calibration.json to already exist.")
     parser.add_argument("--scan-seconds", type=float, default=30,
                         help="How far into the video to search for an empty bg frame (default: 30s)")
+    parser.add_argument("--bg-at", type=float, metavar="SECONDS",
+                        help="Extract background from this exact timestamp (seconds) instead of "
+                             "auto-scanning. Use --region to limit to one region. "
+                             "Requires calibration.json to already exist.")
+    parser.add_argument("--region", metavar="NAME",
+                        help="Which region to update with --bg-at (e.g. server_log, local_chat). "
+                             "Omit to update all regions.")
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
     output_dir = Path("output") / video_name
     cal_dir    = output_dir / "_calibration"
     cal_path   = cal_dir / "calibration.json"
+
+    if args.bg_at is not None:
+        if not cal_path.exists():
+            print(f"Error: {cal_path} not found. Run calibration first.")
+            return
+        cal = json.loads(cal_path.read_text())
+        cap = cv2.VideoCapture(args.video)
+        cap.set(cv2.CAP_PROP_POS_MSEC, args.bg_at * 1000)
+        ret, frame = cap.read()
+        cap.release()
+        if not ret:
+            print(f"Error: could not read frame at {args.bg_at}s")
+            return
+        regions_to_update = (
+            {args.region: cal[args.region]} if args.region else cal
+        )
+        for name, region in regions_to_update.items():
+            r = region
+            crop = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
+            out_path = cal_dir / f"bg_{name}.png"
+            cv2.imwrite(str(out_path), crop)
+            score = float(_binarize(crop).sum() / 255)
+            print(f"  bg_{name}.png  ← {args.bg_at}s, {int(score)} bright pixels")
+        return
 
     if args.rescan_bg:
         if not cal_path.exists():
