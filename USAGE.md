@@ -9,35 +9,68 @@ source venv/bin/activate
 
 ## Pipeline
 
-### 1. Calibrate (one-time)
+### 1. Calibrate (one-time per setup)
 
-Select the Server Log region coordinates from a video frame.
+Select the Server Log and Local Chat region coordinates from a video frame.
 
 ```bash
 python calibrate.py videos/<video>.mp4
 ```
 
-Outputs `calibration.json` with the region coordinates.
+Outputs `output/<video>/calibration.json` and per-region background templates.
 
-### 2. Extract Log
+### 2. Harvest Frames
 
-Scans video for changes in the Server Log region, OCRs each change using
-template-matching, and outputs raw log lines.
+Scans the video sequentially, detects changed frames and saves B&W crops.
 
 ```bash
-python extract_log.py videos/<video>.mp4
+python frame_harvesting.py videos/<video>.mp4
 ```
 
 Options:
 - `--start 60 --end 300` — process only a time range (seconds)
-- `--clean` — delete previous output before running
-- `--debug` — save snapshots of every changed frame
-- `--diff-threshold 5.0` — pixel diff threshold for change detection
-- `--output-dir output/custom/` — custom output directory
+- `--clean` — delete previous frame output before running
+- `--regions server_log local_chat` — which regions to process
 
-Outputs `output/<video_name>/log.json`.
+Outputs:
+- `output/<video>/_frames_<region>/` — B&W crop PNGs
+- `output/<video>/_frames_<region>/_manifest.json`
+- `output/<video>/_frames_<region>/linemap.json`
 
-### 3. Post-process
+### 3. Overlap Detection
+
+Reads the harvested frames, detects how many new lines appeared between frames,
+and saves canonical crops containing only the new lines.
+
+```bash
+python overlap_crops.py videos/<video>.mp4
+```
+
+Options:
+- `--clean` — delete previous crop output before running
+- `--regions server_log local_chat` — which regions to process
+
+Outputs:
+- `output/<video>/_crops_<region>/` — canonical B&W crop PNGs
+- `output/<video>/_crops_<region>/_manifest.json`
+
+### 4. OCR
+
+Reads the canonical crops and produces structured log JSON.
+
+```bash
+python run_ocr.py videos/<video>.mp4
+```
+
+Options:
+- `--region server_log` — process a single region (default: both)
+- `--workers 4` — number of parallel OCR processes (default: cpu_count)
+
+Outputs:
+- `output/<video>/server_log.json`
+- `output/<video>/local_chat.json`
+
+### 5. Post-process
 
 Classifies each log line against message templates and resolves entity names
 (creature vs player) using the TibiaWiki API.
@@ -47,11 +80,11 @@ python postprocess.py videos/<video>.mp4
 ```
 
 Outputs:
-- `output/<video_name>/clean_log.json` — classified entries
-- `output/<video_name>/rejected_log.json` — unmatched lines
-- `output/<video_name>/entity_map.json` — cached entity classifications
+- `output/<video>/clean_log.json` — classified entries
+- `output/<video>/rejected_log.json` — unmatched lines
+- `output/<video>/entity_map.json` — cached entity classifications
 
-### 4. Analyse
+### 6. Analyse
 
 Builds a damage table and detects potential message skips.
 
@@ -60,8 +93,8 @@ python analyse.py videos/<video>.mp4
 ```
 
 Outputs:
-- `output/<video_name>/damage.csv`
-- `output/<video_name>/skips.json`
+- `output/<video>/damage.csv`
+- `output/<video>/skips.json`
 - Console summary with damage stats
 
 ## Quick Start Example
@@ -70,15 +103,17 @@ Outputs:
 cd ~/tibi-ai
 source venv/bin/activate
 
-# Run full pipeline on a video:
-python extract_log.py "videos/2026-03-01 17-00-50.mp4" --clean
-python postprocess.py "videos/2026-03-01 17-00-50.mp4"
-python analyse.py "videos/2026-03-01 17-00-50.mp4"
+VIDEO="videos/prison_minus3_pt1.mp4"
+
+python calibrate.py "$VIDEO"
+python frame_harvesting.py "$VIDEO"
+python overlap_crops.py "$VIDEO"
+python run_ocr.py "$VIDEO"
+python postprocess.py "$VIDEO"
+python analyse.py "$VIDEO"
 ```
 
 ## Utilities
 
-- `python ocr_template.py <image>` — OCR a single frame image (for testing)
-- `python view_log.py <output_dir>` — View log grouped by frame
-- `python scan_frames.py <video>` — Phase 1 only (save crops without OCR)
-- `python ocr_frames.py <output_dir>` — Phase 2 only (OCR saved crops)
+- `python learn_word_glyphs.py <video>` — auto-discover new word glyphs from a video
+- `python calibrate.py <video>` — re-run calibration (re-select regions)
