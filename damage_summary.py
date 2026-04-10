@@ -158,36 +158,65 @@ def build_damage_table(entries: list[dict]) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 def _assign_spell_sources(df: pd.DataFrame, spell_entries: list[dict]) -> pd.DataFrame:
-    """Assign damage spells from spell_log to unassigned 'you' attacks.
+    """Assign damage spells from spell_log to unassigned attacks, per player.
 
+    Each player's damage rows are matched against spells cast by that same
+    player. For 'you' rows, spells from any player not named in the damage
+    table are used (since 'you' have no explicit name in the server log).
     Only considers exevo/exori spells, excluding _NON_DAMAGE_SPELLS.
-    With SPELL_ATTRIBUTION_FRAMES=0, only exact same-frame matches are used.
     """
-    spell_by_frame: dict[int, list[str]] = defaultdict(list)
+    # Build per-player spell frame maps
+    spells_by_player: dict[str, dict[int, list[str]]] = defaultdict(lambda: defaultdict(list))
     for e in spell_entries:
         spell = e.get("spell", "").lower().strip()
         if spell in _NON_DAMAGE_SPELLS:
             continue
         if spell.startswith("exevo") or spell.startswith("exori"):
-            spell_by_frame[e["frame"]].append(spell)
+            spells_by_player[e["player"]][e["frame"]].append(spell)
 
-    if not spell_by_frame:
+    if not spells_by_player:
         return df
 
-    sorted_frames = sorted(spell_by_frame)
+    # Players explicitly named in the damage table (e.g. The Trooper)
+    named_players = set(df[df["player"] != "you"]["player"].dropna().unique())
 
-    def _nearest(frame: int) -> str | None:
-        lo = bisect.bisect_left(sorted_frames,  frame - SPELL_ATTRIBUTION_FRAMES)
-        hi = bisect.bisect_right(sorted_frames, frame + SPELL_ATTRIBUTION_FRAMES)
-        candidates = sorted_frames[lo:hi]
+    # "you" = all spell_log players who are not named damage players
+    your_frames: dict[int, list[str]] = defaultdict(list)
+    for player, frame_map in spells_by_player.items():
+        if player not in named_players:
+            for frame, spells in frame_map.items():
+                your_frames[frame].extend(spells)
+
+    def _nearest_in(frame_map: dict[int, list[str]], frame: int) -> str | None:
+        sf = sorted(frame_map)
+        lo = bisect.bisect_left(sf,  frame - SPELL_ATTRIBUTION_FRAMES)
+        hi = bisect.bisect_right(sf, frame + SPELL_ATTRIBUTION_FRAMES)
+        candidates = sf[lo:hi]
         if not candidates:
             return None
         nearest = min(candidates, key=lambda f: abs(f - frame))
-        return spell_by_frame[nearest][0]
+        return frame_map[nearest][0]
 
-    mask = (df["player"] == "you") & (df["source"].isna())
     df = df.copy()
-    df.loc[mask, "source"] = df.loc[mask, "frame"].apply(_nearest)
+
+    # Assign for "you"
+    you_mask = (df["player"] == "you") & (df["source"].isna())
+    if you_mask.any() and your_frames:
+        df.loc[you_mask, "source"] = df.loc[you_mask, "frame"].apply(
+            lambda f: _nearest_in(your_frames, f)
+        )
+
+    # Assign for each named player
+    for player in named_players:
+        if player not in spells_by_player:
+            continue
+        frame_map = spells_by_player[player]
+        mask = (df["player"] == player) & (df["source"].isna())
+        if mask.any():
+            df.loc[mask, "source"] = df.loc[mask, "frame"].apply(
+                lambda f, fm=frame_map: _nearest_in(fm, f)
+            )
+
     return df
 
 

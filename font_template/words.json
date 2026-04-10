@@ -23,14 +23,6 @@
     "left_pad": 3,
     "right_pad": 3
   },
-  "due to an": {
-    "file": "words/due_to_an.png",
-    "width": 60,
-    "height": 11,
-    "source": "sample_002654.png",
-    "left_pad": 3,
-    "right_pad": 3
-  },
   "due to your": {
     "file": "words/due_to_your.png",
     "width": 75,
@@ -846,5 +838,13 @@
     "auto_generated": true,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "due to": {
+    "file": "words/due_to.png",
+    "width": 40,
+    "height": 11,
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   }
 }
