@@ -77,7 +77,13 @@ MATCH_THRESHOLD      = 0.85   # minimum score to accept a single-character hit
                                # (slightly lower than the old 0.90 so we prefer
                                # a slightly wrong character over a blank gap)
 
-MIN_SPACE_GAP = 3   # pixel gap between two tokens that counts as a word space
+MIN_SPACE_GAP = 4   # pixel gap between two tokens that counts as a word space
+                    # (Tibia's space character is 4px wide; gaps of exactly 3px
+                    # are natural inter-character spacing, not word boundaries)
+
+# Characters that can appear in the timestamp zone (first LINE_END_START pixels).
+# Everything else is only matched against the message zone to save matchTemplate calls.
+TIMESTAMP_CHARS = frozenset('0123456789:')
 
 # For the line-end detector: we scan for a run of this many consecutive
 # all-empty columns to decide the message has ended.
@@ -158,7 +164,11 @@ def _load_phrase_glyphs(meta_path: Path) -> list[tuple[str, np.ndarray, int, int
         _, bw = cv2.threshold(img, BRIGHTNESS_THRESHOLD, 255, cv2.THRESH_BINARY)
         left_pad  = info.get("left_pad",  3)
         right_pad = info.get("right_pad", 3)
-        result.append((phrase, bw.astype(np.float32) / 255.0, left_pad, right_pad))
+        img_f = bw.astype(np.float32) / 255.0
+        # Pre-pad once at load time so ocr_line() can use the image directly
+        # without allocating a new array on every line of every crop.
+        padded = np.pad(img_f, ((0, 0), (left_pad, right_pad)))
+        result.append((phrase, padded, left_pad, right_pad))
 
     # Longest first so greedy left-to-right sweep picks the most specific match.
     result.sort(key=lambda g: -len(g[0]))
@@ -382,7 +392,7 @@ def ocr_line(
 
     Step 4 — Space insertion
         Merge word and character tokens, sort by x. Insert a ' ' token wherever
-        the gap between two adjacent tokens is ≥ MIN_SPACE_GAP (3 px).
+        the gap between two adjacent tokens is ≥ MIN_SPACE_GAP (4 px).
     """
     line_h, line_w = bw_line.shape
     if line_h < GLYPH_HEIGHT:
@@ -407,9 +417,7 @@ def ocr_line(
     word_hits: list[tuple[str, int, int, float]] = []
 
     if word_glyphs:
-        for phrase, glyph_img, left_pad, right_pad in word_glyphs:
-            # Apply padding to the raw glyph image before matching.
-            padded = np.pad(glyph_img, ((0, 0), (left_pad, right_pad)))
+        for phrase, padded, left_pad, right_pad in word_glyphs:
             ph, pw = padded.shape
             if pw > line_w or ph > line_h:
                 continue
@@ -422,7 +430,7 @@ def ocr_line(
                 p = int(p)
                 # Convert from padded-anchor position to text-pixel positions.
                 x_start = p + left_pad
-                x_stop  = p + left_pad + glyph_img.shape[1]
+                x_stop  = p + pw - right_pad
                 word_hits.append((phrase, x_start, x_stop, float(scores[p])))
 
     # Group hits by their text-start x-value and pick the best candidate.
@@ -469,22 +477,37 @@ def ocr_line(
     # never even considers positions already claimed by a word glyph.
     word_occupied = [(xs, xe) for xs, xe, _ in word_selected]
 
+    # Slice the message zone once as a view (no copy). Glyphs that cannot
+    # appear in the timestamp (letters, symbols, ligatures) are only matched
+    # here, saving a matchTemplate pass over the first LINE_END_START columns.
+    msg_strip = line_f[:, LINE_END_START:]
+    msg_w = msg_strip.shape[1]
+
     # best_at_x[x_start] = (char, x_start, x_end, score)
     best_at_x: dict[int, tuple[str, int, int, float]] = {}
 
     for char, glyph_f in glyphs:
         gh, gw = glyph_f.shape
-        if gw > line_w or gh > line_h:
+        if gh > line_h:
             continue
 
-        scores = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)[0]
+        # Timestamp zone (digits and ':') → match the full line.
+        # All other glyphs → match only the message zone and offset positions.
+        if char in TIMESTAMP_CHARS:
+            if gw > line_w:
+                continue
+            scores = cv2.matchTemplate(line_f, glyph_f, cv2.TM_CCOEFF_NORMED)[0]
+            offset = 0
+        else:
+            if gw > msg_w:
+                continue
+            scores = cv2.matchTemplate(msg_strip, glyph_f, cv2.TM_CCOEFF_NORMED)[0]
+            offset = LINE_END_START
 
-        # All glyphs have uniform left_pad=1 (right_pad=1 too). The '1' glyph
-        # has an extra black column baked into its PNG so no special-casing needed.
         for p in np.where(scores >= MATCH_THRESHOLD)[0]:
             p = int(p)
-            xs = p + 1          # skip left pad
-            xe = p + gw - 1     # last pixel of content + right pad
+            xs = p + 1 + offset      # skip left pad, apply zone offset
+            xe = p + gw - 1 + offset
             score = float(scores[p])
 
             # Skip positions already claimed by a word glyph.
