@@ -234,9 +234,10 @@ def save_linemap_vis(cal_dir: Path, regions: dict, frame: np.ndarray, line_ys: l
 def scan_video_for_bg(
     video_path: str,
     regions: dict,
-    search_seconds: float = 30,
+    from_seconds: float = 0,
+    to_seconds: float = 30,
 ) -> dict[str, tuple]:
-    """Scan the first search_seconds for the emptiest frame per region.
+    """Scan [from_seconds, to_seconds] for the emptiest frame per region.
 
     The frame with the fewest bright pixels wins — cursor pixels inflate the
     count, so the cursor-free empty frame beats one where the cursor happens
@@ -247,12 +248,14 @@ def scan_video_for_bg(
     cap          = cv2.VideoCapture(video_path)
     fps          = cap.get(cv2.CAP_PROP_FPS)
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    end_frame    = min(int(search_seconds * fps), total_frames)
+    start_frame  = int(from_seconds * fps)
+    end_frame    = min(int(to_seconds * fps), total_frames)
 
     best:        dict[str, tuple] = {}
     best_scores: dict[str, float] = {name: float("inf") for name in regions}
 
-    frame_num = 0
+    cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
+    frame_num = start_frame
     while frame_num < end_frame:
         ret, frame = cap.read()
         if not ret:
@@ -511,7 +514,7 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
 
 # ── Post-calibration processing ────────────────────────────────────────────────
 
-def post_calibration(video_path: str, cal_path: Path, scan_seconds: float) -> None:
+def post_calibration(video_path: str, cal_path: Path, bg_from: float, bg_to: float) -> None:
     """After regions are confirmed in the browser, do the full post-processing:
       1. Seek to the video midpoint, find exact line positions, tighten regions.
       2. Save linemap visualisations.
@@ -544,8 +547,8 @@ def post_calibration(video_path: str, cal_path: Path, scan_seconds: float) -> No
     save_linemap_vis(cal_dir, cal, mid_frame, line_ys)
 
     # ── Step 3: background scan ────────────────────────────────────────────────
-    print(f"\nScanning first {scan_seconds:.0f}s for background frames ...")
-    bg_results = scan_video_for_bg(video_path, cal, scan_seconds)
+    print(f"\nScanning {bg_from:.0f}s–{bg_to:.0f}s for background frames ...")
+    bg_results = scan_video_for_bg(video_path, cal, bg_from, bg_to)
     for name, (crop, frame_num, ts, score) in bg_results.items():
         out_path = cal_dir / f"bg_{name}.png"
         cv2.imwrite(str(out_path), crop)
@@ -560,8 +563,10 @@ def main():
     parser.add_argument("--rescan-bg", action="store_true",
                         help="Re-scan for background frames without re-opening the browser UI. "
                              "Requires calibration.json to already exist.")
-    parser.add_argument("--scan-seconds", type=float, default=30,
-                        help="How far into the video to search for an empty bg frame (default: 30s)")
+    parser.add_argument("--bg-from", type=float, default=0, metavar="SECONDS",
+                        help="Start of scan interval for background search (default: 0)")
+    parser.add_argument("--bg-to", type=float, default=30, metavar="SECONDS",
+                        help="End of scan interval for background search (default: 30s)")
     parser.add_argument("--bg-at", type=float, metavar="SECONDS",
                         help="Extract background from this exact timestamp (seconds) instead of "
                              "auto-scanning. Use --region to limit to one region. "
@@ -605,8 +610,8 @@ def main():
             print(f"Error: {cal_path} not found. Run calibration first.")
             return
         cal = json.loads(cal_path.read_text())
-        print(f"Scanning first {args.scan_seconds:.0f}s for background frames ...")
-        bg_results = scan_video_for_bg(args.video, cal, args.scan_seconds)
+        print(f"Scanning {args.bg_from:.0f}s–{args.bg_to:.0f}s for background frames ...")
+        bg_results = scan_video_for_bg(args.video, cal, args.bg_from, args.bg_to)
         for name, (crop, frame_num, ts, score) in bg_results.items():
             out_path = cal_dir / f"bg_{name}.png"
             cv2.imwrite(str(out_path), crop)
@@ -635,7 +640,7 @@ def main():
         }
 
     run_browser_ui(frame, regions, cal_path)
-    post_calibration(args.video, cal_path, args.scan_seconds)
+    post_calibration(args.video, cal_path, args.bg_from, args.bg_to)
     print("\nDone. You can now run frame_harvesting.py.")
 
 
