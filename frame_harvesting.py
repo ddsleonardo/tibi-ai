@@ -437,6 +437,8 @@ def main():
     parser.add_argument("--clean",          action="store_true",
                         help="Delete previous _frames_* output before running")
     parser.add_argument("--diff-threshold", type=float, default=DIFF_THRESHOLD)
+    parser.add_argument("--region", default=None,
+                        help="Process only this region (e.g. local_chat or server_log)")
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
@@ -460,16 +462,25 @@ def main():
     print(f"Using calibration: {cal_path}")
 
     if args.clean and output_dir.exists():
-        for frames_dir in output_dir.glob("_frames_*"):
-            shutil.rmtree(frames_dir)
-        debug_dir = output_dir / "_debug_harvest"
-        if debug_dir.exists():
-            shutil.rmtree(debug_dir)
+        clean_names = [args.region] if args.region else ["local_chat", "server_log"]
+        for name in clean_names:
+            frames_dir = output_dir / f"_frames_{name}"
+            if frames_dir.exists():
+                shutil.rmtree(frames_dir)
+        if not args.region:
+            debug_dir = output_dir / "_debug_harvest"
+            if debug_dir.exists():
+                shutil.rmtree(debug_dir)
         print(f"Cleaned previous output in {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     cal     = load_calibration(str(cal_path))
     regions = {k: cal[k] for k in ("local_chat", "server_log") if k in cal}
+    if args.region:
+        if args.region not in regions:
+            print(f"Error: region '{args.region}' not found in calibration")
+            sys.exit(1)
+        regions = {args.region: regions[args.region]}
     if not regions:
         print("Error: calibration must contain 'server_log' and/or 'local_chat'")
         sys.exit(1)
