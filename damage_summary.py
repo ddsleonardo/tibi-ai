@@ -38,7 +38,7 @@ _NON_DAMAGE_SPELLS = {"exori kor", "exori moe"}
 
 _CHARM_RE = re.compile(r'(\w[\w ]*charm)', re.IGNORECASE)
 
-MIN_DAMAGE = 50  # drop hits ≤ this (DoT ticks / negligible hits)
+MIN_DAMAGE = 50  # drop hits ≤ this (DoT ticks / negligible hits); override with --min-damage
 
 RUNE_ELEMENT: dict[str, str] = {
     "great fireball": "fire",
@@ -55,7 +55,7 @@ EXPOSE_WEAKNESS_BONUS = 0.04  # flat boost to creature's elemental sensitivity
 # Damage table builder
 # ---------------------------------------------------------------------------
 
-def build_damage_table(entries: list[dict]) -> pd.DataFrame:
+def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.DataFrame:
     """Build one row per damage hit from battle_log entries.
 
     damage_id groups by frame only — all hits on the same frame share an ID,
@@ -149,7 +149,11 @@ def build_damage_table(entries: list[dict]) -> pd.DataFrame:
         })
 
     df = pd.DataFrame(rows)
-    df = df[df["amount"] > MIN_DAMAGE].reset_index(drop=True)
+    df = df[df["amount"] > min_damage].reset_index(drop=True)
+    # For non-you players we cannot determine source (rune vs spell is invisible),
+    # so fill NaN source with "(unknown)" to keep them in sourced-hit filters.
+    other_mask = (df["player"] != "you") & df["source"].isna()
+    df.loc[other_mask, "source"] = "(unknown)"
     return df
 
 
@@ -591,6 +595,11 @@ def main():
     parser.add_argument("video", help="Path to the video file")
     parser.add_argument("--output-dir", default=None,
                         help="Output directory (default: output/<video_name>/)")
+    parser.add_argument("--min-damage", type=int, default=MIN_DAMAGE,
+                        help=f"Drop hits at or below this amount (default: {MIN_DAMAGE}). Set to 0 to include all hits.")
+    parser.add_argument("--min-hits", type=int, default=500,
+                        help="Minimum hits for a player to be included (default: 500). "
+                             "Lower this for short test sessions.")
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
@@ -614,7 +623,7 @@ def main():
             spell_list = json.load(f)
 
     # Build table
-    df = build_damage_table(entries)
+    df = build_damage_table(entries, min_damage=args.min_damage)
     if df.empty:
         print("No damage entries found.")
         return
@@ -630,7 +639,7 @@ def main():
         df = _normalise_spell_sources(df, spell_list)
 
     # Player normalisation
-    df = _normalise_players(df)
+    df = _normalise_players(df, min_hits=args.min_hits)
     df = df[df["player"].notna()].reset_index(drop=True)
 
     # Player modifiers
