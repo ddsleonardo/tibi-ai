@@ -240,13 +240,28 @@ def frames_differ(
     line_map: LineMap,
     threshold: float = DIFF_THRESHOLD,
 ) -> bool:
-    """Detect change by comparing the bottom text line of two processed frames."""
+    """Detect change by comparing the bottom text line of two processed frames.
+
+    If the bottom lines match, checks up to 20 lines from the bottom to confirm
+    the frames are truly identical (guards against bottom line being blank/static
+    while upper content has changed).
+    """
     n         = line_map.bottom_line_idx()
     prev_line = get_nth_line(prev_bw, line_map, n)
     curr_line = get_nth_line(curr_bw, line_map, n)
     if prev_line.shape[0] < 3 or curr_line.shape[0] < 3:
         return False
-    return frame_diff_score(prev_line, curr_line) >= threshold
+    if frame_diff_score(prev_line, curr_line) >= threshold:
+        return True
+    # Bottom line matched — scan up to 20 lines from the bottom to be sure.
+    for i in range(1, min(20, n + 1)):
+        prev_line = get_nth_line(prev_bw, line_map, n - i)
+        curr_line = get_nth_line(curr_bw, line_map, n - i)
+        if prev_line.shape[0] < 3 or curr_line.shape[0] < 3:
+            continue
+        if frame_diff_score(prev_line, curr_line) >= threshold:
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------
