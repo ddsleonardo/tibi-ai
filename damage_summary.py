@@ -587,6 +587,40 @@ def _normalise_players(df: pd.DataFrame, min_hits: int = 500) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
+# Summon filtering
+# ---------------------------------------------------------------------------
+
+def _load_or_prompt_summons(output_dir: Path, creatures: list[str]) -> list[str]:
+    """Load summons.json or interactively ask the user which creatures are summons."""
+    path = output_dir / "summons.json"
+    if path.exists():
+        with open(path) as f:
+            result = json.load(f)
+        if result:
+            print(f"Summons (from cache): {result}")
+        return result
+
+    summons = []
+    print("\nCreature summon classification (summons will be excluded entirely).")
+    print("  Enter / n → not a summon")
+    print("  y         → summon (exclude)\n")
+    for creature in creatures:
+        while True:
+            answer = input(f"  Is '{creature}' a summon? [y/N] ").strip().lower()
+            if answer in ("", "n", "no"):
+                break
+            elif answer in ("y", "yes"):
+                summons.append(creature)
+                break
+            else:
+                print("    Please enter 'y' or 'n'")
+    with open(path, "w") as f:
+        json.dump(summons, f, indent=2)
+    print(f"  Saved → {path}")
+    return summons
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 
@@ -641,6 +675,14 @@ def main():
     # Player normalisation
     df = _normalise_players(df, min_hits=args.min_hits)
     df = df[df["player"].notna()].reset_index(drop=True)
+
+    # Summon filtering
+    all_creatures = sorted(df["creature"].dropna().unique())
+    summons = _load_or_prompt_summons(output_dir, all_creatures)
+    if summons:
+        before = len(df)
+        df = df[~df["creature"].isin(summons)].reset_index(drop=True)
+        print(f"Removed {before - len(df)} rows for summons: {summons}")
 
     # Player modifiers
     mods = _load_or_prompt_modifiers(output_dir)
