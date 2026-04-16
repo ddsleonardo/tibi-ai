@@ -1,30 +1,19 @@
 """
-Generate battle analysis charts and a summary report from damage.csv + battle_log.json.
+Generate battle analysis charts and a summary report from damage.csv.
 
 Usage:
     python battle_analysis.py <video_path> [--output-dir output/<video>/]
 
 Writes to output/<video>/battle_analysis/:
-    01_damage_per_creature.png
-    02_damage_per_source.png
-    03_true_damage_per_source.png
-    04_crit_rate_per_source.png
-    05_crit_rate_per_creature.png
-    06_creature_healing.png
-    07_mana_drain.png
-    summary.md
+    summary.html
 """
 
 import argparse
 import json
-import textwrap
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import pandas as pd
-import seaborn as sns
+import plotly.graph_objects as go
 
 DAMAGE_RUNES = {
     "great fireball", "avalanche", "stone shower",
@@ -46,10 +35,7 @@ def _load_spell_name_map(spells_path: Path) -> dict[str, str]:
 
 
 def _apply_spell_names(df: pd.DataFrame, spell_name_map: dict[str, str]) -> pd.DataFrame:
-    """Replace spell words in the source column with their proper spell names.
-
-    Rune names and NaN are left unchanged.
-    """
+    """Replace spell words in the source column with their proper spell names."""
     if not spell_name_map:
         return df
     df = df.copy()
@@ -58,312 +44,15 @@ def _apply_spell_names(df: pd.DataFrame, spell_name_map: dict[str, str]) -> pd.D
             return s
         if s in spell_name_map:
             return spell_name_map[s]
-        # Runes: title-case (e.g. "thunderstorm" → "Thunderstorm")
         if s.lower() in DAMAGE_RUNES:
             return s.title()
         return s
-
     df["source"] = df["source"].apply(_map)
     return df
 
 
 # ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
-
-def _fig_and_ax(n_cats: int, height: int = 6):
-    width = max(8, n_cats * 1.0)
-    fig, ax = plt.subplots(figsize=(width, height))
-    return fig, ax
-
-
-def _save(fig, path: Path, dpi: int = 150):
-    fig.tight_layout()
-    fig.savefig(path, dpi=dpi)
-    plt.close(fig)
-    print(f"  Saved {path.name}")
-
-
-def _md_table(df: pd.DataFrame) -> str:
-    """Convert a DataFrame to a markdown table string."""
-    header = "| " + " | ".join(str(c) for c in df.columns) + " |"
-    sep    = "| " + " | ".join("---" for _ in df.columns) + " |"
-    rows   = []
-    for _, row in df.iterrows():
-        rows.append("| " + " | ".join(str(v) for v in row) + " |")
-    return "\n".join([header, sep] + rows)
-
-
-def _placeholder_png(path: Path, message: str):
-    fig, ax = plt.subplots(figsize=(6, 3))
-    ax.text(0.5, 0.5, message, ha="center", va="center",
-            fontsize=14, transform=ax.transAxes, color="grey")
-    ax.axis("off")
-    _save(fig, path)
-
-
-# ---------------------------------------------------------------------------
-# Chart 1: Damage per creature (boxplot + strip)
-# ---------------------------------------------------------------------------
-
-def chart_damage_per_creature(df: pd.DataFrame, out: Path):
-    data = df[df["source"].notna() & ~df["kill"]].copy()
-    if data.empty:
-        _placeholder_png(out, "No sourced damage data")
-        return
-
-    order = (data.groupby("creature")["amount"]
-             .median().sort_values(ascending=False).index.tolist())
-
-    fig, ax = _fig_and_ax(len(order))
-    sns.boxplot(data=data, x="creature", y="amount", order=order,
-                hue="player", whis=(5, 95), fliersize=0, ax=ax)
-    sns.stripplot(data=data, x="creature", y="amount", order=order,
-                  hue="player", dodge=True, alpha=0.2, size=4,
-                  jitter=True, ax=ax, legend=False)
-
-    # Overlay crit hits as red stars (centred on creature x, no dodge)
-    crit = data[data["critical"]]
-    if not crit.empty:
-        xs = [order.index(c) for c in crit["creature"]]
-        ax.scatter(xs, crit["amount"].values, color="red", alpha=0.6,
-                   s=25, zorder=5, marker="*", label="Critical")
-        ax.legend(loc="upper right")
-
-    ax.set_title("Damage per Creature (sourced hits, no kill hits)")
-    ax.set_xlabel("")
-    ax.set_ylabel("Damage")
-    ax.tick_params(axis="x", rotation=45)
-    _save(fig, out)
-
-
-# ---------------------------------------------------------------------------
-# Chart 2: Damage per source (boxplot, per-damage_id mean)
-# ---------------------------------------------------------------------------
-
-def chart_damage_per_source(df: pd.DataFrame, out: Path):
-    data = df[df["source"].notna() & ~df["kill"]].copy()
-    if data.empty:
-        _placeholder_png(out, "No sourced damage data")
-        return
-
-    per_id = (data.groupby(["damage_id", "player"])
-              .agg(amount=("amount", "mean"), source=("source", "first"))
-              .reset_index())
-    per_id = per_id[per_id["source"].notna()]
-
-    order = (per_id.groupby("source")["amount"]
-             .median().sort_values(ascending=False).index.tolist())
-
-    fig, ax = _fig_and_ax(len(order))
-    sns.boxplot(data=per_id, x="source", y="amount", order=order,
-                hue="player", whis=(5, 95), fliersize=0, ax=ax)
-    sns.stripplot(data=per_id, x="source", y="amount", order=order,
-                  hue="player", dodge=True, alpha=0.2, size=4,
-                  jitter=True, ax=ax, legend=False)
-
-    ax.set_title("Damage per Source (mean per damage_id, no kill hits)")
-    ax.set_xlabel("")
-    ax.set_ylabel("Mean damage per attack")
-    ax.tick_params(axis="x", rotation=45)
-    _save(fig, out)
-
-
-# ---------------------------------------------------------------------------
-# Chart 3: True damage per source (boxplot, per-damage_id mean)
-# ---------------------------------------------------------------------------
-
-def chart_true_damage_per_source(df: pd.DataFrame, out: Path):
-    data = df[df["source"].notna() & ~df["kill"] & df["true_damage"].notna()].copy()
-    if data.empty:
-        _placeholder_png(out, "No true damage data available")
-        return
-
-    per_id = (data.groupby(["damage_id", "player"])
-              .agg(true_damage=("true_damage", "mean"), source=("source", "first"))
-              .reset_index())
-    per_id = per_id[per_id["source"].notna() & per_id["true_damage"].notna()]
-
-    if per_id.empty:
-        _placeholder_png(out, "No true damage data available")
-        return
-
-    order = (per_id.groupby("source")["true_damage"]
-             .median().sort_values(ascending=False).index.tolist())
-
-    fig, ax = _fig_and_ax(len(order))
-    sns.boxplot(data=per_id, x="source", y="true_damage", order=order,
-                hue="player", whis=(5, 95), fliersize=0, ax=ax)
-    sns.stripplot(data=per_id, x="source", y="true_damage", order=order,
-                  hue="player", dodge=True, alpha=0.2, size=4,
-                  jitter=True, ax=ax, legend=False)
-
-    ax.set_title("True Damage per Source (mean per damage_id, no kill hits)")
-    ax.set_xlabel("")
-    ax.set_ylabel("Mean true damage per attack")
-    ax.tick_params(axis="x", rotation=45)
-    _save(fig, out)
-
-
-# ---------------------------------------------------------------------------
-# Chart 4: Critical rate per source (horizontal bar)
-# ---------------------------------------------------------------------------
-
-def _source_category(source: str) -> str:
-    if source == "(auto-attack)":
-        return "(auto-attack)"
-    if source.lower() in DAMAGE_RUNES:
-        return "runes"
-    return "spells"
-
-
-def _crit_stats_per_source(df: pd.DataFrame) -> pd.DataFrame:
-    """Return per-damage_id crit stats by source and player."""
-    data = df[~df["kill"]].copy()
-    data["source"] = data["source"].fillna("(auto-attack)")
-    per_id = (data.groupby(["damage_id", "source", "player"])
-              .agg(crit=("critical", "any"))
-              .reset_index())
-    stats = (per_id.groupby(["source", "player"])
-             .agg(attacks=("crit", "count"), crits=("crit", "sum"))
-             .reset_index())
-    stats["crit_rate"] = stats["crits"] / stats["attacks"] * 100
-    return stats
-
-
-def _draw_crit_bars(ax, stats: pd.DataFrame, title: str):
-    """Draw grouped crit rate bars using seaborn barplot with hue=player."""
-    order = (stats.groupby("source")["crit_rate"].mean()
-             .sort_values(ascending=False).index.tolist())
-    sns.barplot(data=stats, x="source", y="crit_rate", hue="player",
-                order=order, ax=ax, palette="tab10")
-    ax.set_xticks(range(len(order)))
-    ax.set_xticklabels(order, rotation=35, ha="right")
-    ax.set_ylabel("Critical rate (%)")
-    ax.set_xlabel("")
-    ax.set_title(title)
-
-
-def chart_crit_rate_per_source(df: pd.DataFrame, out: Path):
-    if df[~df["kill"]].empty:
-        _placeholder_png(out, "No damage data")
-        return
-
-    stats = _crit_stats_per_source(df)
-
-    # Left panel: grouped (auto-attack / runes / spells)
-    stats["category"] = stats["source"].apply(_source_category)
-    grouped = (stats.groupby(["category", "player"])
-               .agg(attacks=("attacks", "sum"), crits=("crits", "sum"))
-               .reset_index()
-               .rename(columns={"category": "source"}))
-    grouped["crit_rate"] = grouped["crits"] / grouped["attacks"] * 100
-
-    n_sources = stats["source"].nunique()
-    fig, (ax_l, ax_r) = plt.subplots(
-        1, 2,
-        figsize=(max(12, n_sources * 0.9 + 4), max(4, n_sources * 0.5)),
-        gridspec_kw={"width_ratios": [1, max(1, n_sources // 3)]},
-    )
-
-    _draw_crit_bars(ax_l, grouped, "By category")
-    _draw_crit_bars(ax_r, stats,   "By source")
-
-    fig.suptitle("Critical Rate per Source (per damage_id)", fontsize=12)
-    _save(fig, out)
-
-
-# ---------------------------------------------------------------------------
-# Chart 5: Critical rate per creature (horizontal bar, per damage_id)
-# ---------------------------------------------------------------------------
-
-def chart_crit_rate_per_creature(df: pd.DataFrame, out: Path):
-    data = df[df["source"].notna() & ~df["kill"]].copy()
-    if data.empty:
-        _placeholder_png(out, "No sourced damage data")
-        return
-
-    # Per damage_id × player: mark crit if any hit in that group was critical
-    per_id = (data.groupby(["damage_id", "creature", "player"])
-              .agg(crit=("critical", "any"))
-              .reset_index())
-
-    stats = (per_id.groupby(["creature", "player"])
-             .agg(damage_ids=("crit", "count"), crit_ids=("crit", "sum"))
-             .reset_index())
-    stats["crit_rate"] = stats["crit_ids"] / stats["damage_ids"] * 100
-
-    order = (stats.groupby("creature")["crit_rate"].mean()
-             .sort_values(ascending=False).index.tolist())
-
-    fig, ax = _fig_and_ax(len(order))
-    sns.barplot(data=stats, x="creature", y="crit_rate", hue="player",
-                order=order, ax=ax, palette="tab10")
-    ax.set_xticks(range(len(order)))
-    ax.set_xticklabels(order, rotation=35, ha="right")
-
-    ax.set_title("Critical Rate per Creature (sourced attacks, no kill hits)")
-    ax.set_ylabel("Critical rate (%)")
-    ax.set_xlabel("")
-    _save(fig, out)
-
-
-# ---------------------------------------------------------------------------
-# Chart 6: Creature healing (boxplot)
-# ---------------------------------------------------------------------------
-
-def chart_creature_healing(heal_entries: list[dict], out: Path):
-    if not heal_entries:
-        _placeholder_png(out, "No creature healing data")
-        return
-
-    data = pd.DataFrame([{"creature": e["creature"], "amount": e["amount"]}
-                         for e in heal_entries])
-    order = (data.groupby("creature")["amount"]
-             .median().sort_values(ascending=False).index.tolist())
-
-    fig, ax = _fig_and_ax(len(order))
-    sns.boxplot(data=data, x="creature", y="amount", order=order,
-                whis=(5, 95), color="mediumseagreen", fliersize=0, ax=ax)
-    sns.stripplot(data=data, x="creature", y="amount", order=order,
-                  color="darkgreen", alpha=0.35, size=5, jitter=True, ax=ax)
-
-    ax.set_title("Creature Healing per Creature")
-    ax.set_xlabel("")
-    ax.set_ylabel("Heal amount")
-    ax.tick_params(axis="x", rotation=45)
-    _save(fig, out)
-
-
-# ---------------------------------------------------------------------------
-# Chart 7: Mana drain (boxplot)
-# ---------------------------------------------------------------------------
-
-def chart_mana_drain(drain_entries: list[dict], out: Path):
-    if not drain_entries:
-        _placeholder_png(out, "No mana drain data")
-        return
-
-    data = pd.DataFrame([{"creature": e["creature"], "amount": e["amount"]}
-                         for e in drain_entries])
-    order = (data.groupby("creature")["amount"]
-             .median().sort_values(ascending=False).index.tolist())
-
-    fig, ax = _fig_and_ax(len(order))
-    sns.boxplot(data=data, x="creature", y="amount", order=order,
-                whis=(5, 95), color="mediumpurple", fliersize=0, ax=ax)
-    sns.stripplot(data=data, x="creature", y="amount", order=order,
-                  color="indigo", alpha=0.35, size=5, jitter=True, ax=ax)
-
-    ax.set_title("Mana Drain per Creature")
-    ax.set_xlabel("")
-    ax.set_ylabel("Mana drained")
-    ax.tick_params(axis="x", rotation=45)
-    _save(fig, out)
-
-
-# ---------------------------------------------------------------------------
-# Summary markdown
 # ---------------------------------------------------------------------------
 
 def _duration_str(start: str, end: str) -> str:
@@ -375,7 +64,7 @@ def _duration_str(start: str, end: str) -> str:
         return int(parts[0]) * 60 + int(parts[1])
     delta = to_sec(end) - to_sec(start)
     if delta < 0:
-        delta += 86400  # midnight wrap
+        delta += 86400
     h, rem = divmod(delta, 3600)
     m, s   = divmod(rem, 60)
     if h:
@@ -383,204 +72,296 @@ def _duration_str(start: str, end: str) -> str:
     return f"{m}m {s}s"
 
 
-def build_summary_md(
-    df: pd.DataFrame,
-    heal_entries: list[dict],
-    drain_entries: list[dict],
-    mods: dict,
-    video_name: str,
-) -> str:
-    sourced = df[df["source"].notna() & ~df["kill"]]
+def _filter_damage(df: pd.DataFrame) -> pd.DataFrame:
+    """Return rows suitable for damage analysis: sourced, non-kill, no charm procs."""
+    mask = (
+        df["source"].notna() &
+        ~df["kill"].astype(bool) &
+        df["charms"].isna()
+    )
+    return df[mask].copy()
 
-    # Hunt overview
+
+def _html_table(df: pd.DataFrame) -> str:
+    """Render a DataFrame as a styled HTML table."""
+    th_style = "padding:6px 12px;text-align:left;border-bottom:2px solid #555;background:#2a2a2a;color:#ddd;"
+    td_style = "padding:5px 12px;border-bottom:1px solid #333;color:#ccc;"
+    rows = []
+    rows.append(f'<table style="border-collapse:collapse;font-size:13px;margin:12px 0;">')
+    rows.append("<thead><tr>" + "".join(f'<th style="{th_style}">{c}</th>' for c in df.columns) + "</tr></thead>")
+    rows.append("<tbody>")
+    for _, row in df.iterrows():
+        rows.append("<tr>" + "".join(f'<td style="{td_style}">{v}</td>' for v in row) + "</tr>")
+    rows.append("</tbody></table>")
+    return "\n".join(rows)
+
+
+def _spell_label(name: str, words: str, mean: float, std: float) -> str:
+    """Format a spell series label, including original words if different from name."""
+    stats = f"({mean:.0f} \u00b1 {std:.0f})"
+    if words and words != name:
+        return f"{name} ({words})<br>{stats}"
+    return f"{name}<br>{stats}"
+
+
+def _box_fig(
+    data_by_name: list[tuple[str, list, list, str]],
+    title: str,
+) -> go.Figure:
+    """Build a Plotly box figure.
+
+    data_by_name entries: (label, y_values, customdata_rows, hovertemplate)
+    customdata_rows: list of lists, one per point.
+    """
+    fig = go.Figure()
+    for label, values, customdata, hovertemplate in data_by_name:
+        fig.add_trace(go.Box(
+            y=values,
+            name=label,
+            boxpoints="all",
+            jitter=0.5,
+            pointpos=1.8,
+            width=0.4,
+            customdata=customdata,
+            hovertemplate=hovertemplate,
+            marker=dict(opacity=0.35, size=4),
+            line=dict(width=1.5),
+        ))
+    fig.update_layout(
+        title=title,
+        showlegend=False,
+        plot_bgcolor="#1a1a1a",
+        paper_bgcolor="#1a1a1a",
+        font=dict(color="#ddd"),
+        xaxis=dict(tickangle=-35, gridcolor="#333"),
+        yaxis=dict(gridcolor="#333", title="Damage"),
+        margin=dict(l=60, r=20, t=50, b=150),
+        height=540,
+    )
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# Chart 1: Damage per creature (all instances)
+# ---------------------------------------------------------------------------
+
+def section_damage_per_creature(df: pd.DataFrame) -> tuple[str, str]:
+    """Returns (plotly_html, table_html)."""
+    data = _filter_damage(df)
+    if data.empty:
+        return "<p>No data.</p>", ""
+
+    stats = (data.groupby("creature")["amount"]
+             .agg(count="count", mean="mean", median="median", std="std", min="min", max="max")
+             .reset_index()
+             .sort_values("mean", ascending=False))
+    stats["std"] = stats["std"].fillna(0)
+
+    def _mods(r: pd.Series) -> str:
+        parts = []
+        if r.get("critical"):   parts.append("crit")
+        if r.get("is_bounty"):  parts.append("bounty")
+        if r.get("is_prey"):    parts.append("prey")
+        if r.get("is_exposed"): parts.append("exposed")
+        return ", ".join(parts) or "\u2014"
+
+    ordered = stats["creature"].tolist()
+    data_by_name = []
+    ht = ("Damage: <b>%{y}</b><br>"
+          "Creature: %{customdata[0]}<br>"
+          "Frame: %{customdata[1]}<br>"
+          "Modifiers: %{customdata[2]}"
+          "<extra></extra>")
+    for creature in ordered:
+        srow = stats[stats["creature"] == creature].iloc[0]
+        label = f"{creature}<br>({srow['mean']:.0f} \u00b1 {srow['std']:.0f})"
+        rows = data[data["creature"] == creature]
+        values = rows["amount"].tolist()
+        cd = [[creature, int(r["frame"]), _mods(r)] for _, r in rows.iterrows()]
+        data_by_name.append((label, values, cd, ht))
+
+    fig = _box_fig(data_by_name, "Damage Dealt per Creature (all instances)")
+    plot_html = fig.to_html(include_plotlyjs="cdn", full_html=False)
+
+    tbl = stats.copy()
+    for col in ["mean", "median", "std", "min", "max"]:
+        tbl[col] = tbl[col].round(1)
+    tbl = tbl.rename(columns={"count": "hits"})
+    table_html = _html_table(tbl)
+
+    return plot_html, table_html
+
+
+# ---------------------------------------------------------------------------
+# Chart 2: Damage per spell (all instances)
+# ---------------------------------------------------------------------------
+
+def section_damage_per_spell_all(df: pd.DataFrame) -> tuple[str, str]:
+    """Returns (plotly_html, table_html)."""
+    data = _filter_damage(df)
+    if data.empty:
+        return "<p>No data.</p>", ""
+
+    # Build source → original words map (if source_words column present)
+    words_map: dict[str, str] = {}
+    if "source_words" in data.columns:
+        words_map = (data[["source", "source_words"]]
+                     .drop_duplicates("source")
+                     .set_index("source")["source_words"]
+                     .to_dict())
+
+    stats = (data.groupby("source")["amount"]
+             .agg(count="count", mean="mean", median="median", std="std", min="min", max="max")
+             .reset_index()
+             .sort_values("mean", ascending=False))
+    stats["std"] = stats["std"].fillna(0)
+
+    # min/max creature per spell
+    min_idx = data.groupby("source")["amount"].idxmin()
+    max_idx = data.groupby("source")["amount"].idxmax()
+    min_creature = data.loc[min_idx, ["source", "creature"]].set_index("source")["creature"]
+    max_creature = data.loc[max_idx, ["source", "creature"]].set_index("source")["creature"]
+    stats["min_creature"] = stats["source"].map(min_creature)
+    stats["max_creature"] = stats["source"].map(max_creature)
+
+    ordered = stats["source"].tolist()
+    data_by_name = []
+    ht = ("Damage: <b>%{y}</b><br>"
+          "Creature: %{customdata[0]}<br>"
+          "Frame: %{customdata[1]}"
+          "<extra></extra>")
+    for source in ordered:
+        srow = stats[stats["source"] == source].iloc[0]
+        label = _spell_label(source, words_map.get(source, source), srow["mean"], srow["std"])
+        rows = data[data["source"] == source]
+        values = rows["amount"].tolist()
+        cd = [[r["creature"], int(r["frame"])] for _, r in rows.iterrows()]
+        data_by_name.append((label, values, cd, ht))
+
+    fig = _box_fig(data_by_name, "Damage Dealt per Spell (all instances)")
+    plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
+
+    tbl = stats[["source", "count", "mean", "median", "std", "min", "max", "min_creature", "max_creature"]].copy()
+    for col in ["mean", "median", "std", "min", "max"]:
+        tbl[col] = tbl[col].round(1)
+    tbl = tbl.rename(columns={"count": "hits"})
+    table_html = _html_table(tbl)
+
+    return plot_html, table_html
+
+
+# ---------------------------------------------------------------------------
+# Chart 3: Damage per spell (damage_id average)
+# ---------------------------------------------------------------------------
+
+def section_damage_per_spell_per_cast(df: pd.DataFrame) -> tuple[str, str]:
+    """Returns (plotly_html, table_html)."""
+    data = _filter_damage(df)
+    if data.empty:
+        return "<p>No data.</p>", ""
+
+    # Build source → original words map
+    words_map: dict[str, str] = {}
+    if "source_words" in data.columns:
+        words_map = (data[["source", "source_words"]]
+                     .drop_duplicates("source")
+                     .set_index("source")["source_words"]
+                     .to_dict())
+
+    # Per damage_id: mean amount, first source, first frame
+    per_cast = (data.groupby("damage_id")
+                .agg(amount=("amount", "mean"), source=("source", "first"), frame=("frame", "first"))
+                .reset_index())
+    per_cast = per_cast[per_cast["source"].notna()]
+
+    stats = (per_cast.groupby("source")["amount"]
+             .agg(damage_ids="count", mean="mean", median="median", std="std", min="min", max="max")
+             .reset_index()
+             .sort_values("mean", ascending=False))
+    stats["std"] = stats["std"].fillna(0)
+
+    ordered = stats["source"].tolist()
+    data_by_name = []
+    ht = ("Avg Damage: <b>%{y:.1f}</b><br>"
+          "Cast ID: %{customdata[0]}<br>"
+          "Frame: %{customdata[1]}"
+          "<extra></extra>")
+    for source in ordered:
+        srow = stats[stats["source"] == source].iloc[0]
+        label = _spell_label(source, words_map.get(source, source), srow["mean"], srow["std"])
+        rows = per_cast[per_cast["source"] == source]
+        values = rows["amount"].tolist()
+        cd = [[int(r["damage_id"]), int(r["frame"])] for _, r in rows.iterrows()]
+        data_by_name.append((label, values, cd, ht))
+
+    fig = _box_fig(data_by_name, "Damage Dealt per Spell (per cast average)")
+    plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
+
+    tbl = stats[["source", "damage_ids", "mean", "median", "std", "min", "max"]].copy()
+    for col in ["mean", "median", "std", "min", "max"]:
+        tbl[col] = tbl[col].round(1)
+    table_html = _html_table(tbl)
+
+    return plot_html, table_html
+
+
+# ---------------------------------------------------------------------------
+# HTML report
+# ---------------------------------------------------------------------------
+
+def build_report(df: pd.DataFrame, video_name: str) -> str:
     game_times = df["game_time"].dropna()
-    t_start = game_times.iloc[0] if not game_times.empty else "?"
-    t_end   = game_times.iloc[-1] if not game_times.empty else "?"
+    t_start  = game_times.iloc[0]  if not game_times.empty else "?"
+    t_end    = game_times.iloc[-1] if not game_times.empty else "?"
     duration = _duration_str(t_start, t_end) if t_start != "?" else "?"
 
-    total_hits = len(sourced)
-    total_ids  = sourced["damage_id"].nunique()
+    p1_plot, p1_table = section_damage_per_creature(df)
+    p2_plot, p2_table = section_damage_per_spell_all(df)
+    p3_plot, p3_table = section_damage_per_spell_per_cast(df)
 
-    lines = [
-        f"# Hunt Analysis — {video_name}",
-        f"*{t_start} → {t_end} ({duration})*",
-        "",
-        f"**{total_hits} sourced hits** across **{total_ids} attacks** (kill hits excluded throughout)",
-        "",
-    ]
+    section_style = "margin:40px 0;"
+    h2_style = "color:#eee;border-bottom:1px solid #444;padding-bottom:6px;"
 
-    # --- Section 1: Damage per creature ---
-    lines += [
-        "## Damage per Creature",
-        "",
-        "![Damage per creature](01_damage_per_creature.png)",
-        "",
-    ]
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hunt Analysis \u2014 {video_name}</title>
+<style>
+  body {{ background:#111;color:#ccc;font-family:sans-serif;max-width:1200px;margin:0 auto;padding:24px; }}
+  h1 {{ color:#fff; }}
+  h2 {{ {h2_style} }}
+  p.meta {{ color:#888;margin-top:-12px; }}
+</style>
+</head>
+<body>
+<h1>Hunt Analysis \u2014 {video_name}</h1>
+<p class="meta">{t_start} \u2192 {t_end} ({duration})</p>
 
-    # --- Section 2: Damage per source ---
-    lines += [
-        "## Damage per Source",
-        "",
-        "![Damage per source](02_damage_per_source.png)",
-        "",
-    ]
+<div style="{section_style}">
+  <h2>Damage Dealt per Creature</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Excludes kill hits, unsourced hits, and charm proc hits.</p>
+  {p1_plot}
+  {p1_table}
+</div>
 
-    if not sourced.empty:
-        per_id = (sourced.groupby(["damage_id", "player"])
-                  .agg(amount=("amount", "mean"), source=("source", "first"))
-                  .reset_index())
-        per_id = per_id[per_id["source"].notna()]
-        src_stats = (per_id.groupby(["player", "source"])["amount"]
-                     .agg(["count", "mean", "median", "min", "max", "std"])
-                     .reset_index())
-        src_stats.columns = ["player", "source", "damage_ids", "mean", "median", "min", "max", "std"]
-        for col in ["mean", "median", "min", "max", "std"]:
-            src_stats[col] = src_stats[col].round(1)
-        src_stats = src_stats.sort_values(["player", "median"], ascending=[True, False])
-        lines += ["### Stats (per damage_id mean amount)", "", _md_table(src_stats), ""]
+<div style="{section_style}">
+  <h2>Damage Dealt per Spell (all instances)</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Excludes kill hits, unsourced hits, and charm proc hits. Each point is one individual hit.</p>
+  {p2_plot}
+  {p2_table}
+</div>
 
-    # --- Section 3: True damage per source ---
-    lines += [
-        "## True Damage per Source",
-        "",
-        "![True damage per source](03_true_damage_per_source.png)",
-        "",
-    ]
+<div style="{section_style}">
+  <h2>Damage Dealt per Spell (per cast average)</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Excludes kill hits, unsourced hits, and charm proc hits. Each point is the average damage across all targets hit by one cast.</p>
+  {p3_plot}
+  {p3_table}
+</div>
 
-    td_data = df[df["source"].notna() & ~df["kill"] & df["true_damage"].notna()]
-    if not td_data.empty:
-        td_per_id = (td_data.groupby(["damage_id", "player"])
-                    .agg(true_damage=("true_damage", "mean"), source=("source", "first"))
-                    .reset_index())
-        td_per_id = td_per_id[td_per_id["source"].notna() & td_per_id["true_damage"].notna()]
-        if not td_per_id.empty:
-            td_stats = (td_per_id.groupby(["player", "source"])["true_damage"]
-                        .agg(["count", "mean", "median", "min", "max", "std"])
-                        .reset_index())
-            td_stats.columns = ["player", "source", "damage_ids", "mean", "median", "min", "max", "std"]
-            for col in ["mean", "median", "min", "max", "std"]:
-                td_stats[col] = td_stats[col].round(1)
-            td_stats = td_stats.sort_values(["player", "median"], ascending=[True, False])
-            lines += ["### Stats (per damage_id mean true damage)", "", _md_table(td_stats), ""]
-
-    # --- Section 4: Crit rate per source ---
-    lines += [
-        "## Critical Rate per Source",
-        "",
-        "![Crit rate per source](04_crit_rate_per_source.png)",
-        "",
-    ]
-
-    if not df.empty:
-        crit_src = _crit_stats_per_source(df)
-
-        # Grouped table
-        crit_src["category"] = crit_src["source"].apply(_source_category)
-        grouped = (crit_src.groupby(["category", "player"])
-                   .agg(attacks=("attacks", "sum"), crits=("crits", "sum"))
-                   .reset_index()
-                   .rename(columns={"category": "source"}))
-        grouped["crit_rate"] = (grouped["crits"] / grouped["attacks"] * 100).round(1)
-        grouped = grouped.sort_values(["player", "crit_rate"], ascending=[True, False])
-
-        crit_src["crit_rate"] = crit_src["crit_rate"].round(1)
-        crit_src = crit_src.sort_values(["player", "crit_rate"], ascending=[True, False])
-
-        lines += ["### By category", "", _md_table(grouped[["player", "source", "attacks", "crits", "crit_rate"]]), ""]
-        lines += ["### By source", "", _md_table(crit_src[["player", "source", "attacks", "crits", "crit_rate"]]), ""]
-
-        if mods and mods.get("crit_chance"):
-            ref = round((mods["crit_chance"] - 1) * 100, 1)
-            lines += [f"> Crit chance modifier (from modifiers.json): +{ref}% over base", ""]
-
-    # --- Section 5: Crit rate per creature ---
-    lines += [
-        "## Critical Rate per Creature",
-        "",
-        "![Crit rate per creature](05_crit_rate_per_creature.png)",
-        "",
-    ]
-
-    if not sourced.empty:
-        per_id_c = (sourced.groupby(["damage_id", "creature", "player"])
-                    .agg(crit=("critical", "any"))
-                    .reset_index())
-        crit_cre = (per_id_c.groupby(["player", "creature"])
-                    .agg(damage_ids=("crit", "count"), crit_ids=("crit", "sum"))
-                    .reset_index())
-        crit_cre["crit_rate"] = (crit_cre["crit_ids"] / crit_cre["damage_ids"] * 100).round(1)
-        crit_cre = crit_cre.sort_values(["player", "crit_rate"], ascending=[True, False])
-        lines += [_md_table(crit_cre[["player", "creature", "damage_ids", "crit_ids", "crit_rate"]]), ""]
-
-    # --- Section 6: Creature healing ---
-    lines += [
-        "## Creature Healing",
-        "",
-        "![Creature healing](06_creature_healing.png)",
-        "",
-    ]
-
-    if heal_entries:
-        heal_df = pd.DataFrame([{"creature": e["creature"], "amount": e["amount"]}
-                                 for e in heal_entries])
-        heal_stats = (heal_df.groupby("creature")["amount"]
-                      .agg(["count", "sum", "mean", "median", "min", "max"])
-                      .reset_index())
-        heal_stats.columns = ["creature", "events", "total", "mean", "median", "min", "max"]
-        for col in ["mean", "median"]:
-            heal_stats[col] = heal_stats[col].round(1)
-        heal_stats = heal_stats.sort_values("total", ascending=False)
-        lines += [_md_table(heal_stats), ""]
-
-    # --- Section 7: Mana drain ---
-    lines += [
-        "## Mana Drain",
-        "",
-        "![Mana drain](07_mana_drain.png)",
-        "",
-    ]
-
-    if drain_entries:
-        drain_df = pd.DataFrame([{"creature": e["creature"], "amount": e["amount"]}
-                                  for e in drain_entries])
-        drain_stats = (drain_df.groupby("creature")["amount"]
-                       .agg(["count", "sum", "mean", "median", "min", "max"])
-                       .reset_index())
-        drain_stats.columns = ["creature", "events", "total", "mean", "median", "min", "max"]
-        for col in ["mean", "median"]:
-            drain_stats[col] = drain_stats[col].round(1)
-        drain_stats = drain_stats.sort_values("total", ascending=False)
-        lines += [_md_table(drain_stats), ""]
-
-    # --- Section 8: Creature summary ---
-    lines += ["## Creature Summary", ""]
-
-    if not sourced.empty:
-        # Healing totals per creature
-        heal_totals: dict[str, int] = {}
-        for e in heal_entries:
-            heal_totals[e["creature"]] = heal_totals.get(e["creature"], 0) + e["amount"]
-
-        per_id_s = (sourced.groupby(["damage_id", "creature", "player"])
-                    .agg(crit=("critical", "any"))
-                    .reset_index())
-        cre_sum = (per_id_s.groupby(["player", "creature"])
-                   .agg(damage_ids=("crit", "count"), crit_ids=("crit", "sum"))
-                   .reset_index())
-
-        hit_stats = (sourced.groupby(["player", "creature"])
-                     .agg(hits=("amount", "count"), mean_dmg=("amount", "mean"))
-                     .reset_index())
-        hit_stats["mean_dmg"] = hit_stats["mean_dmg"].round(1)
-
-        summary_df = cre_sum.merge(hit_stats, on=["player", "creature"])
-        summary_df["crit_rate"] = (summary_df["crit_ids"] / summary_df["damage_ids"] * 100).round(1)
-        summary_df["total_healing"] = summary_df["creature"].map(heal_totals).fillna(0).astype(int)
-        summary_df = summary_df[["player", "creature", "hits", "damage_ids", "mean_dmg", "crit_rate", "total_healing"]]
-        summary_df = summary_df.sort_values(["player", "hits"], ascending=[True, False])
-        lines += [_md_table(summary_df), ""]
-
-    return "\n".join(lines)
+</body>
+</html>"""
+    return html
 
 
 # ---------------------------------------------------------------------------
@@ -598,7 +379,6 @@ def main():
     analysis_dir = output_dir / "battle_analysis"
     analysis_dir.mkdir(parents=True, exist_ok=True)
 
-    # Load damage.csv
     csv_path = output_dir / "damage.csv"
     if not csv_path.exists():
         print(f"ERROR: {csv_path} not found. Run damage_summary.py first.")
@@ -606,46 +386,18 @@ def main():
     df = pd.read_csv(csv_path)
     print(f"Loaded {len(df)} rows from damage.csv")
 
-    # Map spell words → proper names; title-case rune names
     spells_path = Path(__file__).parent / "spells.json"
     spell_name_map = _load_spell_name_map(spells_path)
+    df["source_words"] = df["source"]
     df = _apply_spell_names(df, spell_name_map)
     if spell_name_map:
         print(f"Applied spell names from spells.json")
 
-    # Load battle_log.json
-    log_path = output_dir / "battle_log.json"
-    heal_entries, drain_entries = [], []
-    if log_path.exists():
-        with open(log_path) as f:
-            battle_log = json.load(f)
-        heal_entries  = [e for e in battle_log if e.get("type") == "creature_heal"]
-        drain_entries = [e for e in battle_log if e.get("type") == "mana_drain"]
-        print(f"Loaded battle_log: {len(heal_entries)} creature heals, {len(drain_entries)} mana drains")
-
-    # Load modifiers (optional)
-    mods: dict = {}
-    mods_path = output_dir / "modifiers.json"
-    if mods_path.exists():
-        with open(mods_path) as f:
-            mods = json.load(f)
-
-    print("\nGenerating charts...")
-    chart_damage_per_creature(df, analysis_dir / "01_damage_per_creature.png")
-    chart_damage_per_source(df, analysis_dir / "02_damage_per_source.png")
-    chart_true_damage_per_source(df, analysis_dir / "03_true_damage_per_source.png")
-    chart_crit_rate_per_source(df, analysis_dir / "04_crit_rate_per_source.png")
-    chart_crit_rate_per_creature(df, analysis_dir / "05_crit_rate_per_creature.png")
-    chart_creature_healing(heal_entries, analysis_dir / "06_creature_healing.png")
-    chart_mana_drain(drain_entries, analysis_dir / "07_mana_drain.png")
-
-    print("\nBuilding summary.md...")
-    md = build_summary_md(df, heal_entries, drain_entries, mods, video_name)
-    md_path = analysis_dir / "summary.md"
-    md_path.write_text(md)
-    print(f"  Saved summary.md")
-
-    print(f"\nDone → {analysis_dir}/")
+    print("Building report...")
+    html = build_report(df, video_name)
+    out_path = analysis_dir / "summary.html"
+    out_path.write_text(html)
+    print(f"Done → {out_path}")
 
 
 if __name__ == "__main__":
