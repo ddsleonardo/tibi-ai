@@ -453,6 +453,31 @@ def section_crit_rate_per_spell(df: pd.DataFrame) -> tuple[str, str]:
     tbl = stats[["source", "rate", "crits", "total"]].copy()
     tbl["rate"] = tbl["rate"].map("{:.1%}".format)
     tbl = tbl.rename(columns={"rate": "true_crit_rate", "crits": "true_crits", "total": "casts"})
+
+    def _combined_row(label: str, mask) -> dict:
+        id_stats = (
+            df[mask].groupby("damage_id")["critical"]
+            .agg(total="count", crits="sum")
+            .reset_index()
+        )
+        id_stats["true_crit"] = id_stats["crits"] == id_stats["total"]
+        deduped = id_stats.drop_duplicates("damage_id")
+        n_total = len(deduped)
+        n_crits = int(deduped["true_crit"].sum())
+        return {
+            "source": label,
+            "true_crit_rate": f"{n_crits / n_total:.1%}" if n_total else "—",
+            "true_crits": n_crits,
+            "casts": n_total,
+        }
+
+    base = df["charms"].isna()
+    combined_rows = pd.DataFrame([
+        _combined_row("All (excl. unsourced)", base & df["source"].notna()),
+        _combined_row("All (incl. unsourced)", base),
+    ])
+    tbl = pd.concat([tbl, combined_rows], ignore_index=True)
+
     table_html = _html_table(tbl)
 
     return plot_html, table_html
