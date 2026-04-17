@@ -1,5 +1,29 @@
 # Development Log
 
+## 2026-04-17 — Critical hit & charm rate charts in battle_analysis.py
+
+### Prompt / Intent
+
+Add three new bar-chart sections to `battle_analysis.py` analysing critical hit rates and charm trigger rates:
+
+1. **Critical hit rate per creature** — of all cast-target pairs, how often was each creature critically hit?
+2. **True critical hit rate per spell** — of all casts, how often did a spell produce a true crit (every target hit critically)?
+3. **Charm trigger rates** — per charm per creature, how often does the charm trigger?
+
+### Key decisions
+
+**Two charm categories**: Charms split into per-cast modifiers (`low blow charm`, `savage blow charm`, stored in `_PER_CAST_CHARMS`) and per-hit proc charms (zap, freeze, etc.). The former appear as bonus modifiers on the base hit row; the latter generate separate hit rows with `source=None`.
+
+**Crit rate per monster includes low-blow crits**: The filter for chart 4 keeps rows where `charms` is either None or in `_PER_CAST_CHARMS`. This means low-blow-modified crits contribute to the creature's crit rate (as they should — the creature was critically hit). Separate proc rows (zap/freeze) are excluded.
+
+**True crits exclude low-blow**: Chart 5 uses `charms.isna()` filter, so low-blow-crit rows are dropped before checking whether all hits in a damage_id were critical. A cast where only the low-blow-targeted creature critted will not appear as a true crit.
+
+**Kill-hit handling for proc charms**: For proc charms (chart 6), the denominator (`non_charm_hits`) excludes kill hits — a killed creature could never have generated a charm proc on that hit. The numerator (`charm_hits`) includes kill hits since those procs did happen.
+
+**Dedup for per-cast charms**: Low blow and savage blow rates are computed after `groupby(["damage_id", "creature"]).apply(any)` — one data point per cast-target pair. Proc charm rates use no dedup.
+
+**`_bar_fig` helper**: New helper parallel to `_box_fig`. Supports multiple traces (grouped bars), dark theme, percentage y-axis.
+
 ## 2026-04-07 — frame_harvesting.py design
 
 ### Prompt / Intent

@@ -20,6 +20,9 @@ DAMAGE_RUNES = {
     "thunderstorm", "sudden death",
 }
 
+# Charms that appear as modifiers on base hit rows (not separate proc hits).
+_PER_CAST_CHARMS = frozenset(["low blow charm", "savage blow charm"])
+
 
 # ---------------------------------------------------------------------------
 # Spell name mapping
@@ -137,6 +140,39 @@ def _box_fig(
         yaxis=dict(gridcolor="#333", title="Damage"),
         margin=dict(l=60, r=20, t=50, b=150),
         height=540,
+    )
+    return fig
+
+
+def _bar_fig(
+    traces: list[tuple[str, list, list, list, str]],
+    title: str,
+    yaxis_title: str = "Rate",
+) -> go.Figure:
+    """Build a grouped Plotly bar figure.
+
+    traces entries: (series_name, x_vals, y_vals, customdata_rows, hovertemplate)
+    """
+    fig = go.Figure()
+    for name, x_vals, y_vals, customdata, hovertemplate in traces:
+        fig.add_trace(go.Bar(
+            name=name,
+            x=x_vals,
+            y=y_vals,
+            customdata=customdata,
+            hovertemplate=hovertemplate,
+        ))
+    fig.update_layout(
+        title=title,
+        barmode="group",
+        showlegend=len(traces) > 1,
+        plot_bgcolor="#1a1a1a",
+        paper_bgcolor="#1a1a1a",
+        font=dict(color="#ddd"),
+        xaxis=dict(tickangle=-35, gridcolor="#333"),
+        yaxis=dict(gridcolor="#333", title=yaxis_title, tickformat=".0%"),
+        margin=dict(l=60, r=20, t=50, b=150),
+        height=400,
     )
     return fig
 
@@ -306,6 +342,215 @@ def section_damage_per_spell_per_cast(df: pd.DataFrame) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
+# Chart 4: Critical hit rate per creature
+# ---------------------------------------------------------------------------
+
+def section_crit_rate_per_monster(df: pd.DataFrame) -> tuple[str, str]:
+    """Returns (plotly_html, table_html)."""
+    # Include kill hits and unsourced hits. Include low-blow crits (modifier on
+    # base hit row). Exclude separate charm proc rows (zap, freeze, etc.).
+    mask = df["charms"].isna() | df["charms"].isin(_PER_CAST_CHARMS)
+    data = df[mask].copy()
+    if data.empty:
+        return "<p>No data.</p>", ""
+
+    per_pair = (
+        data.groupby(["damage_id", "creature"])["critical"]
+        .any()
+        .rename("is_crit")
+        .reset_index()
+    )
+    stats = (
+        per_pair.groupby("creature")
+        .agg(total=("is_crit", "count"), crits=("is_crit", "sum"))
+        .reset_index()
+    )
+    stats["rate"] = stats["crits"] / stats["total"]
+    stats = stats[stats["crits"] > 0].sort_values("rate", ascending=False)
+
+    if stats.empty:
+        return "<p>No critical hits found.</p>", ""
+
+    ht = ("Rate: <b>%{y:.1%}</b><br>"
+          "Crits: %{customdata[0]} / %{customdata[1]} cast-targets"
+          "<extra></extra>")
+    x_vals = stats["creature"].tolist()
+    y_vals = stats["rate"].tolist()
+    cd = [[int(r["crits"]), int(r["total"])] for _, r in stats.iterrows()]
+    traces = [("crit rate", x_vals, y_vals, cd, ht)]
+
+    fig = _bar_fig(traces, "Critical Hit Rate per Creature", "Crit Rate")
+    plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
+
+    tbl = stats[["creature", "rate", "crits", "total"]].copy()
+    tbl["rate"] = tbl["rate"].map("{:.1%}".format)
+    tbl = tbl.rename(columns={"rate": "crit_rate", "crits": "crit_hits", "total": "cast_targets"})
+    table_html = _html_table(tbl)
+
+    return plot_html, table_html
+
+
+# ---------------------------------------------------------------------------
+# Chart 5: True critical hit rate per spell
+# ---------------------------------------------------------------------------
+
+def section_crit_rate_per_spell(df: pd.DataFrame) -> tuple[str, str]:
+    """Returns (plotly_html, table_html).
+
+    A 'true crit' is a cast where every hit (across all targets) was critical.
+    Low blow charm-modified crits are excluded from this count: a damage_id
+    where only the low-blow target critted will not be marked as a true crit.
+    """
+    # Sourced hits only; exclude separate charm proc rows (includes low-blow exclusion).
+    mask = df["source"].notna() & df["charms"].isna()
+    data = df[mask].copy()
+    if data.empty:
+        return "<p>No data.</p>", ""
+
+    id_stats = (
+        data.groupby("damage_id")["critical"]
+        .agg(total="count", crits="sum")
+        .reset_index()
+    )
+    id_stats["true_crit"] = id_stats["crits"] == id_stats["total"]
+    data = data.merge(id_stats[["damage_id", "true_crit"]], on="damage_id")
+
+    deduped = data.drop_duplicates(["damage_id", "source"])
+
+    # Build source → original words map
+    words_map: dict[str, str] = {}
+    if "source_words" in deduped.columns:
+        words_map = (deduped[["source", "source_words"]]
+                     .drop_duplicates("source")
+                     .set_index("source")["source_words"]
+                     .to_dict())
+
+    stats = (
+        deduped.groupby("source")
+        .agg(total=("true_crit", "count"), crits=("true_crit", "sum"))
+        .reset_index()
+    )
+    stats["rate"] = stats["crits"] / stats["total"]
+    stats = stats[stats["crits"] > 0].sort_values("rate", ascending=False)
+
+    if stats.empty:
+        return "<p>No true critical hits found.</p>", ""
+
+    ht = ("Rate: <b>%{y:.1%}</b><br>"
+          "True crits: %{customdata[0]} / %{customdata[1]} casts"
+          "<extra></extra>")
+    x_vals = [
+        _spell_label(s, words_map.get(s, s), 0, 0).split("<br>")[0]
+        for s in stats["source"]
+    ]
+    y_vals = stats["rate"].tolist()
+    cd = [[int(r["crits"]), int(r["total"])] for _, r in stats.iterrows()]
+    traces = [("true crit rate", x_vals, y_vals, cd, ht)]
+
+    fig = _bar_fig(traces, "True Critical Hit Rate per Spell", "True Crit Rate")
+    plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
+
+    tbl = stats[["source", "rate", "crits", "total"]].copy()
+    tbl["rate"] = tbl["rate"].map("{:.1%}".format)
+    tbl = tbl.rename(columns={"rate": "true_crit_rate", "crits": "true_crits", "total": "casts"})
+    table_html = _html_table(tbl)
+
+    return plot_html, table_html
+
+
+# ---------------------------------------------------------------------------
+# Chart 6: Charm trigger rates
+# ---------------------------------------------------------------------------
+
+def section_charm_rates(df: pd.DataFrame) -> tuple[str, str]:
+    """Returns (plotly_html, table_html).
+
+    For low blow / savage blow (per-cast charms): rate = charm triggers per
+    cast-target pair (deduped by damage_id × creature).
+    For other charms (proc charms like zap/freeze): rate = charm proc hits /
+    non-charm non-kill hits per creature.
+    """
+    charm_rows = df[df["charms"].notna()]
+    if charm_rows.empty:
+        return "<p>No charm data found.</p>", ""
+
+    all_charms: list[str] = sorted(
+        {c.strip() for s in charm_rows["charms"] for c in s.split(", ")}
+    )
+
+    results: list[dict] = []
+
+    for charm in all_charms:
+        if charm in _PER_CAST_CHARMS:
+            # Include all base hit rows + this charm's modifier rows; include kills.
+            mask = df["charms"].isna() | df["charms"].str.contains(charm, na=False)
+            data = df[mask]
+            per_pair = (
+                data.groupby(["damage_id", "creature"])
+                .apply(lambda g: g["charms"].str.contains(charm, na=False).any(), include_groups=False)
+                .rename("has_charm")
+                .reset_index()
+            )
+            stats = (
+                per_pair.groupby("creature")
+                .agg(total=("has_charm", "count"), charm_triggers=("has_charm", "sum"))
+                .reset_index()
+            )
+            stats["rate"] = stats["charm_triggers"] / stats["total"]
+            for _, row in stats[stats["charm_triggers"] > 0].iterrows():
+                results.append({
+                    "charm": charm, "creature": row["creature"],
+                    "rate": row["rate"],
+                    "total": int(row["total"]),
+                    "charm_hits": int(row["charm_triggers"]),
+                })
+        else:
+            # Denominator: non-kill, non-charm hits per creature.
+            # Numerator: charm proc rows (kill hits included — proc already happened).
+            for creature, grp in df.groupby("creature"):
+                non_charm_hits = int(
+                    (grp["charms"].isna() & ~grp["kill"].astype(bool)).sum()
+                )
+                charm_hits = int(grp["charms"].str.contains(charm, na=False).sum())
+                if charm_hits == 0 or non_charm_hits == 0:
+                    continue
+                results.append({
+                    "charm": charm, "creature": creature,
+                    "rate": charm_hits / non_charm_hits,
+                    "total": non_charm_hits,
+                    "charm_hits": charm_hits,
+                })
+
+    if not results:
+        return "<p>No charm trigger data found.</p>", ""
+
+    results_df = pd.DataFrame(results)
+
+    traces = []
+    ht = ("Rate: <b>%{y:.1%}</b><br>"
+          "Charm hits: %{customdata[0]} / %{customdata[1]}"
+          "<extra></extra>")
+    for charm in all_charms:
+        subset = results_df[results_df["charm"] == charm].sort_values("rate", ascending=False)
+        if subset.empty:
+            continue
+        x_vals = subset["creature"].tolist()
+        y_vals = subset["rate"].tolist()
+        cd = [[int(r["charm_hits"]), int(r["total"])] for _, r in subset.iterrows()]
+        traces.append((charm, x_vals, y_vals, cd, ht))
+
+    fig = _bar_fig(traces, "Charm Trigger Rates", "Trigger Rate")
+    plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
+
+    tbl = results_df[["charm", "creature", "rate", "charm_hits", "total"]].copy()
+    tbl["rate"] = tbl["rate"].map("{:.1%}".format)
+    tbl = tbl.sort_values(["charm", "rate"], ascending=[True, False])
+    table_html = _html_table(tbl)
+
+    return plot_html, table_html
+
+
+# ---------------------------------------------------------------------------
 # HTML report
 # ---------------------------------------------------------------------------
 
@@ -318,6 +563,9 @@ def build_report(df: pd.DataFrame, video_name: str) -> str:
     p1_plot, p1_table = section_damage_per_creature(df)
     p2_plot, p2_table = section_damage_per_spell_all(df)
     p3_plot, p3_table = section_damage_per_spell_per_cast(df)
+    p4_plot, p4_table = section_crit_rate_per_monster(df)
+    p5_plot, p5_table = section_crit_rate_per_spell(df)
+    p6_plot, p6_table = section_charm_rates(df)
 
     section_style = "margin:40px 0;"
     h2_style = "color:#eee;border-bottom:1px solid #444;padding-bottom:6px;"
@@ -357,6 +605,27 @@ def build_report(df: pd.DataFrame, video_name: str) -> str:
   <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Excludes kill hits, unsourced hits, and charm proc hits. Each point is the average damage across all targets hit by one cast.</p>
   {p3_plot}
   {p3_table}
+</div>
+
+<div style="{section_style}">
+  <h2>Critical Hit Rate per Creature</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Includes kill hits and unsourced hits. Includes low blow charm-modified crits. Deduped by cast &times; creature — one data point per (damage_id, creature) pair. Only creatures with at least one crit are shown.</p>
+  {p4_plot}
+  {p4_table}
+</div>
+
+<div style="{section_style}">
+  <h2>True Critical Hit Rate per Spell</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Sourced hits only. A cast counts as a true crit only if every target was critically hit. Low blow charm-modified crits are excluded, so a cast where only the low-blow target critted is not counted as a true crit. Only spells with at least one true crit are shown.</p>
+  {p5_plot}
+  {p5_table}
+</div>
+
+<div style="{section_style}">
+  <h2>Charm Trigger Rates</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Low blow / savage blow: rate per cast&ndash;target pair (deduped by damage_id &times; creature). Other charms (zap, freeze, etc.): charm proc hits &divide; non-kill base hits per creature. Only charm/creature pairs with at least one trigger are shown.</p>
+  {p6_plot}
+  {p6_table}
 </div>
 
 </body>
