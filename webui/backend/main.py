@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import videos_meta
+from . import pipeline_state, videos_meta
 
 app = FastAPI(title="tibi-ai webui")
 
@@ -41,7 +41,11 @@ def health() -> dict:
 
 @app.get("/api/videos")
 def list_videos() -> list[dict]:
-    return videos_meta.list_videos()
+    out = []
+    for v in videos_meta.list_videos():
+        v["status"] = pipeline_state.all_step_statuses(v["name"])
+        out.append(v)
+    return out
 
 
 @app.get("/api/videos/{name}")
@@ -49,7 +53,14 @@ def get_video(name: str) -> dict:
     rec = videos_meta.get_video(name)
     if rec is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    rec["status"] = pipeline_state.all_step_statuses(name)
     return rec
+
+
+@app.get("/api/steps")
+def list_steps() -> list[str]:
+    """Canonical step order for the UI."""
+    return pipeline_state.STEP_ORDER
 
 
 @app.put("/api/videos/{name}/tags")
