@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "videos": {
+    "2026-04-23_iks_yapunac_solo_457.mp4": {
+      "dungeon": "Iks Yapunac",
+      "party": "solo",
+      "level": 457,
+      "tags": [
+        "test",
+        "bestiary"
+      ],
+      "notes": ""
+    }
+  }
+}
