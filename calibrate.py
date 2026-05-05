@@ -200,7 +200,12 @@ def tighten_to_lines(region: dict, frame: np.ndarray) -> tuple[dict, list[int]]:
     # the first glyph (rough_line_ys[0] >= 1), so backing up by 1 is safe.
     offset = rough_line_ys[0] - 1   # rows to skip from top of rough crop
     new_y  = r["y"] + offset
-    new_h  = n_lines * GAME_LINE_STRIDE
+
+    # Never grow past the user-submitted region: clamp n_lines so the tightened
+    # h cannot exceed the rough h (after accounting for the top offset).
+    max_h   = H - offset
+    n_lines = min(n_lines, max_h // GAME_LINE_STRIDE)
+    new_h   = n_lines * GAME_LINE_STRIDE
 
     tightened = dict(r)   # copy x, w, and any other keys
     tightened["y"] = new_y
