@@ -543,6 +543,56 @@ def _add_true_damage(
     return df
 
 
+def _add_elem_corrected_damage(
+    df: pd.DataFrame,
+    resistances: dict[str, dict[str, float]],
+    spell_list: list[dict],
+    mods: dict,
+) -> pd.DataFrame:
+    """Add 'amount_elem_corrected' = amount / creature_resistance_to_spell_element.
+
+    Strips only the creature's elemental resistance/weakness from the raw hit,
+    preserving crit / prey / bounty / expose variance. NaN for kill hits, charm
+    proc rows, and any row where element or resistance can't be resolved.
+    """
+    elem_map: dict[str, str] = {rune: elem for rune, elem in RUNE_ELEMENT.items()}
+    for s in spell_list:
+        if s.get("words") and s.get("element"):
+            elem_map[s["words"]] = s["element"].lower()
+
+    warned: set[str] = set()
+    corrected: list[float] = []
+    for _, row in df.iterrows():
+        if row["kill"]:
+            corrected.append(float("nan"))
+            continue
+        if isinstance(row["charms"], str):
+            corrected.append(float("nan"))
+            continue
+
+        source = row["source"]
+        source = None if (not source or isinstance(source, float)) else source
+
+        element = elem_map.get(source) if source else mods.get("weapon_element")
+        if not element:
+            if source is not None and source not in warned:
+                warned.add(source)
+                print(f"[warn] spell '{source}' has no element — excluded from elemental correction")
+            corrected.append(float("nan"))
+            continue
+
+        base_resist = resistances.get(row["creature"], {}).get(element)
+        if base_resist is None or base_resist <= 0:
+            corrected.append(float("nan"))
+            continue
+
+        corrected.append(row["amount"] / base_resist)
+
+    df = df.copy()
+    df["amount_elem_corrected"] = corrected
+    return df
+
+
 # ---------------------------------------------------------------------------
 # Player normalisation
 # ---------------------------------------------------------------------------
@@ -691,6 +741,7 @@ def main():
     creatures = set(df["creature"].dropna().unique())
     resistances = _fetch_resistances(creatures)
     df = _add_true_damage(df, resistances, spell_list, mods)
+    df = _add_elem_corrected_damage(df, resistances, spell_list, mods)
 
     # Summary
     n_ids = df["damage_id"].nunique()

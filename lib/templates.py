@@ -351,6 +351,14 @@ _TEMPLATES: list[tuple[str, re.Pattern, dict]] = [
      re.compile(r'^Using one of (?P<count>\d+) (?P<item>.+?)\.{1,3}$'),
      {}),
 
+    # ── Loot ──────────────────────────────────────────────────────────────
+
+    # "Loot of an iks yapunac: 47 gold coins, a giant shimmering pearl."
+    # "Loot of a mitmah seer: nothing."
+    ("loot",
+     re.compile(r'^Loot of an? (?P<creature>[^:]+): (?P<items>.+)\.$'),
+     {}),
+
     # ── Status / events ───────────────────────────────────────────────────
 
     ("poisoned",

@@ -27,14 +27,27 @@ TIBIAWIKI_CREATURES_URL = "https://tibiawiki.dev/api/creatures"
 
 _OUTPUT_ROUTING: dict[str, str] = {
     "spell_cast": "spell_log.json",
+    "loot":      "loot_log.json",
 }
 _DEFAULT_OUTPUT  = "battle_log.json"
 _REJECTED_OUTPUT = "rejected_log.json"
 
 
+# Hard-coded OCR fixes applied before template matching. Each entry is
+# (search, replace) and is applied left-to-right with .replace(). Keep the
+# list short and only add cases where the failure mode is unambiguous.
+# "1 oot of " — the leading "L" in "Loot" reliably OCRs as "1".
+_OCR_REPLACEMENTS: list[tuple[str, str]] = [
+    ("1 oot of ", "Loot of "),
+]
+
+
 def _classify_entry(item: dict) -> dict:
     """Classify a single entry. Returns dict with 'matched' key."""
-    result = match_line(item["text"])
+    text = item["text"]
+    for search, replace in _OCR_REPLACEMENTS:
+        text = text.replace(search, replace)
+    result = match_line(text)
     base = {
         "log_source": item.get("log_source", "server_log"),
         "timestamp": item["timestamp"],
@@ -44,7 +57,7 @@ def _classify_entry(item: dict) -> dict:
         "status": item.get("status", "new"),
     }
     if result is None:
-        return {"matched": False, **base, "text": item["text"]}
+        return {"matched": False, **base, "text": text}
     return {"matched": True, **base, **result}
 
 

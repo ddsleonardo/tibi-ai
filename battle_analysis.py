@@ -342,7 +342,70 @@ def section_damage_per_spell_per_cast(df: pd.DataFrame) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# Chart 4: Critical hit rate per creature
+# Chart 4: Elemental-corrected damage per creature
+# ---------------------------------------------------------------------------
+
+def section_damage_per_creature_elem_corrected(df: pd.DataFrame) -> tuple[str, str]:
+    """Per-creature damage with the creature's elemental resistance divided out.
+
+    Reads the 'amount_elem_corrected' column produced by damage_summary.py
+    (amount / base_resist). Rows without a resolvable element or resistance
+    have NaN there and are dropped.
+    """
+    if "amount_elem_corrected" not in df.columns:
+        return ("<p>No <code>amount_elem_corrected</code> column in damage.csv "
+                "— re-run damage_summary.py.</p>", "")
+
+    data = _filter_damage(df)
+    data = data[data["amount_elem_corrected"].notna()].copy()
+    if data.empty:
+        return "<p>No data.</p>", ""
+
+    stats = (data.groupby("creature")["amount_elem_corrected"]
+             .agg(count="count", mean="mean", median="median", std="std", min="min", max="max")
+             .reset_index()
+             .sort_values("mean", ascending=False))
+    stats["std"] = stats["std"].fillna(0)
+
+    def _mods(r: pd.Series) -> str:
+        parts = []
+        if r.get("critical"):   parts.append("crit")
+        if r.get("is_bounty"):  parts.append("bounty")
+        if r.get("is_prey"):    parts.append("prey")
+        if r.get("is_exposed"): parts.append("exposed")
+        return ", ".join(parts) or "—"
+
+    ordered = stats["creature"].tolist()
+    data_by_name = []
+    ht = ("Corrected: <b>%{y:.0f}</b><br>"
+          "Raw: %{customdata[3]}<br>"
+          "Creature: %{customdata[0]}<br>"
+          "Frame: %{customdata[1]}<br>"
+          "Modifiers: %{customdata[2]}"
+          "<extra></extra>")
+    for creature in ordered:
+        srow = stats[stats["creature"] == creature].iloc[0]
+        label = f"{creature}<br>({srow['mean']:.0f} ± {srow['std']:.0f})"
+        rows = data[data["creature"] == creature]
+        values = rows["amount_elem_corrected"].tolist()
+        cd = [[creature, int(r["frame"]), _mods(r), int(r["amount"])] for _, r in rows.iterrows()]
+        data_by_name.append((label, values, cd, ht))
+
+    fig = _box_fig(data_by_name, "Elemental-Corrected Damage per Creature (amount ÷ creature resistance)")
+    fig.update_yaxes(title="Elemental-corrected damage")
+    plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
+
+    tbl = stats.copy()
+    for col in ["mean", "median", "std", "min", "max"]:
+        tbl[col] = tbl[col].round(1)
+    tbl = tbl.rename(columns={"count": "hits"})
+    table_html = _html_table(tbl)
+
+    return plot_html, table_html
+
+
+# ---------------------------------------------------------------------------
+# Chart 5: Critical hit rate per creature
 # ---------------------------------------------------------------------------
 
 def section_crit_rate_per_monster(df: pd.DataFrame) -> tuple[str, str]:
@@ -576,10 +639,51 @@ def section_charm_rates(df: pd.DataFrame) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
+# Loot drop tables
+# ---------------------------------------------------------------------------
+
+def section_loot_drops(loot_df: pd.DataFrame) -> str:
+    """Render one per-creature drop table. Returns the combined HTML body
+    (without an outer <section> wrapper — that's added in build_report).
+    """
+    if loot_df is None or loot_df.empty:
+        return "<p>No loot data — run loot_summary.py.</p>"
+
+    parts: list[str] = []
+    kills_per_creature = (
+        loot_df.drop_duplicates("loot_id")["creature"].value_counts()
+    )
+    for creature, kills in kills_per_creature.items():
+        rows = loot_df[loot_df["creature"] == creature]
+        # Per-item aggregation. "drops" = number of loot events containing the
+        # item; "drop_rate" = drops / kills (incl. nothing-only kills, since we
+        # write a "nothing" row for those). avg_count is mean of counts when
+        # the item dropped (excluding the count=0 'nothing' rows).
+        agg = (rows.groupby("item")
+                   .agg(drops=("loot_id", "nunique"),
+                        avg_count=("count", "mean"),
+                        total=("count", "sum"))
+                   .reset_index())
+        agg["drop_rate"] = agg["drops"] / kills
+        agg = agg.sort_values(["drop_rate", "total"], ascending=False)
+        agg["drop_rate"] = (agg["drop_rate"] * 100).round(1).astype(str) + "%"
+        agg["avg_count"] = agg["avg_count"].round(2)
+        tbl = agg[["item", "drops", "drop_rate", "avg_count", "total"]]
+        parts.append(
+            f'<div style="margin:30px 0;">'
+            f'<h2>{creature} <span style="color:#888;font-weight:normal;font-size:14px;">'
+            f'({kills} kills)</span></h2>'
+            f'{_html_table(tbl)}'
+            f'</div>'
+        )
+    return "\n".join(parts)
+
+
+# ---------------------------------------------------------------------------
 # HTML report
 # ---------------------------------------------------------------------------
 
-def build_report(df: pd.DataFrame, video_name: str) -> str:
+def build_report(df: pd.DataFrame, video_name: str, loot_df: pd.DataFrame | None = None) -> str:
     game_times = df["game_time"].dropna()
     t_start  = game_times.iloc[0]  if not game_times.empty else "?"
     t_end    = game_times.iloc[-1] if not game_times.empty else "?"
@@ -588,11 +692,15 @@ def build_report(df: pd.DataFrame, video_name: str) -> str:
     p1_plot, p1_table = section_damage_per_creature(df)
     p2_plot, p2_table = section_damage_per_spell_all(df)
     p3_plot, p3_table = section_damage_per_spell_per_cast(df)
-    p4_plot, p4_table = section_crit_rate_per_monster(df)
-    p5_plot, p5_table = section_crit_rate_per_spell(df)
-    p6_plot, p6_table = section_charm_rates(df)
+    p4_plot, p4_table = section_damage_per_creature_elem_corrected(df)
+    p5_plot, p5_table = section_crit_rate_per_monster(df)
+    p6_plot, p6_table = section_crit_rate_per_spell(df)
+    p7_plot, p7_table = section_charm_rates(df)
+    loot_html         = section_loot_drops(loot_df) if loot_df is not None else None
 
     section_style = "margin:40px 0;"
+    group_style   = "margin:60px 0 20px 0;"
+    h1_group_style = "color:#fff;border-bottom:2px solid #666;padding-bottom:8px;font-size:22px;"
     h2_style = "color:#eee;border-bottom:1px solid #444;padding-bottom:6px;"
 
     html = f"""<!DOCTYPE html>
@@ -610,6 +718,9 @@ def build_report(df: pd.DataFrame, video_name: str) -> str:
 <body>
 <h1>Hunt Analysis \u2014 {video_name}</h1>
 <p class="meta">{t_start} \u2192 {t_end} ({duration})</p>
+
+<section style="{group_style}">
+<h1 style="{h1_group_style}">Raw Damage</h1>
 
 <div style="{section_style}">
   <h2>Damage Dealt per Creature</h2>
@@ -631,28 +742,60 @@ def build_report(df: pd.DataFrame, video_name: str) -> str:
   {p3_plot}
   {p3_table}
 </div>
+</section>
+
+<section style="{group_style}">
+<h1 style="{h1_group_style}">Detailed Damage Analysis</h1>
 
 <div style="{section_style}">
-  <h2>Critical Hit Rate per Creature</h2>
-  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Includes kill hits and unsourced hits. Includes low blow charm-modified crits. Deduped by cast &times; creature — one data point per (damage_id, creature) pair. Only creatures with at least one crit are shown.</p>
+  <h2>Elemental-Corrected Damage per Creature</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Same filters as &ldquo;Damage Dealt per Creature&rdquo;. Each hit is divided by the creature&rsquo;s resistance to the spell&rsquo;s element, so distributions can be compared across creatures independent of their elemental profile. Hits with unknown element or resistance are excluded.</p>
   {p4_plot}
   {p4_table}
 </div>
+</section>
+
+<section style="{group_style}">
+<h1 style="{h1_group_style}">Probability Analysis</h1>
 
 <div style="{section_style}">
-  <h2>True Critical Hit Rate per Spell</h2>
-  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Sourced hits only. A cast counts as a true crit only if every target was critically hit. Low blow charm-modified crits are excluded, so a cast where only the low-blow target critted is not counted as a true crit. Only spells with at least one true crit are shown.</p>
+  <h2>Critical Hit Rate per Creature</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Includes kill hits and unsourced hits. Includes low blow charm-modified crits. Deduped by cast &times; creature \u2014 one data point per (damage_id, creature) pair. Only creatures with at least one crit are shown.</p>
   {p5_plot}
   {p5_table}
 </div>
 
 <div style="{section_style}">
-  <h2>Charm Trigger Rates</h2>
-  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Low blow / savage blow: rate per cast&ndash;target pair (deduped by damage_id &times; creature). Other charms (zap, freeze, etc.): charm proc hits &divide; non-kill base hits per creature. Only charm/creature pairs with at least one trigger are shown.</p>
+  <h2>True Critical Hit Rate per Spell</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Sourced hits only. A cast counts as a true crit only if every target was critically hit. Low blow charm-modified crits are excluded, so a cast where only the low-blow target critted is not counted as a true crit. Only spells with at least one true crit are shown.</p>
   {p6_plot}
   {p6_table}
 </div>
 
+<div style="{section_style}">
+  <h2>Charm Trigger Rates</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Low blow / savage blow: rate per cast&ndash;target pair (deduped by damage_id &times; creature). Other charms (zap, freeze, etc.): charm proc hits &divide; non-kill base hits per creature. Only charm/creature pairs with at least one trigger are shown.</p>
+  {p7_plot}
+  {p7_table}
+</div>
+</section>
+"""
+
+    if loot_html is not None:
+        html += f"""
+<section style="{group_style}">
+<h1 style="{h1_group_style}">Loot</h1>
+<p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">
+  One drop table per creature. <code>drops</code> = loot events containing the item.
+  <code>drop_rate</code> = drops &divide; kills.
+  <code>avg_count</code> = mean count when dropped (0 for &ldquo;nothing&rdquo; rows).
+  <code>total</code> = sum of all drops.
+</p>
+{loot_html}
+</section>
+"""
+
+    html += """
 </body>
 </html>"""
     return html
@@ -687,8 +830,16 @@ def main():
     if spell_name_map:
         print(f"Applied spell names from spells.json")
 
+    loot_csv_path = output_dir / "loot.csv"
+    loot_df: pd.DataFrame | None = None
+    if loot_csv_path.exists():
+        loot_df = pd.read_csv(loot_csv_path)
+        print(f"Loaded {len(loot_df)} rows from loot.csv")
+    else:
+        print("No loot.csv found — Loot section will be skipped.")
+
     print("Building report...")
-    html = build_report(df, video_name)
+    html = build_report(df, video_name, loot_df=loot_df)
     out_path = analysis_dir / "summary.html"
     out_path.write_text(html)
     print(f"Done → {out_path}")
