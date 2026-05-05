@@ -200,7 +200,7 @@ def find_lines(
         log.warning(f"[{region_name}] derived line_start_phase={line_start_phase} from frame "
                     f"(re-run calibrate.py to store this permanently)")
 
-    line_ys = [y for y in range(H) if y % GAME_LINE_STRIDE == line_start_phase]
+    line_ys = [y for y in range(H) if y % GAME_LINE_STRIDE == line_start_phase and y + GLYPH_HEIGHT <= H]
 
     if debug_dir is not None:
         debug_dir.mkdir(parents=True, exist_ok=True)
