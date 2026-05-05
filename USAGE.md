@@ -116,3 +116,48 @@ python pipeline/analyse.py "$VIDEO"
 ## Utilities
 
 - `python learn_word_glyphs.py <video>` — auto-discover new word glyphs from a video
+
+---
+
+## Web UI
+
+A browser-based alternative to the CLI that lists all videos, shows per-step
+status, and lets you trigger pipeline steps with a button.
+
+### Prerequisites (first time only)
+
+Node.js is needed to run the frontend dev server. If you installed it via
+the bundled tarball:
+
+```bash
+export PATH="$HOME/node/bin:$PATH"
+```
+
+Add that line to your `~/.bashrc` to make it permanent.
+
+### Starting the UI
+
+```bash
+./start_webui.sh
+```
+
+This starts both the FastAPI backend (port 8000) and the Vite dev server
+(port 5173), then opens `http://localhost:5173`.
+
+Or start the two servers manually in separate terminals:
+
+**Terminal 1 — backend:**
+```bash
+source .venv/bin/activate
+uvicorn webui.backend.main:app --port 8000 --reload
+```
+
+**Terminal 2 — frontend:**
+```bash
+cd webui/frontend
+bun run dev
+```
+
+### Stopping
+
+`Ctrl-C` in the terminal where `start_webui.sh` is running kills both servers.
