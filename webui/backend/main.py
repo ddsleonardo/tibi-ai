@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import pipeline_state, videos_meta
+from . import pipeline_state, tasks, videos_meta
 
 app = FastAPI(title="tibi-ai webui")
 
@@ -72,3 +72,38 @@ def update_tags(name: str, body: TagsUpdate) -> dict:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/videos/{name}/run/{step}")
+async def run_step(name: str, step: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    try:
+        task = await tasks.start_task(name, step)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return {"task_id": task.task_id, "status": task.status}
+
+
+@app.get("/api/tasks")
+def list_tasks(video: str | None = None) -> list[dict]:
+    return tasks.list_tasks(video)
+
+
+@app.get("/api/tasks/{task_id}")
+def get_task(task_id: str) -> dict:
+    task = tasks.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail=f"task not found: {task_id}")
+    return task.snapshot()
+
+
+@app.post("/api/tasks/{task_id}/cancel")
+async def cancel_task(task_id: str) -> dict:
+    task = tasks.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail=f"task not found: {task_id}")
+    signalled = await tasks.cancel_task(task_id)
+    return {"task_id": task_id, "signalled": signalled}
