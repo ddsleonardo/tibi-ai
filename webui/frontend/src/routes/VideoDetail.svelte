@@ -35,9 +35,47 @@
   // Steps that spawn non-interactively without any extra setup
   const FULLY_AUTO = new Set(['frame_harvest', 'overlap_crops', 'run_ocr', 'loot_summary', 'battle_analysis'])
 
+  // Tag editor
+  let tagDraft: { dungeon: string; party: string; level: string; tags: string; notes: string } | null = null
+  let tagSaving = false
+  let tagSaved = false
+
+  function initTagDraft(v: VideoRecord) {
+    tagDraft = {
+      dungeon: v.dungeon,
+      party:   v.party,
+      level:   v.level != null ? String(v.level) : '',
+      tags:    v.tags.join(', '),
+      notes:   v.notes,
+    }
+  }
+
+  async function saveTags() {
+    if (!tagDraft) return
+    tagSaving = true
+    try {
+      const patch: Record<string, unknown> = {
+        dungeon: tagDraft.dungeon,
+        party:   tagDraft.party,
+        level:   tagDraft.level !== '' ? parseInt(tagDraft.level) : null,
+        tags:    tagDraft.tags.split(',').map(t => t.trim()).filter(Boolean),
+        notes:   tagDraft.notes,
+      }
+      await api.updateTags(name, patch as Parameters<typeof api.updateTags>[1])
+      tagSaved = true
+      setTimeout(() => tagSaved = false, 2000)
+      await load()
+    } catch (e: unknown) {
+      error = String(e)
+    } finally {
+      tagSaving = false
+    }
+  }
+
   async function load() {
     try {
       ;[video, steps] = await Promise.all([api.video(name), api.steps()])
+      if (!tagDraft && video) initTagDraft(video)
     } catch (e: unknown) {
       error = String(e)
     }
@@ -228,12 +266,26 @@
       src="/api/videos/{encodeURIComponent(name)}/thumbnail"
       alt="mid-video frame"
     />
-    <div class="meta">
-      <span><strong>Dungeon:</strong> {video.dungeon || '—'}</span>
-      <span><strong>Party:</strong> {video.party || '—'}</span>
-      <span><strong>Level:</strong> {video.level ?? '—'}</span>
-      <span><strong>Tags:</strong> {video.tags.join(', ') || '—'}</span>
-    </div>
+
+    {#if tagDraft}
+      <div class="tag-form">
+        <label>Dungeon<input bind:value={tagDraft.dungeon} /></label>
+        <label>Party
+          <select bind:value={tagDraft.party}>
+            <option value="">—</option>
+            <option value="solo">solo</option>
+            <option value="duo">duo</option>
+            <option value="team">team</option>
+          </select>
+        </label>
+        <label>Level<input type="number" bind:value={tagDraft.level} /></label>
+        <label class="tags-label">Tags (comma-sep)<input bind:value={tagDraft.tags} /></label>
+        <label class="notes-label">Notes<input bind:value={tagDraft.notes} /></label>
+        <button class="btn btn-save" on:click={saveTags} disabled={tagSaving}>
+          {tagSaved ? '✓ Saved' : tagSaving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    {/if}
 
     <div class="steps">
       {#each steps as step}
@@ -419,7 +471,13 @@
   .back-btn { background: none; border: none; cursor: pointer; color: #2563eb; font-size: 0.9rem; margin-bottom: 0.75rem; padding: 0; }
   h1 { margin: 0.25rem 0 1rem; word-break: break-all; }
   .thumbnail { display: block; max-width: 100%; border-radius: 6px; margin-bottom: 1rem; border: 1px solid #e5e7eb; }
-  .meta { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.85rem; margin-bottom: 1.25rem; color: #374151; }
+  .tag-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; margin-bottom: 1.25rem; }
+  .tag-form label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.75rem; font-weight: 600; color: #374151; }
+  .tag-form input, .tag-form select { border: 1px solid #d1d5db; border-radius: 4px; padding: 0.25rem 0.4rem; font-size: 0.85rem; }
+  .tags-label input { width: 16rem; }
+  .notes-label input { width: 20rem; }
+  .btn-save { background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 0.3rem 0.9rem; font-size: 0.85rem; cursor: pointer; align-self: flex-end; }
+  .btn-save:disabled { opacity: 0.7; }
 
   .steps { display: flex; flex-direction: column; gap: 0.4rem; }
   .step-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 0.5rem 0.75rem; }
