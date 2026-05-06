@@ -155,6 +155,10 @@ async def start_task(video: str, step: str) -> Task:
 
     # Spawn the subprocess in its own process group so cancel() can signal
     # the whole tree (children of e.g. ProcessPoolExecutor in run_ocr).
+    # PYTHONUNBUFFERED=1 forces line-buffered stdout so log lines appear
+    # immediately instead of waiting for an 8KB block to fill.
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
     proc = await asyncio.create_subprocess_exec(
         *cmd,
         cwd=str(REPO_ROOT),
@@ -162,6 +166,7 @@ async def start_task(video: str, step: str) -> Task:
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
         start_new_session=True,
+        env=env,
     )
     task.process = proc
 
