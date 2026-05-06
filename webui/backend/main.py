@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import json
 import socket
+import urllib.error
+import urllib.request
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 from . import pipeline_state, tasks, videos_meta
@@ -120,6 +123,9 @@ async def cancel_task(task_id: str) -> dict:
 
 # ── Calibrate readiness probe ──────────────────────────────────────────────────
 
+_CAL = "http://127.0.0.1:8765"
+
+
 @app.get("/api/calibrate/ready")
 def calibrate_ready() -> dict:
     """Check whether calibrate.py's HTTP server is up on port 8765."""
@@ -128,6 +134,48 @@ def calibrate_ready() -> dict:
             return {"ready": True}
     except OSError:
         return {"ready": False}
+
+
+@app.get("/api/calibrate/ui", response_class=HTMLResponse)
+def calibrate_ui() -> HTMLResponse:
+    """Proxy calibrate.py's HTML page, rewriting internal paths to stay same-origin."""
+    try:
+        with urllib.request.urlopen(f"{_CAL}/") as r:
+            html = r.read().decode()
+    except urllib.error.URLError:
+        raise HTTPException(status_code=503, detail="Calibration server not running")
+    html = html.replace('src="/frame.png"', 'src="/api/calibrate/frame.png"')
+    html = html.replace("fetch('/save',", "fetch('/api/calibrate/save',")
+    return HTMLResponse(html)
+
+
+@app.get("/api/calibrate/frame.png")
+def calibrate_frame() -> Response:
+    """Proxy the frame image from calibrate.py's server."""
+    try:
+        with urllib.request.urlopen(f"{_CAL}/frame.png") as r:
+            data = r.read()
+    except urllib.error.URLError:
+        raise HTTPException(status_code=503, detail="Calibration server not running")
+    return Response(content=data, media_type="image/png")
+
+
+@app.post("/api/calibrate/save")
+async def calibrate_save(request: Request) -> Response:
+    """Forward the region-save POST to calibrate.py's server."""
+    body = await request.body()
+    req = urllib.request.Request(
+        f"{_CAL}/save",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req) as r:
+            text = r.read()
+    except urllib.error.URLError:
+        raise HTTPException(status_code=503, detail="Calibration server not running")
+    return Response(content=text, media_type="text/plain")
 
 
 # ── Per-video interactive-step data endpoints ──────────────────────────────────

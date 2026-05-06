@@ -258,7 +258,7 @@
             <div class="panel">
               {#if calibrateIframeReady}
                 <iframe
-                  src="http://localhost:8765/"
+                  src="/api/calibrate/ui"
                   title="Calibration UI"
                   width="100%"
                   height="520"
