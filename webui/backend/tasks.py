@@ -44,6 +44,7 @@ _STEP_SCRIPT: dict[str, str] = {
 
 # Some scripts take additional flags beyond the video path. Empty list = none.
 _STEP_EXTRA_ARGS: dict[str, list[str]] = {
+    "calibrate":      ["--no-browser"],
     "postprocess":    ["--non-interactive"],
     "damage_summary": ["--non-interactive"],
 }

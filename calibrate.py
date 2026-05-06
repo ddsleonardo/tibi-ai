@@ -449,7 +449,7 @@ def _make_html(regions: dict, crop_x: int, crop_y: int, cw: int, ch: int) -> str
 _CROP_PAD = 50   # px of context shown outside the detected chat area
 
 
-def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
+def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path, open_browser: bool = True) -> None:
     """Serve the calibration UI, block until the user confirms, then save."""
     fh, fw = frame.shape[:2]
     lc, sl = regions["local_chat"], regions["server_log"]
@@ -509,8 +509,9 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path) -> None:
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
     url = "http://localhost:8765/"
-    print(f"Opening {url}  (adjust if needed, then click Confirm)")
-    webbrowser.open(url)
+    print(f"Calibration UI at {url}")
+    if open_browser:
+        webbrowser.open(url)
 
     done.wait()
     srv.shutdown()
@@ -568,6 +569,9 @@ def main():
     parser.add_argument("--rescan-bg", action="store_true",
                         help="Re-scan for background frames without re-opening the browser UI. "
                              "Requires calibration.json to already exist.")
+    parser.add_argument("--no-browser", action="store_true",
+                        help="Start the calibration HTTP server but do not open a browser tab "
+                             "(used when the web UI embeds the page in an iframe).")
     parser.add_argument("--bg-from", type=float, default=0, metavar="SECONDS",
                         help="Start of scan interval for background search (default: 0)")
     parser.add_argument("--bg-to", type=float, default=30, metavar="SECONDS",
@@ -644,7 +648,7 @@ def main():
             "server_log": {"x": mid, "y": y0, "w": fw - mid, "h": fh - y0},
         }
 
-    run_browser_ui(frame, regions, cal_path)
+    run_browser_ui(frame, regions, cal_path, open_browser=not args.no_browser)
     post_calibration(args.video, cal_path, args.bg_from, args.bg_to)
     print("\nDone. You can now run frame_harvesting.py.")
 
