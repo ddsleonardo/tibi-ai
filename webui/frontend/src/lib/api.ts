@@ -20,6 +20,13 @@ export interface TaskSnapshot {
   log: string[]
 }
 
+export interface WebUiInputNeeded {
+  WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'modifiers' | 'summons'
+  candidates?: [string, number][]          // player_pick
+  unclassified?: { name: string; count: number }[]  // entity_classify
+  creatures?: string[]                     // summons
+}
+
 const base = '/api'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -31,21 +38,33 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
+function json(method: string, body: unknown): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
 export const api = {
   videos: () => request<VideoRecord[]>('/videos'),
   video: (name: string) => request<VideoRecord>(`/videos/${encodeURIComponent(name)}`),
   steps: () => request<string[]>('/steps'),
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>
-    request<VideoRecord>(`/videos/${encodeURIComponent(name)}/tags`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    }),
+    request<VideoRecord>(`/videos/${encodeURIComponent(name)}/tags`, json('PUT', patch)),
   runStep: (name: string, step: string) =>
-    request<{ task_id: string; status: string }>(`/videos/${encodeURIComponent(name)}/run/${step}`, {
-      method: 'POST',
-    }),
+    request<{ task_id: string; status: string }>(`/videos/${encodeURIComponent(name)}/run/${step}`, { method: 'POST' }),
   task: (id: string) => request<TaskSnapshot>(`/tasks/${id}`),
   cancelTask: (id: string) =>
     request<{ task_id: string; signalled: boolean }>(`/tasks/${id}/cancel`, { method: 'POST' }),
+
+  calibrateReady: () => request<{ ready: boolean }>('/calibrate/ready'),
+
+  entityMap: (name: string) => request<Record<string, string>>(`/videos/${encodeURIComponent(name)}/entity-map`),
+  putEntityMap: (name: string, body: { you?: string; entities?: Record<string, string>; corrected?: Record<string, string> }) =>
+    request<Record<string, string>>(`/videos/${encodeURIComponent(name)}/entity-map`, json('PUT', body)),
+
+  modifiers: (name: string) => request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/modifiers`),
+  putModifiers: (name: string, body: Record<string, unknown>) =>
+    request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/modifiers`, json('PUT', body)),
+
+  summons: (name: string) => request<string[]>(`/videos/${encodeURIComponent(name)}/summons`),
+  putSummons: (name: string, summons: string[]) =>
+    request<string[]>(`/videos/${encodeURIComponent(name)}/summons`, json('PUT', { summons })),
 }

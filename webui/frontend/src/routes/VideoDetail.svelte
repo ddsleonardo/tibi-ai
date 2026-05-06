@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { api, type VideoRecord, type TaskSnapshot } from '../lib/api'
+  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded } from '../lib/api'
   import StatusBadge from '../lib/StatusBadge.svelte'
 
   export let name: string
@@ -8,13 +8,26 @@
 
   let video: VideoRecord | null = null
   let steps: string[] = []
-  let tasks: Record<string, TaskSnapshot> = {}  // step → latest task
-  let activeLog: { step: string; task: TaskSnapshot } | null = null
+  let tasks: Record<string, TaskSnapshot> = {}
+  let activeLog: string | null = null   // step with log panel open
   let error = ''
   let timer: ReturnType<typeof setInterval>
 
-  // Steps that run without prompts in Phase 1
-  const RUNNABLE = new Set(['frame_harvest', 'overlap_crops', 'run_ocr', 'damage_summary', 'loot_summary', 'battle_analysis'])
+  // Calibrate iframe
+  let calibrateIframeReady = false
+  let calibratePoller: ReturnType<typeof setInterval> | null = null
+
+  // Per-step pending input (parsed from sentinel log lines)
+  let pendingInput: Record<string, WebUiInputNeeded> = {}
+
+  // Form state
+  let playerPickChoice: string = ''
+  let entityChoices: Record<string, { kind: 'player' | 'creature'; corrected: string }> = {}
+  let modifiersForm = { weapon_element: '', crit_damage: '', crit_chance: '', bounty: '', prey: '' }
+  let summonsChoices: Record<string, boolean> = {}
+
+  // Steps that spawn non-interactively without any extra setup
+  const FULLY_AUTO = new Set(['frame_harvest', 'overlap_crops', 'run_ocr', 'loot_summary', 'battle_analysis'])
 
   async function load() {
     try {
@@ -29,8 +42,36 @@
     if (!t) return
     try {
       tasks[step] = await api.task(t.task_id)
-      if (activeLog?.step === step) activeLog = { step, task: tasks[step] }
+      checkSentinel(step, tasks[step])
     } catch {}
+  }
+
+  function checkSentinel(step: string, task: TaskSnapshot) {
+    if (task.returncode !== 2) return
+    for (const line of [...task.log].reverse()) {
+      if (line.startsWith('{"WEBUI_INPUT_NEEDED"')) {
+        try {
+          const parsed: WebUiInputNeeded = JSON.parse(line)
+          pendingInput = { ...pendingInput, [step]: parsed }
+          initFormState(step, parsed)
+        } catch {}
+        break
+      }
+    }
+  }
+
+  function initFormState(step: string, input: WebUiInputNeeded) {
+    if (input.WEBUI_INPUT_NEEDED === 'player_pick' && input.candidates?.length) {
+      playerPickChoice = input.candidates[0][0]
+    }
+    if (input.WEBUI_INPUT_NEEDED === 'entity_classify' && input.unclassified) {
+      entityChoices = Object.fromEntries(
+        input.unclassified.map(u => [u.name, { kind: 'player', corrected: '' }])
+      )
+    }
+    if (input.WEBUI_INPUT_NEEDED === 'summons' && input.creatures) {
+      summonsChoices = Object.fromEntries(input.creatures.map(c => [c, false]))
+    }
   }
 
   onMount(() => {
@@ -38,17 +79,48 @@
     timer = setInterval(async () => {
       await load()
       for (const step of Object.keys(tasks)) await refreshTask(step)
+      if (tasks['calibrate']?.status === 'running' && !calibrateIframeReady) {
+        pollCalibrateReady()
+      }
+      if (tasks['calibrate']?.status !== 'running') {
+        stopCalibratePoller()
+      }
     }, 2000)
   })
-  onDestroy(() => clearInterval(timer))
+  onDestroy(() => {
+    clearInterval(timer)
+    stopCalibratePoller()
+  })
+
+  function pollCalibrateReady() {
+    if (calibratePoller) return
+    calibratePoller = setInterval(async () => {
+      try {
+        const { ready } = await api.calibrateReady()
+        if (ready) {
+          calibrateIframeReady = true
+          stopCalibratePoller()
+        }
+      } catch {}
+    }, 500)
+  }
+
+  function stopCalibratePoller() {
+    if (calibratePoller) { clearInterval(calibratePoller); calibratePoller = null }
+  }
 
   async function runStep(step: string) {
     error = ''
+    pendingInput = { ...pendingInput }
+    delete pendingInput[step]
+    if (step === 'calibrate') {
+      calibrateIframeReady = false
+    }
     try {
       const { task_id } = await api.runStep(name, step)
       const task = await api.task(task_id)
       tasks[step] = task
-      activeLog = { step, task }
+      if (step === 'calibrate') pollCalibrateReady()
     } catch (e: unknown) {
       error = String(e)
     }
@@ -65,10 +137,63 @@
     }
   }
 
+  // ── Form submit handlers ──────────────────────────────────────────────────
+
+  async function submitPlayerPick(step: string) {
+    try {
+      await api.putEntityMap(name, { you: playerPickChoice })
+      delete pendingInput[step]
+      pendingInput = { ...pendingInput }
+      await runStep(step)
+    } catch (e: unknown) { error = String(e) }
+  }
+
+  async function submitEntityClassify(step: string) {
+    const entities: Record<string, string> = {}
+    const corrected: Record<string, string> = {}
+    for (const [n, v] of Object.entries(entityChoices)) {
+      entities[n] = v.kind
+      if (v.kind === 'creature' && v.corrected.trim()) corrected[n] = v.corrected.trim()
+    }
+    try {
+      await api.putEntityMap(name, { entities, corrected })
+      delete pendingInput[step]
+      pendingInput = { ...pendingInput }
+      await runStep(step)
+    } catch (e: unknown) { error = String(e) }
+  }
+
+  async function submitModifiers(step: string) {
+    const body: Record<string, unknown> = {}
+    if (modifiersForm.weapon_element) body.weapon_element = modifiersForm.weapon_element
+    if (modifiersForm.crit_damage)  body.crit_damage  = parseFloat(modifiersForm.crit_damage) / 100 + 1
+    if (modifiersForm.crit_chance)  body.crit_chance  = parseFloat(modifiersForm.crit_chance) / 100 + 1
+    if (modifiersForm.bounty)       body.bounty        = parseFloat(modifiersForm.bounty) / 100 + 1
+    if (modifiersForm.prey)         body.prey          = parseFloat(modifiersForm.prey) / 100 + 1
+    try {
+      await api.putModifiers(name, body)
+      delete pendingInput[step]
+      pendingInput = { ...pendingInput }
+      await runStep(step)
+    } catch (e: unknown) { error = String(e) }
+  }
+
+  async function submitSummons(step: string) {
+    const summons = Object.entries(summonsChoices).filter(([, v]) => v).map(([k]) => k)
+    try {
+      await api.putSummons(name, summons)
+      delete pendingInput[step]
+      pendingInput = { ...pendingInput }
+      await runStep(step)
+    } catch (e: unknown) { error = String(e) }
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
   function stepStatus(step: string): string {
     const t = tasks[step]
     if (t?.status === 'running') return 'running'
-    if (t?.status === 'failed') return 'failed'
+    if (t?.status === 'failed' && t.returncode !== 2) return 'failed'
     return video?.status[step] ?? 'not_started'
   }
 
@@ -76,6 +201,10 @@
     const end = t.ended_at ?? Date.now() / 1000
     const secs = Math.round(end - t.started_at)
     return secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`
+  }
+
+  function isRunnable(step: string): boolean {
+    return FULLY_AUTO.has(step) || step === 'postprocess' || step === 'damage_summary' || step === 'calibrate'
   }
 </script>
 
@@ -99,7 +228,9 @@
       {#each steps as step}
         {@const st = stepStatus(step)}
         {@const task = tasks[step]}
-        <div class="step-card" class:active={activeLog?.step === step}>
+        {@const pending = pendingInput[step]}
+
+        <div class="step-card" class:has-panel={pending || (step === 'calibrate' && st === 'running')}>
           <div class="step-header">
             <StatusBadge status={st} {step} />
             <span class="step-name">{step}</span>
@@ -109,37 +240,130 @@
             <div class="step-actions">
               {#if st === 'running'}
                 <button class="btn btn-cancel" on:click={() => cancel(step)}>Cancel</button>
-              {:else if RUNNABLE.has(step)}
+              {:else if isRunnable(step)}
                 <button class="btn btn-run" on:click={() => runStep(step)}>Run</button>
               {:else}
-                <button class="btn btn-disabled" disabled title="Interactive — Phase 3">Run</button>
+                <button class="btn btn-disabled" disabled title="Not yet supported">Run</button>
               {/if}
               {#if task}
-                <button class="btn btn-log" on:click={() => activeLog = activeLog?.step === step ? null : { step, task }}>
-                  {activeLog?.step === step ? 'Hide log' : 'Log'}
+                <button class="btn btn-log" on:click={() => activeLog = activeLog === step ? null : step}>
+                  {activeLog === step ? 'Hide log' : 'Log'}
                 </button>
               {/if}
             </div>
           </div>
+
+          <!-- Calibrate iframe panel -->
+          {#if step === 'calibrate' && st === 'running'}
+            <div class="panel">
+              {#if calibrateIframeReady}
+                <iframe
+                  src="http://localhost:8765/"
+                  title="Calibration UI"
+                  width="100%"
+                  height="520"
+                  style="border:none;"
+                ></iframe>
+              {:else}
+                <p class="panel-info">Starting calibration server…</p>
+              {/if}
+            </div>
+          {/if}
+
+          <!-- Player pick form -->
+          {#if pending?.WEBUI_INPUT_NEEDED === 'player_pick'}
+            <div class="panel form-panel">
+              <p class="form-title">Which character is you?</p>
+              {#each (pending.candidates ?? []) as [cname, count]}
+                <label class="radio-row">
+                  <input type="radio" bind:group={playerPickChoice} value={cname} />
+                  {cname} <span class="count">({count}×)</span>
+                </label>
+              {/each}
+              <button class="btn btn-run" on:click={() => submitPlayerPick(step)}>Save &amp; Run</button>
+            </div>
+          {/if}
+
+          <!-- Entity classify form -->
+          {#if pending?.WEBUI_INPUT_NEEDED === 'entity_classify'}
+            <div class="panel form-panel">
+              <p class="form-title">Classify unmatched entities</p>
+              {#each (pending.unclassified ?? []) as { name: ename, count }}
+                <div class="entity-row">
+                  <span class="entity-name">{ename} <span class="count">({count}×)</span></span>
+                  <label><input type="radio" bind:group={entityChoices[ename].kind} value="player" /> Player</label>
+                  <label><input type="radio" bind:group={entityChoices[ename].kind} value="creature" /> Creature</label>
+                  {#if entityChoices[ename]?.kind === 'creature'}
+                    <input class="corrected-input" placeholder="Corrected name (optional)"
+                           bind:value={entityChoices[ename].corrected} />
+                  {/if}
+                </div>
+              {/each}
+              <button class="btn btn-run" on:click={() => submitEntityClassify(step)}>Save &amp; Run</button>
+            </div>
+          {/if}
+
+          <!-- Modifiers form -->
+          {#if pending?.WEBUI_INPUT_NEEDED === 'modifiers'}
+            <div class="panel form-panel">
+              <p class="form-title">Weapon &amp; modifier settings</p>
+              <div class="form-grid">
+                <label>Weapon element
+                  <select bind:value={modifiersForm.weapon_element}>
+                    <option value="">None</option>
+                    <option value="D">Death</option>
+                    <option value="H">Holy</option>
+                    <option value="F">Fire</option>
+                    <option value="I">Ice</option>
+                    <option value="P">Physical</option>
+                    <option value="N">Energy</option>
+                    <option value="E">Earth</option>
+                  </select>
+                </label>
+                <label>Crit damage bonus %<input type="number" step="0.1" bind:value={modifiersForm.crit_damage} placeholder="e.g. 50" /></label>
+                <label>Crit chance bonus %<input type="number" step="0.1" bind:value={modifiersForm.crit_chance} placeholder="e.g. 10" /></label>
+                <label>Bounty talisman %<input type="number" step="0.1" bind:value={modifiersForm.bounty} placeholder="e.g. 0" /></label>
+                <label>Prey damage %<input type="number" step="0.1" bind:value={modifiersForm.prey} placeholder="e.g. 25" /></label>
+              </div>
+              <button class="btn btn-run" on:click={() => submitModifiers(step)}>Save &amp; Run</button>
+            </div>
+          {/if}
+
+          <!-- Summons form -->
+          {#if pending?.WEBUI_INPUT_NEEDED === 'summons'}
+            <div class="panel form-panel">
+              <p class="form-title">Which creatures are summons? (will be excluded)</p>
+              {#each (pending.creatures ?? []) as creature}
+                <label class="radio-row">
+                  <input type="checkbox" bind:checked={summonsChoices[creature]} />
+                  {creature}
+                </label>
+              {/each}
+              <button class="btn btn-run" on:click={() => submitSummons(step)}>Save &amp; Run</button>
+            </div>
+          {/if}
         </div>
+
+        <!-- Log panel (outside step-card so it doesn't nest) -->
+        {#if activeLog === step && task}
+          <div class="log-panel">
+            <div class="log-header">
+              <strong>{step}</strong>
+              <span class="log-status">{task.status}</span>
+              <span class="log-cmd">{task.cmd}</span>
+            </div>
+            <pre class="log-body">{task.log.join('\n') || '(no output yet)'}</pre>
+          </div>
+        {/if}
       {/each}
     </div>
 
-    {#if activeLog}
-      <div class="log-panel">
-        <div class="log-header">
-          <strong>{activeLog.step}</strong>
-          <span class="log-status">{activeLog.task.status}</span>
-          <span class="log-cmd">{activeLog.task.cmd}</span>
-        </div>
-        <pre class="log-body">{activeLog.task.log.join('\n') || '(no output yet)'}</pre>
-      </div>
-    {/if}
-
     {#if video.status['battle_analysis'] === 'done'}
-      {@const reportPath = `/output/${name.replace(/\.[^.]+$/, '')}/battle_analysis/summary.html`}
+      {@const stem = name.replace(/\.[^.]+$/, '')}
       <div class="report-link">
-        <a href={reportPath} target="_blank" rel="noreferrer">Open Battle Analysis Report →</a>
+        <a href="/output/{stem}/battle_analysis/summary.html" target="_blank" rel="noreferrer">
+          Open Battle Analysis Report →
+        </a>
       </div>
     {/if}
   {:else if !error}
@@ -152,23 +376,42 @@
   .back-btn { background: none; border: none; cursor: pointer; color: #2563eb; font-size: 0.9rem; margin-bottom: 0.75rem; padding: 0; }
   h1 { margin: 0.25rem 0 1rem; word-break: break-all; }
   .meta { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.85rem; margin-bottom: 1.25rem; color: #374151; }
+
   .steps { display: flex; flex-direction: column; gap: 0.4rem; }
   .step-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 0.5rem 0.75rem; }
-  .step-card.active { border-color: #2563eb; }
+  .step-card.has-panel { border-color: #2563eb; }
   .step-header { display: flex; align-items: center; gap: 0.6rem; }
   .step-name { flex: 1; font-size: 0.9rem; font-weight: 500; }
   .step-dur { font-size: 0.75rem; color: #6b7280; }
   .step-actions { display: flex; gap: 0.4rem; }
+
   .btn { border: none; border-radius: 4px; padding: 0.2rem 0.6rem; font-size: 0.8rem; cursor: pointer; }
   .btn-run    { background: #2563eb; color: #fff; }
   .btn-cancel { background: #ef4444; color: #fff; }
   .btn-log    { background: #e5e7eb; color: #374151; }
   .btn-disabled { background: #e5e7eb; color: #9ca3af; cursor: default; }
-  .log-panel { margin-top: 1rem; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; }
+
+  .panel { margin-top: 0.75rem; border-top: 1px solid #e5e7eb; padding-top: 0.75rem; }
+  .panel-info { color: #6b7280; font-size: 0.85rem; margin: 0; }
+  .form-panel { display: flex; flex-direction: column; gap: 0.5rem; }
+  .form-title { font-weight: 600; font-size: 0.85rem; margin: 0; }
+  .radio-row { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+  .count { color: #6b7280; }
+
+  .entity-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.85rem; padding: 0.2rem 0; border-bottom: 1px solid #f3f4f6; }
+  .entity-name { flex: 0 0 12rem; font-weight: 500; }
+  .corrected-input { border: 1px solid #d1d5db; border-radius: 4px; padding: 0.15rem 0.35rem; font-size: 0.8rem; width: 12rem; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.5rem; }
+  .form-grid label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; }
+  .form-grid input, .form-grid select { border: 1px solid #d1d5db; border-radius: 4px; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
+
+  .log-panel { margin-top: 0.25rem; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; }
   .log-header { display: flex; align-items: center; gap: 0.75rem; background: #f3f4f6; padding: 0.4rem 0.75rem; font-size: 0.8rem; }
   .log-status { font-weight: bold; }
   .log-cmd { color: #6b7280; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .log-body { background: #1e1e1e; color: #d4d4d4; padding: 0.75rem; margin: 0; overflow-x: auto; font-size: 0.75rem; line-height: 1.4; max-height: 400px; overflow-y: auto; white-space: pre-wrap; }
+
   .report-link { margin-top: 1.25rem; }
   .report-link a { color: #2563eb; font-size: 0.9rem; }
   .error { color: #ef4444; }
