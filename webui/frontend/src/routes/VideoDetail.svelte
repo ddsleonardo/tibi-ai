@@ -223,6 +223,11 @@
   {/if}
 
   {#if video}
+    <img
+      class="thumbnail"
+      src="/api/videos/{encodeURIComponent(name)}/thumbnail"
+      alt="mid-video frame"
+    />
     <div class="meta">
       <span><strong>Dungeon:</strong> {video.dungeon || '—'}</span>
       <span><strong>Party:</strong> {video.party || '—'}</span>
@@ -413,6 +418,7 @@
   .container { padding: 1.5rem; font-family: sans-serif; max-width: 900px; }
   .back-btn { background: none; border: none; cursor: pointer; color: #2563eb; font-size: 0.9rem; margin-bottom: 0.75rem; padding: 0; }
   h1 { margin: 0.25rem 0 1rem; word-break: break-all; }
+  .thumbnail { display: block; max-width: 100%; border-radius: 6px; margin-bottom: 1rem; border: 1px solid #e5e7eb; }
   .meta { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.85rem; margin-bottom: 1.25rem; color: #374151; }
 
   .steps { display: flex; flex-direction: column; gap: 0.4rem; }

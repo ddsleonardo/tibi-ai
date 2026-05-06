@@ -13,6 +13,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
@@ -119,6 +122,33 @@ async def cancel_task(task_id: str) -> dict:
         raise HTTPException(status_code=404, detail=f"task not found: {task_id}")
     signalled = await tasks.cancel_task(task_id)
     return {"task_id": task_id, "signalled": signalled}
+
+
+# ── Video thumbnail ────────────────────────────────────────────────────────────
+
+@app.get("/api/videos/{name}/thumbnail")
+def get_thumbnail(name: str) -> Response:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    video_path = videos_meta.VIDEOS_DIR / name
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise HTTPException(status_code=500, detail="could not open video")
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, total // 2))
+        ok, frame = cap.read()
+        if not ok:
+            raise HTTPException(status_code=500, detail="could not read frame")
+        # Scale down to max 960px wide to keep response small
+        h, w = frame.shape[:2]
+        if w > 960:
+            scale = 960 / w
+            frame = cv2.resize(frame, (960, int(h * scale)), interpolation=cv2.INTER_AREA)
+        _, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
+        return Response(content=buf.tobytes(), media_type="image/jpeg")
+    finally:
+        cap.release()
 
 
 # ── Calibration result viewer ─────────────────────────────────────────────────
