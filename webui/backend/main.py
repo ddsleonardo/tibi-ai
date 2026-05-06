@@ -7,11 +7,20 @@ Run with:
 
 from __future__ import annotations
 
+import json
+import socket
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from . import pipeline_state, tasks, videos_meta
+from .videos_meta import REPO_ROOT
+
+OUTPUT_ROOT = REPO_ROOT / "output"
+
+_VALID_ELEMENTS = {"D", "H", "F", "I", "P", "N", "E", ""}
 
 app = FastAPI(title="tibi-ai webui")
 
@@ -107,3 +116,121 @@ async def cancel_task(task_id: str) -> dict:
         raise HTTPException(status_code=404, detail=f"task not found: {task_id}")
     signalled = await tasks.cancel_task(task_id)
     return {"task_id": task_id, "signalled": signalled}
+
+
+# ── Calibrate readiness probe ──────────────────────────────────────────────────
+
+@app.get("/api/calibrate/ready")
+def calibrate_ready() -> dict:
+    """Check whether calibrate.py's HTTP server is up on port 8765."""
+    try:
+        with socket.create_connection(("127.0.0.1", 8765), timeout=0.5):
+            return {"ready": True}
+    except OSError:
+        return {"ready": False}
+
+
+# ── Per-video interactive-step data endpoints ──────────────────────────────────
+
+def _output_dir(name: str) -> Path:
+    return OUTPUT_ROOT / Path(name).stem
+
+
+def _read_json(path: Path) -> dict | list:
+    if not path.exists():
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
+def _write_json(path: Path, data: dict | list) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+# Entity map (postprocess)
+
+class EntityMapUpdate(BaseModel):
+    you: str | None = None
+    entities: dict[str, str] | None = None   # name → "player" | "creature"
+    corrected: dict[str, str] | None = None  # name → corrected creature name
+
+
+@app.get("/api/videos/{name}/entity-map")
+def get_entity_map(name: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return _read_json(_output_dir(name) / "entity_map.json")  # type: ignore[return-value]
+
+
+@app.put("/api/videos/{name}/entity-map")
+def put_entity_map(name: str, body: EntityMapUpdate) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "entity_map.json"
+    existing: dict = _read_json(path)  # type: ignore[assignment]
+    if body.you is not None:
+        existing["_you"] = body.you
+    for entity_name, kind in (body.entities or {}).items():
+        if kind not in ("player", "creature"):
+            raise HTTPException(status_code=400, detail=f"invalid kind: {kind!r}")
+        existing[entity_name] = kind
+    for entity_name, corrected in (body.corrected or {}).items():
+        existing[f"_name:{entity_name}"] = corrected
+    _write_json(path, existing)
+    return existing
+
+
+# Modifiers (damage_summary)
+
+class ModifiersUpdate(BaseModel):
+    weapon_element: str | None = None
+    crit_damage: float | None = None
+    crit_chance: float | None = None
+    bounty: float | None = None
+    prey: float | None = None
+
+
+@app.get("/api/videos/{name}/modifiers")
+def get_modifiers(name: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return _read_json(_output_dir(name) / "modifiers.json")  # type: ignore[return-value]
+
+
+@app.put("/api/videos/{name}/modifiers")
+def put_modifiers(name: str, body: ModifiersUpdate) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    if body.weapon_element is not None and body.weapon_element.upper() not in _VALID_ELEMENTS:
+        raise HTTPException(status_code=400, detail=f"invalid weapon_element: {body.weapon_element!r}")
+    path = _output_dir(name) / "modifiers.json"
+    existing: dict = _read_json(path)  # type: ignore[assignment]
+    updates = {k: v for k, v in body.model_dump().items() if v is not None}
+    if "weapon_element" in updates:
+        updates["weapon_element"] = updates["weapon_element"].upper()
+    existing.update(updates)
+    _write_json(path, existing)
+    return existing
+
+
+# Summons (damage_summary)
+
+class SummonsUpdate(BaseModel):
+    summons: list[str]
+
+
+@app.get("/api/videos/{name}/summons")
+def get_summons(name: str) -> list:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    result = _read_json(_output_dir(name) / "summons.json")
+    return result if isinstance(result, list) else []
+
+
+@app.put("/api/videos/{name}/summons")
+def put_summons(name: str, body: SummonsUpdate) -> list:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    _write_json(_output_dir(name) / "summons.json", body.summons)
+    return body.summons

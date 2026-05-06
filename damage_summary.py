@@ -12,6 +12,7 @@ import argparse
 import bisect
 import json
 import re
+import sys
 from collections import defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -421,7 +422,7 @@ def _collect_modifiers(existing: dict | None = None) -> dict:
     }
 
 
-def _load_or_prompt_modifiers(output_dir: Path) -> dict:
+def _load_or_prompt_modifiers(output_dir: Path, non_interactive: bool = False) -> dict:
     """Load modifiers from modifiers.json, or prompt if missing.
 
     On re-runs, prints existing values and asks if anything needs changing.
@@ -433,10 +434,15 @@ def _load_or_prompt_modifiers(output_dir: Path) -> dict:
             saved = json.load(f)
         print("\nSaved modifiers:")
         print(_fmt_modifiers(saved))
+        if non_interactive:
+            return saved
         ans = input("\nModify anything? [y/N]: ").strip().lower()
         if ans != "y":
             return saved
         mods = _collect_modifiers(saved)
+    elif non_interactive:
+        print(json.dumps({"WEBUI_INPUT_NEEDED": "modifiers"}))
+        sys.exit(2)
     else:
         mods = _collect_modifiers()
 
@@ -640,7 +646,7 @@ def _normalise_players(df: pd.DataFrame, min_hits: int = 500) -> pd.DataFrame:
 # Summon filtering
 # ---------------------------------------------------------------------------
 
-def _load_or_prompt_summons(output_dir: Path, creatures: list[str]) -> list[str]:
+def _load_or_prompt_summons(output_dir: Path, creatures: list[str], non_interactive: bool = False) -> list[str]:
     """Load summons.json or interactively ask the user which creatures are summons."""
     path = output_dir / "summons.json"
     if path.exists():
@@ -649,6 +655,10 @@ def _load_or_prompt_summons(output_dir: Path, creatures: list[str]) -> list[str]
         if result:
             print(f"Summons (from cache): {result}")
         return result
+
+    if non_interactive:
+        print(json.dumps({"WEBUI_INPUT_NEEDED": "summons", "creatures": creatures}))
+        sys.exit(2)
 
     summons = []
     print("\nCreature summon classification (summons will be excluded entirely).")
@@ -684,6 +694,8 @@ def main():
     parser.add_argument("--min-hits", type=int, default=500,
                         help="Minimum hits for a player to be included (default: 500). "
                              "Lower this for short test sessions.")
+    parser.add_argument("--non-interactive", action="store_true",
+                        help="Exit with code 2 + JSON sentinel instead of prompting")
     args = parser.parse_args()
 
     video_name = Path(args.video).stem
@@ -728,14 +740,14 @@ def main():
 
     # Summon filtering
     all_creatures = sorted(df["creature"].dropna().unique())
-    summons = _load_or_prompt_summons(output_dir, all_creatures)
+    summons = _load_or_prompt_summons(output_dir, all_creatures, non_interactive=args.non_interactive)
     if summons:
         before = len(df)
         df = df[~df["creature"].isin(summons)].reset_index(drop=True)
         print(f"Removed {before - len(df)} rows for summons: {summons}")
 
     # Player modifiers
-    mods = _load_or_prompt_modifiers(output_dir)
+    mods = _load_or_prompt_modifiers(output_dir, non_interactive=args.non_interactive)
 
     # Creature resistances + true damage
     creatures = set(df["creature"].dropna().unique())

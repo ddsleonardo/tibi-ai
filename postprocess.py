@@ -8,6 +8,7 @@ Usage:
 import argparse
 import json
 import re
+import sys
 import time
 import urllib.request
 from collections import Counter
@@ -154,7 +155,7 @@ def _load_entity_map(path: Path) -> dict:
     return {}
 
 
-def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
+def _seed_players_from_chat(raw_entries: list, entity_map_path: Path, non_interactive: bool = False) -> None:
     """Extract player names from local_chat entries and pre-classify them.
 
     Players are identified by the 'Name [level]: message' format in local chat.
@@ -201,6 +202,11 @@ def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
     for canon in canonical_counts:
         entity_map[canon] = "player"
 
+    if non_interactive:
+        print(json.dumps({"WEBUI_INPUT_NEEDED": "player_pick",
+                          "candidates": ranked}))
+        sys.exit(2)
+
     # Ask user to pick their character by number (default = 1, most frequent)
     while True:
         answer = input(f"\nWhich is your character? [1]: ").strip()
@@ -220,7 +226,7 @@ def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
     print(f"  Your character: {entity_map['_you']}")
 
 
-def _resolve_entities(clean_entries: list, entity_map_path: Path) -> list:
+def _resolve_entities(clean_entries: list, entity_map_path: Path, non_interactive: bool = False) -> list:
     """Automatically classify entities as player or creature using TibiaWiki.
 
     Steps:
@@ -297,6 +303,16 @@ def _resolve_entities(clean_entries: list, entity_map_path: Path) -> list:
 
         # Ask user about unmatched plausible names
         if plausible:
+            if non_interactive:
+                unclassified = [
+                    {"name": name,
+                     "count": sum(name_counts[v] for v, c in variant_map.items() if c == name)}
+                    for name in sorted(plausible)
+                ]
+                print(json.dumps({"WEBUI_INPUT_NEEDED": "entity_classify",
+                                  "unclassified": unclassified}))
+                sys.exit(2)
+
             print(f"\n{len(plausible)} unmatched entities. These are likely players.")
             print("Confirm each as [p]layer or [c]reature.")
             print("  Enter         → player")
@@ -427,6 +443,8 @@ def main():
     parser.add_argument("video", help="Path to the video file")
     parser.add_argument("--output-dir", default=None,
                         help="Output directory (default: output/<video_name>/)")
+    parser.add_argument("--non-interactive", action="store_true",
+                        help="Exit with code 2 + JSON sentinel instead of prompting")
     args = parser.parse_args()
 
     t0 = time.time()
@@ -452,7 +470,7 @@ def main():
 
     # Pre-classify players found in local chat (before TibiaWiki lookup)
     entity_map_path = output_dir / "entity_map.json"
-    _seed_players_from_chat(entries, entity_map_path)
+    _seed_players_from_chat(entries, entity_map_path, non_interactive=args.non_interactive)
 
     total = len(entries)
     print(f"Classifying {total} entries across {cpu_count()} cores...")
@@ -482,7 +500,7 @@ def main():
 
     # Entity resolution applies to all matched entries across all bins
     all_matched = [e for entries in output_bins.values() for e in entries]
-    all_matched = _resolve_entities(all_matched, entity_map_path)
+    all_matched = _resolve_entities(all_matched, entity_map_path, non_interactive=args.non_interactive)
 
     # Re-bin after resolution (types may have changed during resolution)
     output_bins = {}

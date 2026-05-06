@@ -44,7 +44,8 @@ _STEP_SCRIPT: dict[str, str] = {
 
 # Some scripts take additional flags beyond the video path. Empty list = none.
 _STEP_EXTRA_ARGS: dict[str, list[str]] = {
-    # filled in as Phase 2 wires interactivity
+    "postprocess":    ["--non-interactive"],
+    "damage_summary": ["--non-interactive"],
 }
 
 LOG_BUFFER_LINES = 5000
