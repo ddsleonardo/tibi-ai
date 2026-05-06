@@ -51,6 +51,7 @@ export const api = {
   runStep: (name: string, step: string) =>
     request<{ task_id: string; status: string }>(`/videos/${encodeURIComponent(name)}/run/${step}`, { method: 'POST' }),
   task: (id: string) => request<TaskSnapshot>(`/tasks/${id}`),
+  allTasks: () => request<TaskSnapshot[]>('/tasks'),
   cancelTask: (id: string) =>
     request<{ task_id: string; signalled: boolean }>(`/tasks/${id}/cancel`, { method: 'POST' }),
 

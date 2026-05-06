@@ -85,7 +85,8 @@
     const t = tasks[step]
     if (!t) return
     try {
-      tasks[step] = await api.task(t.task_id)
+      const updated = await api.task(t.task_id)
+      tasks = { ...tasks, [step]: updated }
       checkSentinel(step, tasks[step])
     } catch {}
   }
@@ -123,10 +124,9 @@
     timer = setInterval(async () => {
       await load()
       for (const step of Object.keys(tasks)) await refreshTask(step)
-      if (tasks['calibrate']?.status === 'running' && !calibrateIframeReady) {
-        pollCalibrateReady()
-      }
-      if (tasks['calibrate']?.status !== 'running') {
+      if (tasks['calibrate']?.status === 'running') {
+        if (!calibrateIframeReady) pollCalibrateReady()
+      } else {
         stopCalibratePoller()
       }
     }, 2000)
@@ -163,7 +163,7 @@
     try {
       const { task_id } = await api.runStep(name, step)
       const task = await api.task(task_id)
-      tasks[step] = task
+      tasks = { ...tasks, [step]: task }
       if (step === 'calibrate') pollCalibrateReady()
     } catch (e: unknown) {
       error = String(e)
@@ -175,7 +175,8 @@
     if (!t) return
     try {
       await api.cancelTask(t.task_id)
-      tasks[step] = await api.task(t.task_id)
+      const updated = await api.task(t.task_id)
+      tasks = { ...tasks, [step]: updated }
     } catch (e: unknown) {
       error = String(e)
     }
