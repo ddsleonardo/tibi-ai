@@ -121,6 +121,33 @@ async def cancel_task(task_id: str) -> dict:
     return {"task_id": task_id, "signalled": signalled}
 
 
+# ── Calibration result viewer ─────────────────────────────────────────────────
+
+_CAL_IMAGES = {"bg_local_chat.png", "bg_server_log.png", "linemap_local_chat.png", "linemap_server_log.png"}
+
+
+@app.get("/api/videos/{name}/calibration")
+def get_calibration(name: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_calibration" / "calibration.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="calibration not done yet")
+    return _read_json(path)  # type: ignore[return-value]
+
+
+@app.get("/api/videos/{name}/calibration/{filename}")
+def get_calibration_image(name: str, filename: str) -> Response:
+    if filename not in _CAL_IMAGES:
+        raise HTTPException(status_code=404, detail=f"unknown calibration file: {filename}")
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_calibration" / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="file not found")
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
 # ── Calibrate readiness probe ──────────────────────────────────────────────────
 
 _CAL = "http://127.0.0.1:8765"

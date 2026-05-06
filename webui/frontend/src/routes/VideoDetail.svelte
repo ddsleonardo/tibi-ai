@@ -16,6 +16,12 @@
   // Calibrate iframe
   let calibrateIframeReady = false
   let calibratePoller: ReturnType<typeof setInterval> | null = null
+  let showCalibrationResult = false
+  let calibrationData: Record<string, unknown> | null = null
+
+  async function loadCalibrationData() {
+    try { calibrationData = await api.calibration(name) } catch {}
+  }
 
   // Per-step pending input (parsed from sentinel log lines)
   let pendingInput: Record<string, WebUiInputNeeded> = {}
@@ -245,6 +251,11 @@
               {:else}
                 <button class="btn btn-disabled" disabled title="Not yet supported">Run</button>
               {/if}
+              {#if step === 'calibrate' && st === 'done'}
+                <button class="btn btn-view" on:click={() => { showCalibrationResult = !showCalibrationResult; if (showCalibrationResult) loadCalibrationData() }}>
+                  {showCalibrationResult ? 'Hide' : 'View'}
+                </button>
+              {/if}
               {#if task}
                 <button class="btn btn-log" on:click={() => activeLog = activeLog === step ? null : step}>
                   {activeLog === step ? 'Hide log' : 'Log'}
@@ -267,6 +278,33 @@
               {:else}
                 <p class="panel-info">Starting calibration server…</p>
               {/if}
+            </div>
+          {/if}
+
+          <!-- Calibration result viewer -->
+          {#if step === 'calibrate' && showCalibrationResult}
+            <div class="panel cal-result">
+              {#if calibrationData}
+                <div class="cal-regions">
+                  {#each Object.entries(calibrationData) as [region, coords]}
+                    {@const c = coords as Record<string, number>}
+                    <div class="cal-region">
+                      <p class="cal-region-name">{region}</p>
+                      <p class="cal-coords">x={c.x} y={c.y} w={c.w} h={c.h}</p>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+              <div class="cal-images">
+                {#each ['local_chat', 'server_log'] as region}
+                  <div class="cal-image-group">
+                    <p class="cal-label">Background — {region}</p>
+                    <img src="/api/videos/{encodeURIComponent(name)}/calibration/bg_{region}.png" alt="bg {region}" />
+                    <p class="cal-label">Line map — {region}</p>
+                    <img src="/api/videos/{encodeURIComponent(name)}/calibration/linemap_{region}.png" alt="linemap {region}" />
+                  </div>
+                {/each}
+              </div>
             </div>
           {/if}
 
@@ -411,6 +449,17 @@
   .log-status { font-weight: bold; }
   .log-cmd { color: #6b7280; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .log-body { background: #1e1e1e; color: #d4d4d4; padding: 0.75rem; margin: 0; overflow-x: auto; font-size: 0.75rem; line-height: 1.4; max-height: 400px; overflow-y: auto; white-space: pre-wrap; }
+
+  .btn-view { background: #6b7280; color: #fff; }
+
+  .cal-result { display: flex; flex-direction: column; gap: 0.75rem; }
+  .cal-regions { display: flex; gap: 2rem; flex-wrap: wrap; font-size: 0.8rem; }
+  .cal-region-name { font-weight: 600; margin: 0 0 0.15rem; text-transform: capitalize; }
+  .cal-coords { margin: 0; color: #6b7280; font-family: monospace; }
+  .cal-images { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+  .cal-image-group { display: flex; flex-direction: column; gap: 0.3rem; }
+  .cal-label { margin: 0; font-size: 0.75rem; font-weight: 600; color: #374151; text-transform: capitalize; }
+  .cal-image-group img { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 4px; display: block; }
 
   .report-link { margin-top: 1.25rem; }
   .report-link a { color: #2563eb; font-size: 0.9rem; }
