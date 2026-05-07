@@ -5,3 +5,4 @@ videos/
 *.png
 !font_template/**/*.png
 !font_template/*.png
+*.bak

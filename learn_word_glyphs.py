@@ -131,7 +131,20 @@ def _find_perfect_runs(
         if len(phrase) >= min_run:
             runs.append((phrase, run_tokens[0][0], run_tokens[-1][1]))
 
-    return runs
+    # Strip leading/trailing punctuation tokens from each run so that e.g.
+    # "poisoned." becomes "poisoned" and passes the alphanumeric filter.
+    trimmed = []
+    for phrase, xs, xe in runs:
+        rtokens = [t for t in tokens if xs <= t[0] <= xe]
+        while rtokens and not rtokens[0][2].isalnum():
+            rtokens = rtokens[1:]
+        while rtokens and not rtokens[-1][2].isalnum():
+            rtokens = rtokens[:-1]
+        if not rtokens:
+            continue
+        phrase = "".join(t[2] for t in rtokens)
+        trimmed.append((phrase, rtokens[0][0], rtokens[-1][1]))
+    return trimmed
 
 
 def _save_glyph(
@@ -179,6 +192,42 @@ def _save_glyph(
 
 
 # ---------------------------------------------------------------------------
+# Non-interactive staging
+# ---------------------------------------------------------------------------
+
+def _save_candidates_non_interactive(
+    candidates: dict[str, tuple[int, int, np.ndarray]],
+    video_path: Path,
+    words_meta: Path,
+) -> None:
+    """Save all candidates to output/<stem>/_word_glyphs/ and print sentinel.
+
+    Called instead of the interactive prompt loop when --non-interactive is set.
+    Saves numbered PNG crops (000.png, 001.png, …) and a candidates.json index.
+    The web UI reads these, lets the user review, then POSTs approved phrases to
+    the confirm endpoint which calls _save_glyph() for each.
+    """
+    out_dir = Path("output") / video_path.stem / "_word_glyphs"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    manifest = []
+    # Sort longest-phrase-first, matching the interactive ordering.
+    for idx, (phrase, (xs, xe, line_strip)) in enumerate(
+        sorted(candidates.items(), key=lambda kv: -len(kv[0]))
+    ):
+        filename = f"{idx:03d}.png"
+        crop = line_strip[:, xs : xe + 1]
+        cv2.imwrite(str(out_dir / filename), crop)
+        manifest.append({"phrase": phrase, "file": filename})
+
+    manifest_path = out_dir / "candidates.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+
+    print(f"  Saved {len(manifest)} candidate(s) to {out_dir}")
+    print(json.dumps({"GLYPHS_DISCOVERED": True, "count": len(manifest)}))
+
+
+# ---------------------------------------------------------------------------
 # Main discovery loop
 # ---------------------------------------------------------------------------
 
@@ -188,6 +237,8 @@ def discover(
     sample_rate: float,
     min_run: int,
     words_meta: Path,
+    non_interactive: bool = False,
+    frame_indices: list[int] | None = None,
 ) -> None:
     """Sample frames from a video, find perfect character runs, prompt user.
 
@@ -233,12 +284,15 @@ def discover(
     # Open video and determine which frames to sample.
     cap = cv2.VideoCapture(str(video_path))
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    sample_every = max(1, int(1.0 / sample_rate))
-    frame_indices = list(range(0, total_frames, sample_every))
+    if frame_indices is None:
+        sample_every = max(1, int(1.0 / sample_rate))
+        frame_indices = list(range(0, total_frames, sample_every))
+        sampling_desc = f"sampling every {sample_every} frames → {len(frame_indices)} samples ({sample_rate:.3%})"
+    else:
+        sampling_desc = f"using {len(frame_indices)} explicit frame indices"
 
     print(f"Video : {video_path.name}  ({total_frames} frames)")
-    print(f"Region: {region_name}  |  sampling every {sample_every} frames "
-          f"→ {len(frame_indices)} samples ({sample_rate:.3%})")
+    print(f"Region: {region_name}  |  {sampling_desc}")
     print(f"Glyphs: {len(glyphs)} character glyphs loaded")
     print(f"Known word glyphs: {len(_existing_phrases(words_meta))} (will be skipped)")
     print()
@@ -299,6 +353,17 @@ def discover(
                 # always OCR noise or punctuation fragments, not real words.
                 if not re.match(r'^[A-Za-z0-9 ]+$', phrase):
                     continue
+                # Skip pure numbers (digits only) — not useful as word glyphs.
+                if re.match(r'^\d+$', phrase):
+                    continue
+                # Skip short phrases (3 chars or fewer) — too likely to false-match.
+                if len(phrase) <= 3:
+                    continue
+                # Skip edge-adjacent runs that are likely incomplete words
+                # (cut off at the left or right boundary of the visible region).
+                strip_w = line_strip.shape[1]
+                if xs < ocr_mod.GLYPH_HEIGHT or xe >= strip_w - ocr_mod.GLYPH_HEIGHT:
+                    continue
                 if phrase in known or phrase in candidates:
                     continue
                 # Store the first occurrence as the display crop.
@@ -319,6 +384,13 @@ def discover(
 
     if not candidates:
         print("No new word glyph candidates found.")
+        if non_interactive:
+            import json as _json
+            print(_json.dumps({"GLYPHS_DISCOVERED": True, "count": 0}))
+        return
+
+    if non_interactive:
+        _save_candidates_non_interactive(candidates, video_path, words_meta)
         return
 
     print(f"Found {len(candidates)} candidate(s). Review each one:\n")
@@ -394,7 +466,23 @@ def main() -> None:
         metavar="PATH",
         help="Path to words.json (default: font_template/words.json)",
     )
+    parser.add_argument(
+        "--non-interactive",
+        action="store_true",
+        help="Write candidates to output dir and exit without prompting (web UI mode)",
+    )
+    parser.add_argument(
+        "--frame-indices",
+        default=None,
+        metavar="N,N,N",
+        help="Comma-separated frame numbers to scan instead of using --sample-rate",
+    )
     args = parser.parse_args()
+
+    explicit = (
+        [int(x) for x in args.frame_indices.split(",") if x.strip()]
+        if args.frame_indices else None
+    )
 
     discover(
         video_path=args.video,
@@ -402,6 +490,8 @@ def main() -> None:
         sample_rate=args.sample_rate,
         min_run=args.min_run,
         words_meta=Path(args.words_meta),
+        non_interactive=args.non_interactive,
+        frame_indices=explicit,
     )
 
 

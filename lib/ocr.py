@@ -72,7 +72,7 @@ BG_DIFF_THRESHOLD    = 30  # max per-channel delta still considered background
 
 # matchTemplate (TM_CCOEFF_NORMED) returns scores in [-1, 1].
 # Scores near 1.0 mean the template aligns almost perfectly with that region.
-WORD_MATCH_THRESHOLD = 0.85   # minimum score to accept a word/phrase glyph hit
+WORD_MATCH_THRESHOLD = 0.90   # minimum score to accept a word/phrase glyph hit
 MATCH_THRESHOLD      = 0.85   # minimum score to accept a single-character hit
                                # (slightly lower than the old 0.90 so we prefer
                                # a slightly wrong character over a blank gap)
@@ -80,6 +80,13 @@ MATCH_THRESHOLD      = 0.85   # minimum score to accept a single-character hit
 MIN_SPACE_GAP = 4   # pixel gap between two tokens that counts as a word space
                     # (Tibia's space character is 4px wide; gaps of exactly 3px
                     # are natural inter-character spacing, not word boundaries)
+
+# Known merged-word artefacts where the inter-word gap is exactly 3px (one
+# pixel below MIN_SPACE_GAP).  Applied as a final pass in ocr_line().
+_MERGED_WORD_FIXES: dict[str, str] = {
+    "yourselffor": "yourself for",
+    "himselffor": "himself for",
+}
 
 # Characters that can appear in the timestamp zone (first LINE_END_START pixels).
 # Everything else is only matched against the message zone to save matchTemplate calls.
@@ -511,23 +518,25 @@ def ocr_line(
             score = float(scores[p])
 
             # Skip positions already claimed by a word glyph.
-            if any(xs < oe and xe > ox for ox, oe in word_occupied):
+            if any(xs < oe and xe >= ox for ox, oe in word_occupied):
                 continue
 
             # Keep the best-scoring candidate at each x_start.
             if xs not in best_at_x or score > best_at_x[xs][3]:
                 best_at_x[xs] = (char, xs, xe, score)
 
-    # Sweep left-to-right: accept the best candidate at each x unless it
-    # overlaps the previously accepted token.
+    # Score-based greedy: pick highest-scoring candidate first, skip anything
+    # that overlaps an already-accepted token.  This prevents a lower-scoring
+    # character (e.g. '1' at 0.89) from blocking a perfect match (e.g. 'L' at
+    # 1.00) just because its x_start happens to land 1-2 px to the left.
     char_selected: list[tuple[int, int, str]] = []
-    occupied_until = -1
-    for xs in sorted(best_at_x):
-        char, xs, xe, _ = best_at_x[xs]
-        if xs < occupied_until:
+    accepted: list[tuple[int, int]] = []   # (xs, xe) of accepted tokens
+    for char, xs, xe, _ in sorted(best_at_x.values(), key=lambda t: -t[3]):
+        if any(xs < oe and xe >= ox for ox, oe in accepted):
             continue
         char_selected.append((xs, xe, char))
-        occupied_until = xe
+        accepted.append((xs, xe))
+    char_selected.sort(key=lambda t: t[0])  # restore left-to-right order for text assembly
 
     # ------------------------------------------------------------------
     # Step 4: Merge, insert spaces, build final string.
@@ -548,7 +557,10 @@ def ocr_line(
         parts.append(text)
 
     first_x = all_tokens[0][0]
-    return "".join(parts), first_x
+    result = "".join(parts)
+    for wrong, right in _MERGED_WORD_FIXES.items():
+        result = result.replace(wrong, right)
+    return result, first_x
 
 
 def _ocr_line_raw_tokens(
