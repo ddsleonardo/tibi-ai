@@ -120,12 +120,14 @@ def running_task_id(video: str, step: str) -> str | None:
     return _running_by_key.get((video, step))
 
 
-async def start_task(video: str, step: str) -> Task:
+async def start_task(video: str, step: str, extra_args: list[str] | None = None) -> Task:
     """Spawn the script for `step` on `video`. Returns the Task immediately;
     the subprocess runs in the background and pumps stdout into the buffer.
 
     If a task for this (video, step) is already running, returns it instead
     of starting a duplicate.
+
+    `extra_args` overrides _STEP_EXTRA_ARGS for this call only.
     """
     if step not in _STEP_SCRIPT:
         raise ValueError(f"unknown step: {step}")
@@ -141,11 +143,12 @@ async def start_task(video: str, step: str) -> Task:
     if not video_path.exists():
         raise FileNotFoundError(f"video not on disk: {video_path}")
 
+    step_args = extra_args if extra_args is not None else _STEP_EXTRA_ARGS.get(step, [])
     cmd = [
         sys.executable,
         str(script),
         str(video_path),
-        *_STEP_EXTRA_ARGS.get(step, []),
+        *step_args,
     ]
 
     task_id = uuid.uuid4().hex[:12]

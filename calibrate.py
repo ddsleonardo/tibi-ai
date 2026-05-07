@@ -572,6 +572,10 @@ def main():
     parser.add_argument("--no-browser", action="store_true",
                         help="Start the calibration HTTP server but do not open a browser tab "
                              "(used when the web UI embeds the page in an iframe).")
+    parser.add_argument("--post-calibration", action="store_true",
+                        help="Skip the browser UI; read existing calibration.json and run "
+                             "post-calibration only (line-tighten + bg scan). Used by the web UI "
+                             "after the user confirms regions via the inline canvas.")
     parser.add_argument("--bg-from", type=float, default=0, metavar="SECONDS",
                         help="Start of scan interval for background search (default: 0)")
     parser.add_argument("--bg-to", type=float, default=30, metavar="SECONDS",
@@ -589,6 +593,15 @@ def main():
     output_dir = Path("output") / video_name
     cal_dir    = output_dir / "_calibration"
     cal_path   = cal_dir / "calibration.json"
+
+    if args.post_calibration:
+        if not cal_path.exists():
+            print(f"Error: {cal_path} not found. Confirm regions first.")
+            sys.exit(1)
+        print("Running post-calibration (line-tighten + bg scan) ...")
+        post_calibration(args.video, cal_path, args.bg_from, args.bg_to)
+        print("Done.")
+        return
 
     if args.bg_at is not None:
         if not cal_path.exists():

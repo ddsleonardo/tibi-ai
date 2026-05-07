@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded } from '../lib/api'
+  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type Region } from '../lib/api'
   import StatusBadge from '../lib/StatusBadge.svelte'
+  import CalibrationCanvas from '../lib/CalibrationCanvas.svelte'
 
   export let name: string
   export let onBack: () => void
@@ -13,14 +14,48 @@
   let error = ''
   let timer: ReturnType<typeof setInterval>
 
-  // Calibrate iframe
-  let calibrateIframeReady = false
-  let calibratePoller: ReturnType<typeof setInterval> | null = null
+  // Inline calibration canvas
+  let showCalibrationCanvas = false
+  let calDetecting = false
+  let calFrameW = 0
+  let calFrameH = 0
+  let calRegions: { local_chat: Region; server_log: Region } | null = null
+
+  // Calibration result viewer
   let showCalibrationResult = false
   let calibrationData: Record<string, unknown> | null = null
 
   async function loadCalibrationData() {
     try { calibrationData = await api.calibration(name) } catch {}
+  }
+
+  async function openCalibrationCanvas() {
+    calDetecting = true
+    error = ''
+    try {
+      const det = await api.calibrateDetect(name)
+      calFrameW   = det.frame_w
+      calFrameH   = det.frame_h
+      calRegions  = { local_chat: det.regions.local_chat, server_log: det.regions.server_log }
+      showCalibrationCanvas = true
+    } catch (e: unknown) {
+      error = String(e)
+    } finally {
+      calDetecting = false
+    }
+  }
+
+  async function confirmCalibration(local_chat: Region, server_log: Region) {
+    showCalibrationCanvas = false
+    error = ''
+    try {
+      const { task_id } = await api.calibrateConfirm(name, local_chat, server_log)
+      const task = await api.task(task_id)
+      tasks = { ...tasks, calibrate: task }
+      activeLog = 'calibrate'
+    } catch (e: unknown) {
+      error = String(e)
+    }
   }
 
   // Per-step pending input (parsed from sentinel log lines)
@@ -124,47 +159,18 @@
     timer = setInterval(async () => {
       await load()
       for (const step of Object.keys(tasks)) await refreshTask(step)
-      if (tasks['calibrate']?.status === 'running') {
-        if (!calibrateIframeReady) pollCalibrateReady()
-      } else {
-        stopCalibratePoller()
-      }
     }, 2000)
   })
-  onDestroy(() => {
-    clearInterval(timer)
-    stopCalibratePoller()
-  })
-
-  function pollCalibrateReady() {
-    if (calibratePoller) return
-    calibratePoller = setInterval(async () => {
-      try {
-        const { ready } = await api.calibrateReady()
-        if (ready) {
-          calibrateIframeReady = true
-          stopCalibratePoller()
-        }
-      } catch {}
-    }, 500)
-  }
-
-  function stopCalibratePoller() {
-    if (calibratePoller) { clearInterval(calibratePoller); calibratePoller = null }
-  }
+  onDestroy(() => clearInterval(timer))
 
   async function runStep(step: string) {
     error = ''
     pendingInput = { ...pendingInput }
     delete pendingInput[step]
-    if (step === 'calibrate') {
-      calibrateIframeReady = false
-    }
     try {
       const { task_id } = await api.runStep(name, step)
       const task = await api.task(task_id)
       tasks = { ...tasks, [step]: task }
-      if (step === 'calibrate') pollCalibrateReady()
     } catch (e: unknown) {
       error = String(e)
     }
@@ -249,7 +255,7 @@
   }
 
   function isRunnable(step: string): boolean {
-    return FULLY_AUTO.has(step) || step === 'postprocess' || step === 'damage_summary' || step === 'calibrate'
+    return FULLY_AUTO.has(step) || step === 'postprocess' || step === 'damage_summary'
   }
 </script>
 
@@ -294,7 +300,7 @@
         {@const task = tasks[step]}
         {@const pending = pendingInput[step]}
 
-        <div class="step-card" class:has-panel={pending || (step === 'calibrate' && st === 'running')}>
+        <div class="step-card" class:has-panel={pending || (step === 'calibrate' && showCalibrationCanvas)}>
           <div class="step-header">
             <StatusBadge status={st} {step} />
             <span class="step-name">{step}</span>
@@ -304,6 +310,10 @@
             <div class="step-actions">
               {#if st === 'running'}
                 <button class="btn btn-cancel" on:click={() => cancel(step)}>Cancel</button>
+              {:else if step === 'calibrate'}
+                <button class="btn btn-run" on:click={openCalibrationCanvas} disabled={calDetecting}>
+                  {calDetecting ? 'Loading…' : 'Calibrate'}
+                </button>
               {:else if isRunnable(step)}
                 <button class="btn btn-run" on:click={() => runStep(step)}>Run</button>
               {:else}
@@ -322,20 +332,17 @@
             </div>
           </div>
 
-          <!-- Calibrate iframe panel -->
-          {#if step === 'calibrate' && st === 'running'}
+          <!-- Inline calibration canvas -->
+          {#if step === 'calibrate' && showCalibrationCanvas && calRegions}
             <div class="panel">
-              {#if calibrateIframeReady}
-                <iframe
-                  src="/api/calibrate/ui"
-                  title="Calibration UI"
-                  width="100%"
-                  height="520"
-                  style="border:none;"
-                ></iframe>
-              {:else}
-                <p class="panel-info">Starting calibration server…</p>
-              {/if}
+              <CalibrationCanvas
+                videoName={name}
+                frameW={calFrameW}
+                frameH={calFrameH}
+                initialRegions={calRegions}
+                onConfirm={confirmCalibration}
+                onCancel={() => { showCalibrationCanvas = false }}
+              />
             </div>
           {/if}
 

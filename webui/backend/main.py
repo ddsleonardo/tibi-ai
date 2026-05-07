@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import socket
+import sys as _sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -23,6 +24,10 @@ from pydantic import BaseModel
 
 from . import pipeline_state, tasks, videos_meta
 from .videos_meta import REPO_ROOT
+
+# Allow importing calibrate.py from repo root
+if str(REPO_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(REPO_ROOT))
 
 OUTPUT_ROOT = REPO_ROOT / "output"
 
@@ -339,3 +344,61 @@ def put_summons(name: str, body: SummonsUpdate) -> list:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
     _write_json(_output_dir(name) / "summons.json", body.summons)
     return body.summons
+
+
+# ── Inline calibration (replaces the iframe/8765 approach) ────────────────────
+
+@app.get("/api/videos/{name}/calibrate-detect")
+def calibrate_detect(name: str) -> dict:
+    """Extract the calibration frame and auto-detect chat regions.
+    Returns frame dimensions and detected regions in original frame coordinates.
+    This is a sync endpoint; FastAPI runs it in a thread pool automatically.
+    """
+    from calibrate import auto_detect  # noqa: PLC0415
+
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    video_path = videos_meta.VIDEOS_DIR / name
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise HTTPException(status_code=500, detail="could not open video")
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * 2 / 3))
+        ok, frame = cap.read()
+        if not ok:
+            raise HTTPException(status_code=500, detail="could not read frame")
+    finally:
+        cap.release()
+
+    fh, fw = frame.shape[:2]
+    try:
+        regions = auto_detect(frame)
+    except ValueError:
+        mid = fw // 2
+        y0 = fh // 2
+        regions = {
+            "local_chat": {"x": 0,   "y": y0, "w": mid,      "h": fh - y0},
+            "server_log": {"x": mid, "y": y0, "w": fw - mid, "h": fh - y0},
+        }
+    return {"frame_w": fw, "frame_h": fh, "regions": regions}
+
+
+class CalibrateConfirmBody(BaseModel):
+    local_chat: dict
+    server_log: dict
+
+
+@app.post("/api/videos/{name}/calibrate-confirm")
+async def calibrate_confirm(name: str, body: CalibrateConfirmBody) -> dict:
+    """Save confirmed regions to calibration.json and start post-calibration task."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    cal_path = _output_dir(name) / "_calibration" / "calibration.json"
+    cal_path.parent.mkdir(parents=True, exist_ok=True)
+    _write_json(cal_path, {"local_chat": body.local_chat, "server_log": body.server_log})
+    try:
+        task = await tasks.start_task(name, "calibrate", extra_args=["--post-calibration"])
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"task_id": task.task_id, "status": task.status}

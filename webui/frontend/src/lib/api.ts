@@ -20,6 +20,13 @@ export interface TaskSnapshot {
   log: string[]
 }
 
+export interface Region {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 export interface WebUiInputNeeded {
   WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'modifiers' | 'summons'
   candidates?: [string, number][]          // player_pick
@@ -57,6 +64,16 @@ export const api = {
 
   calibrateReady: () => request<{ ready: boolean }>('/calibrate/ready'),
   calibration: (name: string) => request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/calibration`),
+
+  calibrateDetect: (name: string) =>
+    request<{ frame_w: number; frame_h: number; regions: Record<string, { x: number; y: number; w: number; h: number }> }>(
+      `/videos/${encodeURIComponent(name)}/calibrate-detect`
+    ),
+  calibrateConfirm: (name: string, local_chat: Region, server_log: Region) =>
+    request<{ task_id: string; status: string }>(
+      `/videos/${encodeURIComponent(name)}/calibrate-confirm`,
+      json('POST', { local_chat, server_log })
+    ),
 
   entityMap: (name: string) => request<Record<string, string>>(`/videos/${encodeURIComponent(name)}/entity-map`),
   putEntityMap: (name: string, body: { you?: string; entities?: Record<string, string>; corrected?: Record<string, string> }) =>
