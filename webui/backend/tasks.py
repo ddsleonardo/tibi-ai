@@ -32,21 +32,24 @@ from .videos_meta import REPO_ROOT, VIDEOS_DIR
 # Maps step name → CLI script name at repo root. Steps that need extra args
 # can extend `extra_args` below.
 _STEP_SCRIPT: dict[str, str] = {
-    "calibrate":      "calibrate.py",
-    "frame_harvest":  "frame_harvesting.py",
-    "overlap_crops":  "overlap_crops.py",
-    "run_ocr":        "run_ocr.py",
-    "postprocess":    "postprocess.py",
-    "damage_summary": "damage_summary.py",
-    "loot_summary":   "loot_summary.py",
-    "battle_analysis": "battle_analysis.py",
+    "calibrate":         "calibrate.py",
+    "frame_harvest":     "frame_harvesting.py",
+    "overlap_crops":     "overlap_crops.py",
+    "learn_word_glyphs": "learn_word_glyphs.py",
+    "ocr_sample":        "ocr_sample.py",
+    "run_ocr":           "run_ocr.py",
+    "postprocess":       "postprocess.py",
+    "damage_summary":    "damage_summary.py",
+    "loot_summary":      "loot_summary.py",
+    "battle_analysis":   "battle_analysis.py",
 }
 
 # Some scripts take additional flags beyond the video path. Empty list = none.
 _STEP_EXTRA_ARGS: dict[str, list[str]] = {
-    "calibrate":      ["--no-browser"],
-    "postprocess":    ["--non-interactive"],
-    "damage_summary": ["--non-interactive"],
+    "calibrate":         ["--no-browser"],
+    "learn_word_glyphs": ["--non-interactive"],
+    "postprocess":       ["--non-interactive"],
+    "damage_summary":    ["--non-interactive"],
 }
 
 LOG_BUFFER_LINES = 5000

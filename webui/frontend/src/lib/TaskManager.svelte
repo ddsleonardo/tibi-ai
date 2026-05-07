@@ -47,39 +47,41 @@
 <style>
   .task-bar {
     position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background: #1e293b;
-    color: #e2e8f0;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(15,23,42,0.96);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.4rem 1rem;
+    padding: 0.45rem 1.25rem;
     font-size: 0.78rem;
     z-index: 100;
     flex-wrap: wrap;
   }
-  .label { color: #94a3b8; font-weight: 600; flex-shrink: 0; }
+  .label { color: var(--text3); font-weight: 600; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; flex-shrink: 0; }
   .task-chip {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    background: #334155;
-    border-radius: 4px;
-    padding: 0.15rem 0.4rem;
+    gap: 0.4rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 0.2rem 0.5rem;
   }
-  .task-info { color: #e2e8f0; }
+  .task-info { color: var(--text2); }
   .video-name { color: #93c5fd; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
-  .task-dur { color: #94a3b8; }
+  .task-dur { color: var(--text3); font-variant-numeric: tabular-nums; }
   .kill-btn {
     background: none;
     border: none;
-    color: #f87171;
+    color: var(--red);
     cursor: pointer;
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     padding: 0 0.1rem;
     line-height: 1;
+    opacity: 0.7;
+    transition: opacity 0.1s;
   }
-  .kill-btn:hover { color: #ef4444; }
+  .kill-btn:hover { opacity: 1; }
 </style>

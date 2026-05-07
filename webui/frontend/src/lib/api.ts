@@ -27,6 +27,21 @@ export interface Region {
   h: number
 }
 
+export interface OcrSampleLine {
+  text: string
+  has_timestamp: boolean
+  is_continuation: boolean
+}
+
+export interface OcrSampleFrame {
+  frame_no: number
+  video_timestamp: string
+  lines: OcrSampleLine[]
+  frame_image: string
+  frame_image_url: string
+  warnings: string[]
+}
+
 export interface WebUiInputNeeded {
   WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'modifiers' | 'summons'
   candidates?: [string, number][]          // player_pick
@@ -86,4 +101,23 @@ export const api = {
   summons: (name: string) => request<string[]>(`/videos/${encodeURIComponent(name)}/summons`),
   putSummons: (name: string, summons: string[]) =>
     request<string[]>(`/videos/${encodeURIComponent(name)}/summons`, json('PUT', { summons })),
+
+  wordGlyphsCandidates: (name: string) =>
+    request<{ phrase: string; image_url: string }[]>(
+      `/videos/${encodeURIComponent(name)}/word-glyphs-candidates`
+    ),
+  wordGlyphsConfirm: (name: string, approved: string[]) =>
+    request<{ saved: number }>(
+      `/videos/${encodeURIComponent(name)}/word-glyphs-confirm`,
+      json('POST', { approved })
+    ),
+
+  ocrSample: (name: string) =>
+    request<OcrSampleFrame[]>(`/videos/${encodeURIComponent(name)}/ocr-sample`),
+
+  learnFromSample: (name: string) =>
+    request<{ task_id: string; status: string }>(
+      `/videos/${encodeURIComponent(name)}/learn-from-sample`,
+      { method: 'POST' }
+    ),
 }

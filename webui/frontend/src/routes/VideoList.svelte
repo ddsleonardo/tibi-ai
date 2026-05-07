@@ -30,7 +30,7 @@
 </script>
 
 <div class="container">
-  <h1>tibi-ai · Videos</h1>
+  <h1>tibi<span class="dim">·</span>ai</h1>
 
   {#if error}
     <p class="error">{error}</p>
@@ -71,14 +71,32 @@
 </div>
 
 <style>
-  .container { padding: 1.5rem; font-family: sans-serif; }
-  h1 { margin-bottom: 1rem; }
-  table { border-collapse: collapse; width: 100%; }
-  th, td { border: 1px solid #e5e7eb; padding: 0.4rem 0.6rem; text-align: left; font-size: 0.85rem; }
-  th { background: #f3f4f6; font-weight: 600; }
-  .step-col { min-width: 5rem; text-align: center; }
+  .container { padding: 1.75rem 2rem; }
+  h1 { margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 700; color: var(--text);
+       letter-spacing: -0.02em; }
+  .dim { color: var(--text3); margin: 0 0.1em; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
+
+  thead tr { border-bottom: 2px solid var(--border2); }
+  th { padding: 0.55rem 0.7rem; text-align: left; font-size: 0.72rem; font-weight: 600;
+       text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3);
+       background: transparent; white-space: nowrap; }
+
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:hover { background: var(--surface); }
+
+  td { padding: 0.5rem 0.7rem; color: var(--text2); vertical-align: middle; }
+  td:first-child { color: var(--text); }
+
+  .step-col { min-width: 4.5rem; text-align: center; }
   .step-cell { text-align: center; }
-  .name-cell { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .link-btn { background: none; border: none; cursor: pointer; color: #2563eb; text-decoration: underline; font-size: 0.85rem; padding: 0; }
-  .error { color: #ef4444; }
+  .name-cell { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .link-btn { background: none; border: none; cursor: pointer; color: var(--blue);
+              font-size: 0.85rem; padding: 0; font-weight: 500;
+              text-decoration: none; transition: color 0.1s; }
+  .link-btn:hover { color: #93c5fd; text-decoration: underline; }
+
+  .error { color: var(--red); font-size: 0.85rem; }
 </style>

@@ -8,6 +8,7 @@ Run with:
 from __future__ import annotations
 
 import json
+import re
 import socket
 import sys as _sys
 import urllib.error
@@ -344,6 +345,155 @@ def put_summons(name: str, body: SummonsUpdate) -> list:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
     _write_json(_output_dir(name) / "summons.json", body.summons)
     return body.summons
+
+
+# ── Word-glyph candidate review ───────────────────────────────────────────────
+
+_CANDIDATE_FILE_RE = re.compile(r'^\d{3}\.png$')
+_WORDS_META = REPO_ROOT / "font_template" / "words.json"
+
+
+def _safe_glyph_filename(phrase: str) -> str:
+    name = phrase.replace(" ", "_").replace(":", "colon").replace(".", "dot")
+    return re.sub(r"[()[\]/\\]", "", name)
+
+
+def _save_glyph_from_png(phrase: str, png_bytes: bytes) -> None:
+    safe_name = _safe_glyph_filename(phrase)
+    out_dir = REPO_ROOT / "font_template" / "words"
+    out_dir.mkdir(exist_ok=True)
+    (out_dir / f"{safe_name}.png").write_bytes(png_bytes)
+
+    arr = np.frombuffer(png_bytes, np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
+    h, w = (img.shape[:2] if img is not None else (11, 0))
+
+    with open(_WORDS_META) as f:
+        meta = json.load(f)
+    meta[phrase] = {
+        "file":           f"words/{safe_name}.png",
+        "width":          w,
+        "height":         h,
+        "source":         "learn_word_glyphs",
+        "auto_generated": True,
+        "left_pad":       1,
+        "right_pad":      1,
+    }
+    with open(_WORDS_META, "w") as f:
+        json.dump(meta, f, indent=2)
+
+
+def _encode_uri_component(s: str) -> str:
+    from urllib.parse import quote
+    return quote(s, safe="")
+
+
+@app.get("/api/videos/{name}/word-glyphs-candidates")
+def get_word_glyphs_candidates(name: str) -> list:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    manifest_path = _output_dir(name) / "_word_glyphs" / "candidates.json"
+    if not manifest_path.exists():
+        return []
+    with open(manifest_path) as f:
+        items = json.load(f)
+    encoded = _encode_uri_component(name)
+    return [
+        {
+            "phrase":    item["phrase"],
+            "image_url": f"/api/videos/{encoded}/word-glyphs-candidates/{item['file']}",
+        }
+        for item in items
+    ]
+
+
+@app.get("/api/videos/{name}/word-glyphs-candidates/{filename}")
+def get_word_glyph_image(name: str, filename: str) -> Response:
+    if not _CANDIDATE_FILE_RE.match(filename):
+        raise HTTPException(status_code=404, detail="invalid filename")
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_word_glyphs" / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="file not found")
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
+class WordGlyphsConfirmBody(BaseModel):
+    approved: list[str]
+
+
+@app.post("/api/videos/{name}/word-glyphs-confirm")
+def confirm_word_glyphs(name: str, body: WordGlyphsConfirmBody) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    staging_dir = _output_dir(name) / "_word_glyphs"
+    manifest_path = staging_dir / "candidates.json"
+    if not manifest_path.exists():
+        raise HTTPException(status_code=404, detail="no candidates — run the scan first")
+    with open(manifest_path) as f:
+        items = json.load(f)
+    phrase_to_file = {item["phrase"]: item["file"] for item in items}
+
+    saved = 0
+    for phrase in body.approved:
+        png_path = staging_dir / phrase_to_file[phrase]
+        if phrase not in phrase_to_file or not png_path.exists():
+            continue
+        _save_glyph_from_png(phrase, png_path.read_bytes())
+        saved += 1
+
+    _write_json(staging_dir / "approved.json", body.approved)
+    return {"saved": saved}
+
+
+# ── OCR sample diagnostic ────────────────────────────────────────────────────
+
+_OCR_SAMPLE_FILE_RE = re.compile(r'^\d{2}_frame\.png$')
+
+
+@app.get("/api/videos/{name}/ocr-sample")
+def ocr_sample_results(name: str) -> list:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    results_path = _output_dir(name) / "_ocr_sample" / "results.json"
+    if not results_path.exists():
+        return []
+    with open(results_path) as f:
+        results = json.load(f)
+    encoded = _encode_uri_component(name)
+    for r in results:
+        r["frame_image_url"] = f"/api/videos/{encoded}/ocr-sample/{r['frame_image']}"
+    return results
+
+
+@app.get("/api/videos/{name}/ocr-sample/{filename}")
+def ocr_sample_image(name: str, filename: str) -> Response:
+    if not _OCR_SAMPLE_FILE_RE.match(filename):
+        raise HTTPException(status_code=404)
+    path = _output_dir(name) / "_ocr_sample" / filename
+    if not path.exists():
+        raise HTTPException(status_code=404)
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
+@app.post("/api/videos/{name}/learn-from-sample")
+async def learn_from_sample(name: str) -> dict:
+    """Start learn_word_glyphs using the frame indices from the OCR sample."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    results_path = _output_dir(name) / "_ocr_sample" / "results.json"
+    if not results_path.exists():
+        raise HTTPException(status_code=404, detail="no OCR sample — run Sample OCR first")
+    with open(results_path) as f:
+        sample_results = json.load(f)
+    frame_indices = ",".join(str(r["frame_no"]) for r in sample_results)
+    task = await tasks.start_task(
+        name,
+        "learn_word_glyphs",
+        extra_args=["--non-interactive", "--frame-indices", frame_indices],
+    )
+    return {"task_id": task.task_id, "status": task.status}
 
 
 # ── Inline calibration (replaces the iframe/8765 approach) ────────────────────

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type Region } from '../lib/api'
+  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type Region, type OcrSampleFrame } from '../lib/api'
   import StatusBadge from '../lib/StatusBadge.svelte'
   import CalibrationCanvas from '../lib/CalibrationCanvas.svelte'
+  import GlyphReviewer from '../lib/GlyphReviewer.svelte'
 
   export let name: string
   export let onBack: () => void
@@ -24,6 +25,54 @@
   // Calibration result viewer
   let showCalibrationResult = false
   let calibrationData: Record<string, unknown> | null = null
+
+  // Glyph reviewer
+  let showGlyphReviewer = false
+  let glyphCandidates: { phrase: string; image_url: string }[] = []
+
+  // OCR sample
+  let showOcrSample = false
+  let ocrSampleFrames: OcrSampleFrame[] = []
+
+  async function loadGlyphCandidates() {
+    try {
+      glyphCandidates = await api.wordGlyphsCandidates(name)
+      if (glyphCandidates.length > 0) showGlyphReviewer = true
+    } catch {}
+  }
+
+  async function commitGlyphs(approved: string[]) {
+    try {
+      await api.wordGlyphsConfirm(name, approved)
+      showGlyphReviewer = false
+      await load()
+    } catch (e: unknown) { error = String(e) }
+  }
+
+  async function loadOcrSample() {
+    try {
+      ocrSampleFrames = await api.ocrSample(name)
+      if (ocrSampleFrames.length > 0) showOcrSample = true
+    } catch {}
+  }
+
+  async function runOcrSample() {
+    error = ''
+    try {
+      const { task_id } = await api.runStep(name, 'ocr_sample')
+      const task = await api.task(task_id)
+      tasks = { ...tasks, ocr_sample: task }
+    } catch (e: unknown) { error = String(e) }
+  }
+
+  async function learnFromSample() {
+    error = ''
+    try {
+      const { task_id } = await api.learnFromSample(name)
+      const task = await api.task(task_id)
+      tasks = { ...tasks, learn_word_glyphs: task }
+    } catch (e: unknown) { error = String(e) }
+  }
 
   async function loadCalibrationData() {
     try { calibrationData = await api.calibration(name) } catch {}
@@ -71,29 +120,43 @@
   const FULLY_AUTO = new Set(['frame_harvest', 'overlap_crops', 'run_ocr', 'loot_summary', 'battle_analysis'])
 
   // Tag editor
-  let tagDraft: { dungeon: string; party: string; level: string; tags: string; notes: string } | null = null
+  let tagDraft: { dungeon: string; party: string; level: string; tags: string[]; notes: string } | null = null
   let tagSaving = false
   let tagSaved = false
+  let newTag = ''
 
   function initTagDraft(v: VideoRecord) {
     tagDraft = {
       dungeon: v.dungeon,
       party:   v.party,
       level:   v.level != null ? String(v.level) : '',
-      tags:    v.tags.join(', '),
+      tags:    [...v.tags],
       notes:   v.notes,
     }
   }
 
+  function addTag() {
+    const t = newTag.trim()
+    if (!t || !tagDraft) return
+    if (!tagDraft.tags.includes(t)) tagDraft = { ...tagDraft, tags: [...tagDraft.tags, t] }
+    newTag = ''
+  }
+
+  function removeTag(i: number) {
+    if (!tagDraft) return
+    tagDraft = { ...tagDraft, tags: tagDraft.tags.filter((_, idx) => idx !== i) }
+  }
+
   async function saveTags() {
     if (!tagDraft) return
+    addTag() // commit any partially-typed tag
     tagSaving = true
     try {
       const patch: Record<string, unknown> = {
         dungeon: tagDraft.dungeon,
         party:   tagDraft.party,
         level:   tagDraft.level !== '' ? parseInt(tagDraft.level) : null,
-        tags:    tagDraft.tags.split(',').map(t => t.trim()).filter(Boolean),
+        tags:    tagDraft.tags,
         notes:   tagDraft.notes,
       }
       await api.updateTags(name, patch as Parameters<typeof api.updateTags>[1])
@@ -120,9 +183,16 @@
     const t = tasks[step]
     if (!t) return
     try {
+      const prev = t.status
       const updated = await api.task(t.task_id)
       tasks = { ...tasks, [step]: updated }
       checkSentinel(step, tasks[step])
+      if (step === 'learn_word_glyphs' && prev === 'running' && updated.status === 'done') {
+        await loadGlyphCandidates()
+      }
+      if (step === 'ocr_sample' && prev === 'running' && updated.status === 'done') {
+        await loadOcrSample()
+      }
     } catch {}
   }
 
@@ -154,8 +224,23 @@
     }
   }
 
+  async function loadActiveTasks() {
+    try {
+      const all = await api.allTasks()
+      const mine = all.filter(t => t.video === name)
+      const byStep: Record<string, TaskSnapshot> = {}
+      for (const t of mine) {
+        const existing = byStep[t.step]
+        if (!existing || t.started_at > existing.started_at) byStep[t.step] = t
+      }
+      tasks = { ...tasks, ...byStep }
+      for (const step of Object.keys(byStep)) checkSentinel(step, byStep[step])
+    } catch {}
+  }
+
   onMount(() => {
     load()
+    loadActiveTasks()
     timer = setInterval(async () => {
       await load()
       for (const step of Object.keys(tasks)) await refreshTask(step)
@@ -244,6 +329,7 @@
   function stepStatus(step: string): string {
     const t = tasks[step]
     if (t?.status === 'running') return 'running'
+    if (t?.status === 'done')    return 'done'
     if (t?.status === 'failed' && t.returncode !== 2) return 'failed'
     return video?.status[step] ?? 'not_started'
   }
@@ -268,12 +354,16 @@
   {/if}
 
   {#if video}
-    <img
-      class="thumbnail"
-      src="/api/videos/{encodeURIComponent(name)}/thumbnail"
-      alt="mid-video frame"
-    />
+    <div class="main-layout">
+    <div class="col-frame">
+      <img
+        class="thumbnail"
+        src="/api/videos/{encodeURIComponent(name)}/thumbnail"
+        alt="mid-video frame"
+      />
+    </div> <!-- /col-frame -->
 
+    <div class="col-steps">
     {#if tagDraft}
       <div class="tag-form">
         <label>Dungeon<input bind:value={tagDraft.dungeon} /></label>
@@ -286,7 +376,19 @@
           </select>
         </label>
         <label>Level<input type="number" bind:value={tagDraft.level} /></label>
-        <label class="tags-label">Tags (comma-sep)<input bind:value={tagDraft.tags} /></label>
+        <label class="tags-label">Tags
+          <div class="tag-chips-field">
+            {#each tagDraft.tags as tag, i}
+              <span class="tag-chip">{tag}<button class="tag-del" on:click|preventDefault={() => removeTag(i)}>×</button></span>
+            {/each}
+            <input
+              class="tag-new-input"
+              bind:value={newTag}
+              placeholder={tagDraft.tags.length === 0 ? 'Add tag…' : ''}
+              on:keydown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } if (e.key === 'Backspace' && newTag === '') removeTag(tagDraft!.tags.length - 1) }}
+            />
+          </div>
+        </label>
         <label class="notes-label">Notes<input bind:value={tagDraft.notes} /></label>
         <button class="btn btn-save" on:click={saveTags} disabled={tagSaving}>
           {tagSaved ? '✓ Saved' : tagSaving ? 'Saving…' : 'Save'}
@@ -300,7 +402,11 @@
         {@const task = tasks[step]}
         {@const pending = pendingInput[step]}
 
-        <div class="step-card" class:has-panel={pending || (step === 'calibrate' && showCalibrationCanvas)}>
+        <div class="step-card"
+             class:has-panel={pending || (step === 'calibrate' && showCalibrationCanvas) || (step === 'learn_word_glyphs' && showGlyphReviewer) || (step === 'run_ocr' && showOcrSample)}
+             class:status-done={st === 'done'}
+             class:status-running={st === 'running'}
+             class:status-failed={st === 'failed'}>
           <div class="step-header">
             <StatusBadge status={st} {step} />
             <span class="step-name">{step}</span>
@@ -314,6 +420,25 @@
                 <button class="btn btn-run" on:click={openCalibrationCanvas} disabled={calDetecting}>
                   {calDetecting ? 'Loading…' : 'Calibrate'}
                 </button>
+              {:else if step === 'learn_word_glyphs'}
+                <button class="btn btn-run" on:click={() => runStep(step)}>Scan</button>
+                {#if st === 'done' || glyphCandidates.length > 0}
+                  <button class="btn btn-view" on:click={() => { showGlyphReviewer = !showGlyphReviewer; if (showGlyphReviewer && glyphCandidates.length === 0) loadGlyphCandidates() }}>
+                    {showGlyphReviewer ? 'Hide' : 'Review'}
+                  </button>
+                {/if}
+              {:else if step === 'run_ocr'}
+                <button class="btn btn-run" on:click={() => runStep(step)}>Run</button>
+                <button class="btn btn-sample"
+                  on:click={tasks['ocr_sample']?.status === 'running' ? undefined : runOcrSample}
+                  disabled={tasks['ocr_sample']?.status === 'running'}>
+                  {tasks['ocr_sample']?.status === 'running' ? 'Sampling…' : 'Sample OCR'}
+                </button>
+                {#if ocrSampleFrames.length > 0 || showOcrSample}
+                  <button class="btn btn-view" on:click={() => { showOcrSample = !showOcrSample; if (showOcrSample && ocrSampleFrames.length === 0) loadOcrSample() }}>
+                    {showOcrSample ? 'Hide' : 'Results'}
+                  </button>
+                {/if}
               {:else if isRunnable(step)}
                 <button class="btn btn-run" on:click={() => runStep(step)}>Run</button>
               {:else}
@@ -370,6 +495,65 @@
                   </div>
                 {/each}
               </div>
+            </div>
+          {/if}
+
+          <!-- Glyph reviewer -->
+          {#if step === 'learn_word_glyphs' && showGlyphReviewer && glyphCandidates.length > 0}
+            <div class="panel">
+              <GlyphReviewer
+                candidates={glyphCandidates}
+                onCommit={commitGlyphs}
+                onCancel={() => (showGlyphReviewer = false)}
+              />
+            </div>
+          {/if}
+
+          <!-- OCR sample results -->
+          {#if step === 'run_ocr' && showOcrSample && ocrSampleFrames.length > 0}
+            <div class="panel ocr-sample-panel">
+              <div class="sample-header">
+                <span class="sample-title">OCR Sample — {ocrSampleFrames.length} frames</span>
+                <span class="sample-legend"><span class="warn-badge">⚠</span> = suspicious line</span>
+                <button class="btn btn-sample" on:click={learnFromSample}
+                  disabled={tasks['learn_word_glyphs']?.status === 'running'}>
+                  {tasks['learn_word_glyphs']?.status === 'running' ? 'Scanning…' : 'Learn glyphs from these frames'}
+                </button>
+              </div>
+              {#each ocrSampleFrames as frame, fi}
+                {@const hasWarning = frame.warnings.length > 0}
+                <div class="sample-frame" class:sample-has-warning={hasWarning}>
+                  <div class="sample-frame-header">
+                    <span class="sample-ts">⏱ {frame.video_timestamp}</span>
+                    <span class="sample-fn">frame {frame.frame_no}</span>
+                    {#each frame.warnings as w}
+                      <span class="sample-warn-chip">{w}</span>
+                    {/each}
+                  </div>
+                  <img
+                    class="sample-crop"
+                    src={frame.frame_image_url}
+                    alt="frame {frame.frame_no} crop"
+                  />
+                  <div class="sample-lines">
+                    {#if frame.lines.length === 0}
+                      <span class="sample-empty">(no text recognized)</span>
+                    {:else}
+                      {#each frame.lines as line}
+                        <div class="sample-line" class:sample-line-warn={!line.has_timestamp && !line.is_continuation}>
+                          {#if !line.has_timestamp && !line.is_continuation}
+                            <span class="warn-badge" title="No game timestamp">⚠</span>
+                          {/if}
+                          <span class="sample-line-text">{line.text}</span>
+                        </div>
+                      {/each}
+                    {/if}
+                  </div>
+                </div>
+                {#if fi < ocrSampleFrames.length - 1}
+                  <hr class="sample-divider" />
+                {/if}
+              {/each}
             </div>
           {/if}
 
@@ -469,71 +653,193 @@
         </a>
       </div>
     {/if}
+    </div> <!-- /col-steps -->
+    </div> <!-- /main-layout -->
   {:else if !error}
     <p>Loading…</p>
   {/if}
 </div>
 
 <style>
-  .container { padding: 1.5rem; font-family: sans-serif; max-width: 900px; }
-  .back-btn { background: none; border: none; cursor: pointer; color: #2563eb; font-size: 0.9rem; margin-bottom: 0.75rem; padding: 0; }
-  h1 { margin: 0.25rem 0 1rem; word-break: break-all; }
-  .thumbnail { display: block; max-width: 100%; border-radius: 6px; margin-bottom: 1rem; border: 1px solid #e5e7eb; }
-  .tag-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; margin-bottom: 1.25rem; }
-  .tag-form label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.75rem; font-weight: 600; color: #374151; }
-  .tag-form input, .tag-form select { border: 1px solid #d1d5db; border-radius: 4px; padding: 0.25rem 0.4rem; font-size: 0.85rem; }
-  .tags-label input { width: 16rem; }
-  .notes-label input { width: 20rem; }
-  .btn-save { background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 0.3rem 0.9rem; font-size: 0.85rem; cursor: pointer; align-self: flex-end; }
-  .btn-save:disabled { opacity: 0.7; }
+  .container { padding: 1.75rem 2rem; max-width: 100%; }
 
-  .steps { display: flex; flex-direction: column; gap: 0.4rem; }
-  .step-card { border: 1px solid #e5e7eb; border-radius: 6px; padding: 0.5rem 0.75rem; }
-  .step-card.has-panel { border-color: #2563eb; }
-  .step-header { display: flex; align-items: center; gap: 0.6rem; }
-  .step-name { flex: 1; font-size: 0.9rem; font-weight: 500; }
-  .step-dur { font-size: 0.75rem; color: #6b7280; }
-  .step-actions { display: flex; gap: 0.4rem; }
+  .main-layout { display: grid; grid-template-columns: 1fr 560px; gap: 1.5rem; align-items: start; }
+  .col-frame { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }
+  .col-steps { display: flex; flex-direction: column; gap: 0; }
 
-  .btn { border: none; border-radius: 4px; padding: 0.2rem 0.6rem; font-size: 0.8rem; cursor: pointer; }
-  .btn-run    { background: #2563eb; color: #fff; }
-  .btn-cancel { background: #ef4444; color: #fff; }
-  .btn-log    { background: #e5e7eb; color: #374151; }
-  .btn-disabled { background: #e5e7eb; color: #9ca3af; cursor: default; }
+  .back-btn { background: none; border: none; cursor: pointer; color: var(--text3);
+              font-size: 0.82rem; margin-bottom: 0.75rem; padding: 0;
+              transition: color 0.15s; display: inline-flex; align-items: center; gap: 0.3rem; }
+  .back-btn:hover { color: var(--text2); }
 
-  .panel { margin-top: 0.75rem; border-top: 1px solid #e5e7eb; padding-top: 0.75rem; }
-  .panel-info { color: #6b7280; font-size: 0.85rem; margin: 0; }
-  .form-panel { display: flex; flex-direction: column; gap: 0.5rem; }
-  .form-title { font-weight: 600; font-size: 0.85rem; margin: 0; }
-  .radio-row { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
-  .count { color: #6b7280; }
+  h1 { margin: 0 0 1.25rem; font-size: 1.3rem; font-weight: 700; word-break: break-all;
+       color: var(--text); letter-spacing: -0.01em; }
 
-  .entity-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.85rem; padding: 0.2rem 0; border-bottom: 1px solid #f3f4f6; }
-  .entity-name { flex: 0 0 12rem; font-weight: 500; }
-  .corrected-input { border: 1px solid #d1d5db; border-radius: 4px; padding: 0.15rem 0.35rem; font-size: 0.8rem; width: 12rem; }
+  .thumbnail { display: block; width: 100%; border-radius: 8px;
+               border: 1px solid var(--border); }
 
-  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.5rem; }
-  .form-grid label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; }
-  .form-grid input, .form-grid select { border: 1px solid #d1d5db; border-radius: 4px; padding: 0.2rem 0.4rem; font-size: 0.85rem; }
+  /* ── Tag form ─────────────────────────────────────────────────────────── */
+  .tag-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem;
+              margin-bottom: 1rem; background: var(--surface); border: 1px solid var(--border);
+              border-radius: 8px; padding: 0.9rem 1rem; }
+  .tag-form label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.72rem;
+                    font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text3); }
+  .tag-form input, .tag-form select {
+    background: var(--bg); border: 1px solid var(--border2); border-radius: 5px;
+    padding: 0.3rem 0.5rem; font-size: 0.85rem; color: var(--text);
+    transition: border-color 0.15s;
+  }
+  .tag-form input:focus, .tag-form select:focus { outline: none; border-color: var(--blue); }
+  .tag-form select option { background: var(--surface); }
+  .tag-chips-field {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem;
+    background: var(--bg); border: 1px solid var(--border2); border-radius: 5px;
+    padding: 0.25rem 0.4rem; min-width: 14rem; cursor: text;
+    transition: border-color 0.15s;
+  }
+  .tag-chips-field:focus-within { border-color: var(--blue); }
+  .tag-chip {
+    display: inline-flex; align-items: center; gap: 0.2rem;
+    background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3);
+    color: #93c5fd; border-radius: 4px; padding: 0.1rem 0.35rem;
+    font-size: 0.78rem; font-weight: 500; white-space: nowrap;
+  }
+  .tag-del {
+    background: none; border: none; color: #93c5fd; cursor: pointer;
+    font-size: 0.8rem; padding: 0; line-height: 1; opacity: 0.6;
+    transition: opacity 0.1s;
+  }
+  .tag-del:hover { opacity: 1; }
+  .tag-new-input {
+    background: none; border: none; outline: none; color: var(--text);
+    font-size: 0.85rem; min-width: 6rem; flex: 1; padding: 0.1rem 0;
+  }
+  .notes-label input { width: 18rem; }
 
-  .log-panel { margin-top: 0.25rem; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; }
-  .log-header { display: flex; align-items: center; gap: 0.75rem; background: #f3f4f6; padding: 0.4rem 0.75rem; font-size: 0.8rem; }
-  .log-status { font-weight: bold; }
-  .log-cmd { color: #6b7280; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .log-body { background: #1e1e1e; color: #d4d4d4; padding: 0.75rem; margin: 0; overflow-x: auto; font-size: 0.75rem; line-height: 1.4; max-height: 400px; overflow-y: auto; white-space: pre-wrap; }
+  .btn-save { background: var(--blue); color: #fff; border: none; border-radius: 5px;
+              padding: 0.35rem 1rem; font-size: 0.82rem; cursor: pointer; align-self: flex-end;
+              font-weight: 500; transition: background 0.15s; }
+  .btn-save:hover:not(:disabled) { background: var(--blue-d); }
+  .btn-save:disabled { opacity: 0.6; cursor: default; }
 
-  .btn-view { background: #6b7280; color: #fff; }
+  /* ── Step cards ───────────────────────────────────────────────────────── */
+  .steps { display: flex; flex-direction: column; gap: 0.35rem; }
 
-  .cal-result { display: flex; flex-direction: column; gap: 0.75rem; }
-  .cal-regions { display: flex; gap: 2rem; flex-wrap: wrap; font-size: 0.8rem; }
-  .cal-region-name { font-weight: 600; margin: 0 0 0.15rem; text-transform: capitalize; }
-  .cal-coords { margin: 0; color: #6b7280; font-family: monospace; }
+  .step-card { background: var(--surface); border: 1px solid var(--border);
+               border-left: 3px solid var(--border); border-radius: 7px;
+               padding: 0.55rem 0.85rem; transition: border-left-color 0.2s; }
+  .step-card.status-done    { border-left-color: var(--green); }
+  .step-card.status-running { border-left-color: var(--amber); }
+  .step-card.status-failed  { border-left-color: var(--red); }
+  .step-card.has-panel      { border-color: var(--border2); }
+
+  .step-header { display: flex; align-items: center; gap: 0.65rem; }
+  .step-name { flex: 1; font-size: 0.88rem; font-weight: 500; color: var(--text); }
+  .step-dur  { font-size: 0.72rem; color: var(--text3); font-variant-numeric: tabular-nums; }
+  .step-actions { display: flex; gap: 0.35rem; }
+
+  /* ── Buttons ──────────────────────────────────────────────────────────── */
+  .btn { border: none; border-radius: 5px; padding: 0.22rem 0.65rem; font-size: 0.78rem;
+         cursor: pointer; font-weight: 500; transition: background 0.15s, opacity 0.15s; }
+  .btn-run      { background: var(--blue); color: #fff; }
+  .btn-run:hover { background: var(--blue-d); }
+  .btn-cancel   { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+  .btn-cancel:hover { background: rgba(239,68,68,0.32); }
+  .btn-log      { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .btn-log:hover { background: var(--border); }
+  .btn-view     { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .btn-view:hover { background: var(--border); }
+  .btn-disabled { background: var(--surface2); color: var(--text3); border: 1px solid var(--border);
+                  cursor: default; opacity: 0.6; }
+
+  /* ── Panel (opens below step-header) ─────────────────────────────────── */
+  .panel { margin-top: 0.75rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
+  .form-panel { display: flex; flex-direction: column; gap: 0.6rem; }
+  .form-title { font-weight: 600; font-size: 0.85rem; margin: 0; color: var(--text2); }
+  .radio-row { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: var(--text2); }
+  .count { color: var(--text3); font-size: 0.8rem; }
+
+  .entity-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;
+                font-size: 0.85rem; padding: 0.3rem 0; border-bottom: 1px solid var(--border); color: var(--text2); }
+  .entity-name { flex: 0 0 12rem; font-weight: 500; color: var(--text); }
+  .corrected-input { background: var(--bg); border: 1px solid var(--border2); border-radius: 4px;
+                     padding: 0.18rem 0.4rem; font-size: 0.8rem; color: var(--text); width: 12rem; }
+  .corrected-input:focus { outline: none; border-color: var(--blue); }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 0.6rem; }
+  .form-grid label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.78rem;
+                     font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text3); }
+  .form-grid input, .form-grid select {
+    background: var(--bg); border: 1px solid var(--border2); border-radius: 5px;
+    padding: 0.28rem 0.45rem; font-size: 0.85rem; color: var(--text);
+  }
+  .form-grid input:focus, .form-grid select:focus { outline: none; border-color: var(--blue); }
+  .form-grid select option { background: var(--surface); }
+
+  /* ── Log panel ────────────────────────────────────────────────────────── */
+  .log-panel { margin-top: 0.3rem; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+  .log-header { display: flex; align-items: center; gap: 0.75rem; background: var(--surface);
+                border-bottom: 1px solid var(--border); padding: 0.45rem 0.85rem; font-size: 0.78rem; }
+  .log-status { font-weight: 700; color: var(--text2); }
+  .log-cmd { color: var(--text3); font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log-body { background: #0d1117; color: #c9d1d9; padding: 0.85rem 1rem; margin: 0;
+              overflow-x: auto; font-size: 0.74rem; line-height: 1.5; max-height: 420px;
+              overflow-y: auto; white-space: pre-wrap; font-family: 'Cascadia Code', 'Fira Mono', monospace; }
+
+  /* ── Calibration result ──────────────────────────────────────────────── */
+  .cal-result { display: flex; flex-direction: column; gap: 0.85rem; }
+  .cal-regions { display: flex; gap: 2.5rem; flex-wrap: wrap; font-size: 0.82rem; }
+  .cal-region-name { font-weight: 600; margin: 0 0 0.2rem; text-transform: capitalize; color: var(--text2); }
+  .cal-coords { margin: 0; color: var(--text3); font-family: monospace; }
   .cal-images { display: flex; gap: 1.5rem; flex-wrap: wrap; }
-  .cal-image-group { display: flex; flex-direction: column; gap: 0.3rem; }
-  .cal-label { margin: 0; font-size: 0.75rem; font-weight: 600; color: #374151; text-transform: capitalize; }
-  .cal-image-group img { max-width: 100%; border: 1px solid #e5e7eb; border-radius: 4px; display: block; }
+  .cal-image-group { display: flex; flex-direction: column; gap: 0.35rem; }
+  .cal-label { margin: 0; font-size: 0.72rem; font-weight: 600; color: var(--text3);
+               text-transform: capitalize; text-transform: uppercase; letter-spacing: 0.05em; }
+  .cal-image-group img { max-width: 100%; border: 1px solid var(--border); border-radius: 5px; display: block; }
 
-  .report-link { margin-top: 1.25rem; }
-  .report-link a { color: #2563eb; font-size: 0.9rem; }
-  .error { color: #ef4444; }
+  /* ── Sample button ───────────────────────────────────────────────────── */
+  .btn-sample { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
+  .btn-sample:hover:not(:disabled) { background: var(--border); }
+  .btn-sample:disabled { opacity: 0.55; cursor: default; }
+
+  /* ── OCR sample panel ────────────────────────────────────────────────── */
+  .ocr-sample-panel { display: flex; flex-direction: column; gap: 0.85rem; }
+
+  .sample-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.1rem; }
+  .sample-title  { font-size: 0.82rem; font-weight: 600; color: var(--text2); }
+  .sample-legend { font-size: 0.74rem; color: var(--text3); }
+
+  .sample-frame { display: flex; flex-direction: column; gap: 0.45rem; }
+
+  .sample-frame-header { display: flex; align-items: center; gap: 0.55rem; font-size: 0.76rem; }
+  .sample-ts { font-family: monospace; font-weight: 600; color: var(--text2); }
+  .sample-fn { color: var(--text3); }
+
+  .sample-warn-chip { background: rgba(245,158,11,0.18); color: var(--amber);
+                      border: 1px solid rgba(245,158,11,0.35); border-radius: 4px;
+                      padding: 0.05rem 0.4rem; font-size: 0.72rem; font-weight: 600; }
+
+  .sample-crop { display: block; width: 100%; max-height: 180px; object-fit: contain;
+                 object-position: left; border: 1px solid var(--border); border-radius: 5px;
+                 background: #000; }
+
+  .sample-lines { display: flex; flex-direction: column; gap: 0.12rem; }
+  .sample-line  { display: flex; align-items: baseline; gap: 0.35rem; font-size: 0.76rem;
+                  font-family: 'Cascadia Code', 'Fira Mono', monospace; color: var(--text2); }
+  .sample-line-warn { color: var(--amber); }
+  .sample-line-text { word-break: break-all; }
+  .sample-empty { font-size: 0.78rem; color: var(--text3); font-style: italic; }
+
+  .warn-badge { font-size: 0.75rem; }
+  .sample-divider { border: none; border-top: 1px solid var(--border); margin: 0.25rem 0; }
+
+  /* ── Report link ─────────────────────────────────────────────────────── */
+  .report-link { margin-top: 1.5rem; }
+  .report-link a { color: var(--blue); font-size: 0.88rem; text-decoration: none;
+                   padding: 0.4rem 0.85rem; border: 1px solid var(--blue);
+                   border-radius: 6px; transition: background 0.15s; display: inline-block; }
+  .report-link a:hover { background: rgba(59,130,246,0.12); }
+
+  .error { color: var(--red); font-size: 0.85rem; background: rgba(239,68,68,0.1);
+           border: 1px solid rgba(239,68,68,0.25); border-radius: 5px; padding: 0.5rem 0.75rem; }
 </style>

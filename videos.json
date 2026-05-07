@@ -10,6 +10,25 @@
         "bestiary"
       ],
       "notes": ""
+    },
+    "2026-04-29_11-33-18.mp4": {
+      "dungeon": "Iks Yapunac",
+      "party": "solo",
+      "level": 461,
+      "tags": [
+        "crypt-bile"
+      ],
+      "notes": ""
+    },
+    "2026-04-29_12-01-27.mp4": {
+      "dungeon": "Iks Yapunac",
+      "party": "solo",
+      "level": 461,
+      "tags": [
+        "crypt-bile",
+        "bounty-task"
+      ],
+      "notes": ""
     }
   }
 }
