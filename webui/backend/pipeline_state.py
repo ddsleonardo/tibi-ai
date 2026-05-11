@@ -49,6 +49,16 @@ _STEP_MARKERS: dict[str, list[str]] = {
     "battle_analysis": ["battle_analysis/summary.html"],
 }
 
+# Extra files deleted on full reset (beyond the markers themselves).
+# These are caches or accumulated state that should be wiped so the step
+# runs as if it had never been run before.
+_STEP_RESET_EXTRAS: dict[str, list[str]] = {
+    "postprocess": [
+        "entity_map.json",
+        "rejected_log.json",
+    ],
+}
+
 # Order in which steps appear in the UI.
 STEP_ORDER: list[str] = [
     "calibrate",
@@ -80,3 +90,17 @@ def step_status(video_filename: str, step: str) -> str:
 def all_step_statuses(video_filename: str) -> dict[str, str]:
     """Return {step_name: status} for every known step."""
     return {step: step_status(video_filename, step) for step in STEP_ORDER}
+
+
+def reset_step(video_filename: str, step: str) -> list[str]:
+    """Delete marker files and any extra reset files for a step."""
+    if step not in _STEP_MARKERS:
+        raise ValueError(f"unknown step: {step}")
+    out_dir = _video_output_dir(video_filename)
+    deleted: list[str] = []
+    for m in _STEP_MARKERS[step] + _STEP_RESET_EXTRAS.get(step, []):
+        p = out_dir / m
+        if p.exists():
+            p.unlink()
+            deleted.append(m)
+    return deleted

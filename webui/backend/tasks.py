@@ -183,19 +183,59 @@ async def start_task(video: str, step: str, extra_args: list[str] | None = None)
 
 
 async def _pump_output(task: Task) -> None:
+    """Read stdout, handling \\r (carriage-return) progress lines.
+
+    \\r overwrites the last log entry in place; \\n appends a new one.
+    This way progress bars that rewrite the same terminal line are shown
+    as a single updating entry rather than a flood of duplicate lines.
+    """
     assert task.process is not None
     proc = task.process
     assert proc.stdout is not None
+    cur = ""        # text accumulated since last separator
+    cr_mode = False # True when the last separator was \\r (overwrite mode)
     try:
         while True:
-            chunk = await proc.stdout.readline()
-            if not chunk:
+            data = await proc.stdout.read(512)
+            if not data:
                 break
-            line = chunk.decode("utf-8", errors="replace").rstrip("\n")
-            task.log_lines.append(line)
-            task.line_event.set()
-            task.line_event.clear()
+            changed = False
+            for ch in data.decode("utf-8", errors="replace"):
+                if ch == "\r":
+                    if cur:
+                        if cr_mode and task.log_lines:
+                            task.log_lines[-1] = cur
+                        else:
+                            task.log_lines.append(cur)
+                        cur = ""
+                        changed = True
+                    cr_mode = True
+                elif ch == "\n":
+                    if cr_mode and task.log_lines:
+                        task.log_lines[-1] = cur
+                    else:
+                        task.log_lines.append(cur)
+                    cur = ""
+                    cr_mode = False
+                    changed = True
+                else:
+                    cur += ch
+            # Keep the live progress line current between \\r separators
+            if cr_mode and cur:
+                if task.log_lines:
+                    task.log_lines[-1] = cur
+                else:
+                    task.log_lines.append(cur)
+                changed = True
+            if changed:
+                task.line_event.set()
+                task.line_event.clear()
     finally:
+        if cur:
+            if cr_mode and task.log_lines:
+                task.log_lines[-1] = cur
+            else:
+                task.log_lines.append(cur)
         await proc.wait()
         task.returncode = proc.returncode
         task.ended_at = time.time()
