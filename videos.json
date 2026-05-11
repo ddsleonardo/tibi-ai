@@ -29,6 +29,16 @@
         "bounty-task"
       ],
       "notes": ""
+    },
+    "2026-05-10_22-53-50.mp4": {
+      "dungeon": "Crumbling Caverns",
+      "party": "solo",
+      "level": 466,
+      "tags": [
+        "crypt bile",
+        "gut charm"
+      ],
+      "notes": ""
     }
   }
 }

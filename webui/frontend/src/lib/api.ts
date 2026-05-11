@@ -42,6 +42,19 @@ export interface OcrSampleFrame {
   warnings: string[]
 }
 
+export interface BuildConfig {
+  vocation: string
+  level: number | null
+  skill: number | null
+  magic_level: number | null
+  weapon: string
+  crit_chance: number
+  crit_damage: number
+  perks: string[]
+  bounty_bonus: number
+  prey_bonus: number
+}
+
 export interface WebUiInputNeeded {
   WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'modifiers' | 'summons'
   candidates?: [string, number][]          // player_pick
@@ -72,6 +85,8 @@ export const api = {
     request<VideoRecord>(`/videos/${encodeURIComponent(name)}/tags`, json('PUT', patch)),
   runStep: (name: string, step: string) =>
     request<{ task_id: string; status: string }>(`/videos/${encodeURIComponent(name)}/run/${step}`, { method: 'POST' }),
+  resetStep: (name: string, step: string) =>
+    request<{ deleted: string[] }>(`/videos/${encodeURIComponent(name)}/reset/${step}`, { method: 'POST' }),
   task: (id: string) => request<TaskSnapshot>(`/tasks/${id}`),
   allTasks: () => request<TaskSnapshot[]>('/tasks'),
   cancelTask: (id: string) =>
@@ -101,6 +116,10 @@ export const api = {
   summons: (name: string) => request<string[]>(`/videos/${encodeURIComponent(name)}/summons`),
   putSummons: (name: string, summons: string[]) =>
     request<string[]>(`/videos/${encodeURIComponent(name)}/summons`, json('PUT', { summons })),
+
+  build: (name: string) => request<BuildConfig>(`/videos/${encodeURIComponent(name)}/build`),
+  putBuild: (name: string, body: BuildConfig) =>
+    request<BuildConfig>(`/videos/${encodeURIComponent(name)}/build`, json('PUT', body)),
 
   wordGlyphsCandidates: (name: string) =>
     request<{ phrase: string; image_url: string }[]>(

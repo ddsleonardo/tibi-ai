@@ -108,6 +108,17 @@ async def run_step(name: str, step: str) -> dict:
     return {"task_id": task.task_id, "status": task.status}
 
 
+@app.post("/api/videos/{name}/reset/{step}")
+async def reset_step(name: str, step: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    try:
+        deleted = pipeline_state.reset_step(name, step)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"deleted": deleted}
+
+
 @app.get("/api/tasks")
 def list_tasks(video: str | None = None) -> list[dict]:
     return tasks.list_tasks(video)
@@ -257,6 +268,38 @@ def _read_json(path: Path) -> dict | list:
 def _write_json(path: Path, data: dict | list) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+# Character build
+
+class BuildBody(BaseModel):
+    vocation: str = "knight"
+    level: int | None = None
+    skill: int | None = None
+    magic_level: int | None = None
+    weapon: str = ""
+    crit_chance: float = 10.0
+    crit_damage: float = 50.0
+    perks: list[str] = []
+    bounty_bonus: float = 0.0
+    prey_bonus: float = 0.0
+
+
+@app.get("/api/videos/{name}/build")
+def get_build(name: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return _read_json(_output_dir(name) / "build.json")  # type: ignore[return-value]
+
+
+@app.put("/api/videos/{name}/build")
+def put_build(name: str, body: BuildBody) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "build.json"
+    data = body.model_dump()
+    _write_json(path, data)
+    return data
 
 
 # Entity map (postprocess)

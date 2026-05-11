@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type Region, type OcrSampleFrame } from '../lib/api'
+  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame } from '../lib/api'
+  import BuildPanel from '../lib/BuildPanel.svelte'
   import StatusBadge from '../lib/StatusBadge.svelte'
-  import CalibrationCanvas from '../lib/CalibrationCanvas.svelte'
   import GlyphReviewer from '../lib/GlyphReviewer.svelte'
 
   export let name: string
@@ -15,12 +15,8 @@
   let error = ''
   let timer: ReturnType<typeof setInterval>
 
-  // Inline calibration canvas
-  let showCalibrationCanvas = false
-  let calDetecting = false
-  let calFrameW = 0
-  let calFrameH = 0
-  let calRegions: { local_chat: Region; server_log: Region } | null = null
+  // Calibration
+  let calOpening = false
 
   // Calibration result viewer
   let showCalibrationResult = false
@@ -78,32 +74,21 @@
     try { calibrationData = await api.calibration(name) } catch {}
   }
 
-  async function openCalibrationCanvas() {
-    calDetecting = true
+  async function openCalibration() {
+    calOpening = true
     error = ''
     try {
-      const det = await api.calibrateDetect(name)
-      calFrameW   = det.frame_w
-      calFrameH   = det.frame_h
-      calRegions  = { local_chat: det.regions.local_chat, server_log: det.regions.server_log }
-      showCalibrationCanvas = true
+      await api.runStep(name, 'calibrate')
+      // Poll until calibrate.py's HTTP server is up, then open the UI in a new tab
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 500))
+        const { ready } = await api.calibrateReady()
+        if (ready) { window.open('/api/calibrate/ui', '_blank'); break }
+      }
     } catch (e: unknown) {
       error = String(e)
     } finally {
-      calDetecting = false
-    }
-  }
-
-  async function confirmCalibration(local_chat: Region, server_log: Region) {
-    showCalibrationCanvas = false
-    error = ''
-    try {
-      const { task_id } = await api.calibrateConfirm(name, local_chat, server_log)
-      const task = await api.task(task_id)
-      tasks = { ...tasks, calibrate: task }
-      activeLog = 'calibrate'
-    } catch (e: unknown) {
-      error = String(e)
+      calOpening = false
     }
   }
 
@@ -256,6 +241,18 @@
       const { task_id } = await api.runStep(name, step)
       const task = await api.task(task_id)
       tasks = { ...tasks, [step]: task }
+      checkSentinel(step, task)
+    } catch (e: unknown) {
+      error = String(e)
+    }
+  }
+
+  async function resetAndRun(step: string) {
+    error = ''
+    try {
+      await api.resetStep(name, step)
+      await load()
+      await runStep(step)
     } catch (e: unknown) {
       error = String(e)
     }
@@ -403,7 +400,7 @@
         {@const pending = pendingInput[step]}
 
         <div class="step-card"
-             class:has-panel={pending || (step === 'calibrate' && showCalibrationCanvas) || (step === 'learn_word_glyphs' && showGlyphReviewer) || (step === 'run_ocr' && showOcrSample)}
+             class:has-panel={pending || (step === 'learn_word_glyphs' && showGlyphReviewer) || (step === 'run_ocr' && showOcrSample)}
              class:status-done={st === 'done'}
              class:status-running={st === 'running'}
              class:status-failed={st === 'failed'}>
@@ -417,18 +414,22 @@
               {#if st === 'running'}
                 <button class="btn btn-cancel" on:click={() => cancel(step)}>Cancel</button>
               {:else if step === 'calibrate'}
-                <button class="btn btn-run" on:click={openCalibrationCanvas} disabled={calDetecting}>
-                  {calDetecting ? 'Loading…' : 'Calibrate'}
+                <button class="btn btn-run" on:click={openCalibration} disabled={calOpening}>
+                  {calOpening ? 'Starting…' : st === 'done' ? 'Re-calibrate' : 'Calibrate'}
                 </button>
               {:else if step === 'learn_word_glyphs'}
-                <button class="btn btn-run" on:click={() => runStep(step)}>Scan</button>
+                <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                  {st === 'done' ? 'Re-scan' : 'Scan'}
+                </button>
                 {#if st === 'done' || glyphCandidates.length > 0}
                   <button class="btn btn-view" on:click={() => { showGlyphReviewer = !showGlyphReviewer; if (showGlyphReviewer && glyphCandidates.length === 0) loadGlyphCandidates() }}>
                     {showGlyphReviewer ? 'Hide' : 'Review'}
                   </button>
                 {/if}
               {:else if step === 'run_ocr'}
-                <button class="btn btn-run" on:click={() => runStep(step)}>Run</button>
+                <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                  {st === 'done' ? 'Re-run' : 'Run'}
+                </button>
                 <button class="btn btn-sample"
                   on:click={tasks['ocr_sample']?.status === 'running' ? undefined : runOcrSample}
                   disabled={tasks['ocr_sample']?.status === 'running'}>
@@ -440,7 +441,9 @@
                   </button>
                 {/if}
               {:else if isRunnable(step)}
-                <button class="btn btn-run" on:click={() => runStep(step)}>Run</button>
+                <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                  {st === 'done' ? 'Re-run' : 'Run'}
+                </button>
               {:else}
                 <button class="btn btn-disabled" disabled title="Not yet supported">Run</button>
               {/if}
@@ -456,20 +459,6 @@
               {/if}
             </div>
           </div>
-
-          <!-- Inline calibration canvas -->
-          {#if step === 'calibrate' && showCalibrationCanvas && calRegions}
-            <div class="panel">
-              <CalibrationCanvas
-                videoName={name}
-                frameW={calFrameW}
-                frameH={calFrameH}
-                initialRegions={calRegions}
-                onConfirm={confirmCalibration}
-                onCancel={() => { showCalibrationCanvas = false }}
-              />
-            </div>
-          {/if}
 
           <!-- Calibration result viewer -->
           {#if step === 'calibrate' && showCalibrationResult}
@@ -655,6 +644,11 @@
     {/if}
     </div> <!-- /col-steps -->
     </div> <!-- /main-layout -->
+
+    <div class="build-section">
+      <BuildPanel {name} />
+    </div>
+
   {:else if !error}
     <p>Loading…</p>
   {/if}
@@ -664,6 +658,7 @@
   .container { padding: 1.75rem 2rem; max-width: 100%; }
 
   .main-layout { display: grid; grid-template-columns: 1fr 560px; gap: 1.5rem; align-items: start; }
+  .build-section { margin-top: 1.5rem; }
   .col-frame { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }
   .col-steps { display: flex; flex-direction: column; gap: 0; }
 
@@ -743,6 +738,8 @@
          cursor: pointer; font-weight: 500; transition: background 0.15s, opacity 0.15s; }
   .btn-run      { background: var(--blue); color: #fff; }
   .btn-run:hover { background: var(--blue-d); }
+  .btn-rerun    { background: transparent; color: var(--text2); border: 1px solid var(--border2); }
+  .btn-rerun:hover { background: var(--surface2); color: var(--text); }
   .btn-cancel   { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
   .btn-cancel:hover { background: rgba(239,68,68,0.32); }
   .btn-log      { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
@@ -819,8 +816,8 @@
                       border: 1px solid rgba(245,158,11,0.35); border-radius: 4px;
                       padding: 0.05rem 0.4rem; font-size: 0.72rem; font-weight: 600; }
 
-  .sample-crop { display: block; width: 100%; max-height: 180px; object-fit: contain;
-                 object-position: left; border: 1px solid var(--border); border-radius: 5px;
+  .sample-crop { display: block; width: 100%; height: auto;
+                 border: 1px solid var(--border); border-radius: 5px;
                  background: #000; }
 
   .sample-lines { display: flex; flex-direction: column; gap: 0.12rem; }
