@@ -328,7 +328,7 @@ def _fmt_modifiers(mods: dict) -> str:
         f"  crit_damage:     {_pct(mods['crit_damage'])}",
         f"  crit_chance:     {_pct(mods['crit_chance'])}",
         f"  bounty_talisman: {_pct(mods['bounty_talisman']) if mods.get('bounty_talisman') else '(not set)'}",
-        f"  prey_damage:     {_pct(mods['prey_damage'])}",
+        f"  prey_damage:     {_pct(mods['prey_damage']) if mods.get('prey_damage') else '(not set)'}",
     ]
     r = mods.get("refined", {})
     def _fmt_elem(d: dict) -> str:

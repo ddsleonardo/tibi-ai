@@ -362,7 +362,8 @@ def put_modifiers(name: str, body: ModifiersUpdate) -> dict:
         raise HTTPException(status_code=400, detail=f"invalid weapon_element: {body.weapon_element!r}")
     path = _output_dir(name) / "modifiers.json"
     existing: dict = _read_json(path)  # type: ignore[assignment]
-    updates = {k: v for k, v in body.model_dump().items() if v is not None}
+    _key_map = {"bounty": "bounty_talisman", "prey": "prey_damage"}
+    updates = {_key_map.get(k, k): v for k, v in body.model_dump().items() if v is not None}
     if "weapon_element" in updates:
         updates["weapon_element"] = updates["weapon_element"].upper()
     existing.update(updates)

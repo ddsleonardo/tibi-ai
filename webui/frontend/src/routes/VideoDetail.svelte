@@ -37,6 +37,12 @@
   let glyphBlacklisted: string[] = []
   let glyphFilterLoaded = false
 
+  // Modifiers panel (damage_summary)
+  let showModifiers = false
+  let modifiersSaving = false
+  let modifiersSaved = false
+  let modifiersPanel = { weapon_element: '', crit_damage: '', crit_chance: '', bounty: '', prey: '' }
+
   async function loadGlyphCandidates() {
     try {
       glyphCandidates = await api.wordGlyphsCandidates(name)
@@ -66,6 +72,43 @@
       glyphBlacklisted = r.blacklisted
       glyphFilterLoaded = true
     } catch {}
+  }
+
+  async function loadAndShowModifiers() {
+    try {
+      const m = await api.modifiers(name)
+      const pct = (v: unknown) => v != null ? String(((v as number) - 1) * 100) : ''
+      modifiersPanel = {
+        weapon_element: (m.weapon_element as string) || '',
+        crit_damage:    pct(m.crit_damage),
+        crit_chance:    pct(m.crit_chance),
+        bounty:         pct(m.bounty_talisman),
+        prey:           pct(m.prey_damage),
+      }
+    } catch {}
+    showModifiers = true
+  }
+
+  async function saveModifiersPanel(andRerun = false) {
+    modifiersSaving = true
+    error = ''
+    try {
+      const body: Record<string, unknown> = {}
+      if (modifiersPanel.weapon_element) body.weapon_element = modifiersPanel.weapon_element
+      if (modifiersPanel.crit_damage !== '') body.crit_damage = parseFloat(modifiersPanel.crit_damage) / 100 + 1
+      if (modifiersPanel.crit_chance !== '')  body.crit_chance  = parseFloat(modifiersPanel.crit_chance) / 100 + 1
+      if (modifiersPanel.bounty !== '')       body.bounty        = parseFloat(modifiersPanel.bounty) / 100 + 1
+      if (modifiersPanel.prey !== '')         body.prey          = parseFloat(modifiersPanel.prey) / 100 + 1
+      await api.putModifiers(name, body)
+      if (andRerun) {
+        showModifiers = false
+        await resetAndRun('damage_summary')
+      } else {
+        modifiersSaved = true
+        setTimeout(() => { modifiersSaved = false }, 2000)
+      }
+    } catch (e: unknown) { error = String(e) }
+    finally { modifiersSaving = false }
   }
 
   async function runOcrSample() {
@@ -421,7 +464,7 @@
         {@const pending = pendingInput[step]}
 
         <div class="step-card"
-             class:has-panel={pending || (step === 'learn_word_glyphs' && showGlyphReviewer) || (step === 'run_ocr' && (showOcrSample || showGlyphFilter))}
+             class:has-panel={pending || (step === 'learn_word_glyphs' && showGlyphReviewer) || (step === 'run_ocr' && (showOcrSample || showGlyphFilter)) || (step === 'damage_summary' && showModifiers)}
              class:status-done={st === 'done'}
              class:status-running={st === 'running'}
              class:status-failed={st === 'failed'}>
@@ -469,6 +512,13 @@
                     {/if}
                   </button>
                 {/if}
+              {:else if step === 'damage_summary'}
+                <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                  {st === 'done' ? 'Re-run' : 'Run'}
+                </button>
+                <button class="btn btn-view" on:click={() => showModifiers ? (showModifiers = false) : loadAndShowModifiers()}>
+                  {showModifiers ? 'Hide modifiers' : 'Modifiers'}
+                </button>
               {:else if isRunnable(step)}
                 <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
                   {st === 'done' ? 'Re-run' : 'Run'}
@@ -584,6 +634,39 @@
                   <hr class="sample-divider" />
                 {/if}
               {/each}
+            </div>
+          {/if}
+
+          <!-- Modifiers panel -->
+          {#if step === 'damage_summary' && showModifiers}
+            <div class="panel form-panel">
+              <p class="form-title">Damage modifiers</p>
+              <div class="form-grid">
+                <label>Weapon element
+                  <select bind:value={modifiersPanel.weapon_element}>
+                    <option value="">None</option>
+                    <option value="D">Death</option>
+                    <option value="H">Holy</option>
+                    <option value="F">Fire</option>
+                    <option value="I">Ice</option>
+                    <option value="P">Physical</option>
+                    <option value="N">Energy</option>
+                    <option value="E">Earth</option>
+                  </select>
+                </label>
+                <label>Crit damage bonus %<input type="number" step="0.1" bind:value={modifiersPanel.crit_damage} placeholder="e.g. 50" /></label>
+                <label>Crit chance bonus %<input type="number" step="0.1" bind:value={modifiersPanel.crit_chance} placeholder="e.g. 10" /></label>
+                <label>Bounty talisman %<input type="number" step="0.1" bind:value={modifiersPanel.bounty} placeholder="e.g. 0" /></label>
+                <label>Prey damage %<input type="number" step="0.1" bind:value={modifiersPanel.prey} placeholder="e.g. 25" /></label>
+              </div>
+              <div class="mods-actions">
+                <button class="btn btn-view" on:click={() => saveModifiersPanel(false)} disabled={modifiersSaving}>
+                  {modifiersSaved ? '✓ Saved' : modifiersSaving ? 'Saving…' : 'Save'}
+                </button>
+                <button class="btn btn-run" on:click={() => saveModifiersPanel(true)} disabled={modifiersSaving}>
+                  Save &amp; Re-run
+                </button>
+              </div>
             </div>
           {/if}
 
@@ -876,6 +959,8 @@
 
   .warn-badge { font-size: 0.75rem; }
   .sample-divider { border: none; border-top: 1px solid var(--border); margin: 0.25rem 0; }
+
+  .mods-actions { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
 
   /* ── Report link ─────────────────────────────────────────────────────── */
   .report-link { margin-top: 1.5rem; }
