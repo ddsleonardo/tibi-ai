@@ -111,6 +111,10 @@ WORD_TIE_MARGIN = 0.005
 # score at or above this value for the run to be considered a candidate glyph.
 PERFECT_SCORE_THRESHOLD = 0.9999
 
+# Threshold used in the wide-net glyph discovery scan (ocr_sample.py).
+# Lower than WORD_MATCH_THRESHOLD so marginal matches are flagged for review.
+WORD_DISCOVERY_THRESHOLD = 0.90
+
 
 # ===========================================================================
 # Glyph loading
@@ -182,14 +186,52 @@ def _load_phrase_glyphs(meta_path: Path) -> list[tuple[str, np.ndarray, int, int
     return result
 
 
-def load_word_glyphs(meta_path: Path = WORDS_META) -> list[tuple[str, np.ndarray, int, int]]:
-    """Load word/phrase glyphs from words.json."""
-    return _load_phrase_glyphs(meta_path)
+def load_word_glyphs(
+    meta_path: Path = WORDS_META,
+    blacklist: set[str] | None = None,
+) -> list[tuple[str, np.ndarray, int, int]]:
+    """Load word/phrase glyphs from words.json, excluding any phrase in `blacklist`."""
+    glyphs = _load_phrase_glyphs(meta_path)
+    if not blacklist:
+        return glyphs
+    return [g for g in glyphs if g[0] not in blacklist]
 
 
 def load_spell_glyphs(meta_path: Path = SPELLS_META) -> list[tuple[str, np.ndarray, int, int]]:
     """Load spell-name glyphs from spells.json."""
     return _load_phrase_glyphs(meta_path)
+
+
+def scan_word_glyph_matches(
+    line_strips: list[np.ndarray],
+    word_glyphs: list[tuple[str, np.ndarray, int, int]],
+    threshold: float = WORD_DISCOVERY_THRESHOLD,
+) -> list[tuple[str, float]]:
+    """Return (phrase, best_score) pairs for glyphs that match >= threshold in any strip.
+
+    Sorted by best_score descending so the most confidently-matched glyphs come
+    first — useful for ranking candidates in the UI.
+
+    Pass the full (unfiltered) word_glyphs list so already-blacklisted phrases
+    remain visible in the UI for potential un-blacklisting.
+
+    line_strips: uint8 binarized line crops (GLYPH_HEIGHT tall), same arrays
+                 that go into ocr_line() — no re-binarization needed.
+    """
+    best_scores: dict[str, float] = {}
+    for phrase, padded, _lp, _rp in word_glyphs:
+        _ph, pw = padded.shape
+        phrase_best = 0.0
+        for strip in line_strips:
+            if strip.shape[1] < pw:
+                continue
+            line_f = strip.astype(np.float32) / 255.0
+            scores = cv2.matchTemplate(line_f, padded, cv2.TM_CCOEFF_NORMED)[0]
+            if scores.size > 0:
+                phrase_best = max(phrase_best, float(scores.max()))
+        if phrase_best >= threshold:
+            best_scores[phrase] = phrase_best
+    return sorted(best_scores.items(), key=lambda kv: -kv[1])
 
 
 def prepare_glyphs(glyph_meta: Path = GLYPH_META,

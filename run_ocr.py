@@ -192,10 +192,16 @@ def run_ocr(
     video_name = Path(video_path).stem
     output_dir = Path("output") / video_name
 
+    # Load per-video glyph blacklist (if any).
+    blacklist_path = output_dir / "_word_glyphs" / "blacklist.json"
+    blacklist: set[str] = set(json.load(open(blacklist_path))) if blacklist_path.exists() else set()
+
     # Load glyphs once — shared across all regions.
     print("Loading glyphs...")
     glyphs      = ocr_mod.prepare_glyphs()
-    word_glyphs = ocr_mod.load_word_glyphs()
+    word_glyphs = ocr_mod.load_word_glyphs(blacklist=blacklist or None)
+    if blacklist:
+        print(f"  Blacklisting {len(blacklist)} word glyph(s): {sorted(blacklist)}")
     print(f"  {len(glyphs)} character glyphs, {len(word_glyphs)} word glyphs")
 
     n_workers = workers or cpu_count()

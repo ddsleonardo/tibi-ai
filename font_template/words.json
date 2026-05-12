@@ -1602,5 +1602,149 @@
     "source": "sample_002844.png",
     "left_pad": 1,
     "right_pad": 1
+  },
+  "dragonbreath": {
+    "file": "words/dragonbreath.png",
+    "width": 88,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "fragments": {
+    "file": "words/fragments.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "enchanted": {
+    "file": "words/enchanted.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "amethysts": {
+    "file": "words/amethysts.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "wyrmling": {
+    "file": "words/wyrmling.png",
+    "width": 59,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "fragment": {
+    "file": "words/fragment.png",
+    "width": 61,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "amethyst": {
+    "file": "words/amethyst.png",
+    "width": 61,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "cinder": {
+    "file": "words/cinder.png",
+    "width": 41,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "rubies": {
+    "file": "words/rubies.png",
+    "width": 40,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "turnip": {
+    "file": "words/turnip.png",
+    "width": 39,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "violet": {
+    "file": "words/violet.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "quartz": {
+    "file": "words/quartz.png",
+    "width": 41,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "shell": {
+    "file": "words/shell.png",
+    "width": 30,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "drake": {
+    "file": "words/drake.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "ruby": {
+    "file": "words/ruby.png",
+    "width": 29,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "book": {
+    "file": "words/book.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }

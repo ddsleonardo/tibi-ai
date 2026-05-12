@@ -55,9 +55,14 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
 
     rx, ry, rw, rh = region["x"], region["y"], region["w"], region["h"]
 
+    # Load per-video glyph blacklist (may not exist on first run).
+    blacklist_path = Path("output") / stem / "_word_glyphs" / "blacklist.json"
+    blacklist: set[str] = set(json.load(open(blacklist_path))) if blacklist_path.exists() else set()
+
     # Load OCR assets.
-    glyphs = ocr_mod.prepare_glyphs()
-    word_glyphs = ocr_mod.load_word_glyphs()
+    glyphs          = ocr_mod.prepare_glyphs()
+    word_glyphs     = ocr_mod.load_word_glyphs(blacklist=blacklist)  # filtered — used for OCR
+    all_word_glyphs = ocr_mod.load_word_glyphs()                     # unfiltered — used for discovery scan
 
     # Load per-video background template (same path as learn_word_glyphs uses).
     bg_path = Path("output") / stem / "_calibration" / f"bg_{region_name}.png"
@@ -81,6 +86,7 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
     else:
         indices = [margin + int(i * usable / (n_frames - 1)) for i in range(n_frames)]
 
+    all_line_strips: list = []
     results = []
     for i, frame_no in enumerate(indices):
         cap.set(cv2.CAP_PROP_POS_FRAMES, frame_no)
@@ -103,6 +109,7 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
         line_data = []
         for line_y in linemap.line_ys:
             line_strip = bw[line_y : line_y + ocr_mod.GLYPH_HEIGHT, :]
+            all_line_strips.append(line_strip)
             text, _first_x = ocr_mod.ocr_line(line_strip, glyphs, word_glyphs)
             if not text.strip():
                 continue
@@ -136,6 +143,16 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
 
     with open(out_dir / "results.json", "w") as f:
         json.dump(results, f, indent=2)
+
+    # Discovery scan: find all word glyphs that match at >= WORD_DISCOVERY_THRESHOLD.
+    # Uses the FULL unfiltered set so blacklisted phrases remain visible for review.
+    print("Scanning word glyphs at discovery threshold...", flush=True)
+    matched = ocr_mod.scan_word_glyph_matches(all_line_strips, all_word_glyphs)
+    matched_data = [{"phrase": phrase, "score": round(score, 4)} for phrase, score in matched]
+    with open(out_dir / "matched_glyphs.json", "w") as f:
+        json.dump(matched_data, f, indent=2)
+    print(f"  {len(matched_data)} word glyph(s) matched at "
+          f">= {ocr_mod.WORD_DISCOVERY_THRESHOLD}", flush=True)
 
     print(json.dumps({"OCR_SAMPLE_DONE": True, "count": len(results)}), flush=True)
 
