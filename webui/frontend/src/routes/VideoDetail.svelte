@@ -423,6 +423,21 @@
   {#if video}
     <div class="main-layout">
 
+    <!-- ── Frame column ───────────────────────────────────────────────────── -->
+    <div class="panel-col col-frame" class:is-collapsed={!colFrameOpen}>
+      <button class="col-header" on:click={() => colFrameOpen = !colFrameOpen}>
+        <span class="col-title">Frame</span>
+        <span class="col-chevron">{colFrameOpen ? '◀' : '▶'}</span>
+      </button>
+      {#if colFrameOpen}
+        <img
+          class="thumbnail"
+          src="/api/videos/{encodeURIComponent(name)}/thumbnail"
+          alt="mid-video frame"
+        />
+      {/if}
+    </div> <!-- /col-frame -->
+
     <!-- ── Pipeline steps column ─────────────────────────────────────────── -->
     <div class="panel-col col-steps" class:is-collapsed={!colStepsOpen}>
       <button class="col-header" on:click={() => colStepsOpen = !colStepsOpen}>
@@ -773,21 +788,6 @@
     {/if}
       {/if} <!-- /colStepsOpen -->
     </div> <!-- /col-steps -->
-
-    <!-- ── Frame column ───────────────────────────────────────────────────── -->
-    <div class="panel-col col-frame" class:is-collapsed={!colFrameOpen}>
-      <button class="col-header" on:click={() => colFrameOpen = !colFrameOpen}>
-        <span class="col-title">Frame</span>
-        <span class="col-chevron">{colFrameOpen ? '◀' : '▶'}</span>
-      </button>
-      {#if colFrameOpen}
-        <img
-          class="thumbnail"
-          src="/api/videos/{encodeURIComponent(name)}/thumbnail"
-          alt="mid-video frame"
-        />
-      {/if}
-    </div> <!-- /col-frame -->
 
     <!-- ── Build & proficiency column ────────────────────────────────────── -->
     <div class="panel-col col-build" class:is-collapsed={!colBuildOpen}>
