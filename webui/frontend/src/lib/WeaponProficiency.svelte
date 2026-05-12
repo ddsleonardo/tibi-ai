@@ -1,15 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type WeaponEntry, type ProficiencyPerk } from './api'
+  import { api, type WeaponEntry } from './api'
 
-  // The gold border frame is the same for every perk
+  const BG_URL     = 'https://static.wikia.nocookie.net/tibia/images/8/81/Npcs_Window_Back.png/revision/latest?cb=20100301155929&path-prefix=en'
   const BORDER_URL = 'https://static.wikia.nocookie.net/tibia/images/2/25/Weapon_Proficiency_Border_Active.png/revision/latest?cb=20250625211543&path-prefix=en'
 
   let weapons: WeaponEntry[] = []
-  let query = ''
+  let query    = ''
   let selected: WeaponEntry | null = null
-  let open = false
-  let loading = true
+  let open     = false
+  let loading  = true
 
   $: filtered = query.trim()
     ? weapons.filter(w => w.name.toLowerCase().includes(query.toLowerCase()))
@@ -25,25 +25,13 @@
     }
   })
 
-  function pick(w: WeaponEntry) {
-    selected = w
-    query = w.name
-    open = false
-  }
-
-  function clear() {
-    selected = null
-    query = ''
-    open = false
-  }
-
-  function onInput() {
-    open = true
-    if (selected && query !== selected.name) selected = null
-  }
+  function pick(w: WeaponEntry) { selected = w; query = w.name; open = false }
+  function clear() { selected = null; query = ''; open = false }
+  function onInput() { open = true; if (selected && query !== selected.name) selected = null }
 </script>
 
 <div class="wp-root">
+  <!-- Search bar -->
   <div class="wp-header">
     <span class="wp-title">Weapon Proficiency</span>
     <div class="wp-search-wrap">
@@ -63,9 +51,7 @@
       {#if open && filtered.length > 0}
         <ul class="wp-dropdown">
           {#each filtered.slice(0, 50) as w}
-            <li>
-              <button class="wp-option" on:click={() => pick(w)}>{w.name}</button>
-            </li>
+            <li><button class="wp-option" on:click={() => pick(w)}>{w.name}</button></li>
           {/each}
           {#if filtered.length > 50}
             <li class="wp-more">{filtered.length - 50} more — type to narrow</li>
@@ -76,42 +62,57 @@
   </div>
 
   {#if selected}
-    <div class="wp-table-wrap">
-      <div class="wp-tier-headers">
+  <!--
+    Layout mirrors tibia.fandom.com/wiki/Crypt_Splitter exactly.
+    CSS class names and rules are taken from MediaWiki:Common.css on the wiki.
+  -->
+  <div class="prof bevel" style="background-image: url('{BG_URL}')">
+    <!-- Tier numbers row (1–7) -->
+    <table class="prof-num-table">
+      <tbody><tr>
         {#each selected.proficiency as _, i}
-          <div class="wp-tier-label">Tier {i + 1}</div>
+          <td class="bevel">{i + 1}</td>
         {/each}
-      </div>
-      <div class="wp-table" style="--cols: {selected.proficiency.length}">
+      </tr></tbody>
+    </table>
+    <!-- Perk columns -->
+    <table class="prof-table">
+      <tbody><tr>
         {#each selected.proficiency as tier}
-          <div class="wp-tier-col">
-            {#each tier as perk}
-              <div class="wp-perk">
-                <div class="wp-icon-wrap" title={perk.title}>
-                  {#if perk.img}
-                    <img class="wp-icon-border" src={BORDER_URL} alt="" aria-hidden="true" />
-                    <img class="wp-icon-main" src={perk.img} alt={perk.title} />
-                  {/if}
-                  {#if perk.small_img}
-                    <img class="wp-icon-small" src={perk.small_img} alt="" aria-hidden="true" />
-                  {/if}
+          <td>
+            <div class="prof-block bevel">
+              {#each tier as perk}
+                <div>
+                  <div class="prof-icon" title={perk.title}>
+                    <!--
+                      Three child divs match the wiki's nth-child CSS:
+                        1st: small perk-type badge (Skillwheel sprite) — top-right
+                        2nd: gold border frame
+                        3rd: main ability icon (.img32 offset 3px; .img38 fills frame)
+                    -->
+                    <div>{#if perk.small_img}<img src={perk.small_img} alt="" aria-hidden="true" />{/if}</div>
+                    <div><img src={BORDER_URL} alt="" aria-hidden="true" /></div>
+                    <div class={perk.img.includes('width/38') ? 'img38' : 'img32'}>
+                      {#if perk.img}<img src={perk.img} alt={perk.title} />{/if}
+                    </div>
+                  </div>
+                  <div class="prof-text bevel">{perk.text}</div>
                 </div>
-                <div class="wp-perk-text">{perk.text}</div>
-              </div>
-            {/each}
-          </div>
+              {/each}
+            </div>
+          </td>
         {/each}
-      </div>
-    </div>
+      </tr></tbody>
+    </table>
+  </div>
   {:else if !loading}
     <p class="wp-hint">Search for a weapon to see its proficiency table.</p>
   {/if}
 </div>
 
 <style>
-  .wp-root { display: flex; flex-direction: column; gap: 0.75rem; }
-
-  /* ── Header ──────────────────────────────────────────────────────────────── */
+  /* ── Search bar ─────────────────────────────────────────────────────────── */
+  .wp-root   { display: flex; flex-direction: column; gap: 0.75rem; }
   .wp-header { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
   .wp-title  { font-size: 0.82rem; font-weight: 600; color: var(--text2); white-space: nowrap; }
 
@@ -121,7 +122,7 @@
     color: var(--text); font-size: 0.82rem; padding: 0.25rem 1.8rem 0.25rem 0.55rem;
     width: 16rem; transition: border-color 0.15s;
   }
-  .wp-search:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+  .wp-search:focus    { outline: 2px solid var(--blue); outline-offset: -1px; }
   .wp-search:disabled { opacity: 0.5; }
 
   .wp-clear {
@@ -145,55 +146,113 @@
   .wp-option:hover { background: var(--surface2); }
   .wp-more { font-size: 0.72rem; color: var(--text3); padding: 0.25rem 0.65rem; font-style: italic; }
 
-  /* ── Table ───────────────────────────────────────────────────────────────── */
-  .wp-table-wrap { overflow-x: auto; }
-
-  .wp-tier-headers {
-    display: grid;
-    grid-template-columns: repeat(var(--cols, 7), 1fr);
-    gap: 4px; margin-bottom: 2px;
-  }
-  .wp-tier-label {
-    font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.05em; color: var(--text3); text-align: center;
-  }
-
-  .wp-table {
-    display: grid;
-    grid-template-columns: repeat(var(--cols, 7), 1fr);
-    gap: 4px;
-    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px;
-  }
-
-  .wp-tier-col {
-    display: flex; flex-direction: column; gap: 6px;
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 5px; padding: 6px; align-items: center;
-  }
-
-  /* ── Perk block ──────────────────────────────────────────────────────────── */
-  .wp-perk { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
-
-  .wp-icon-wrap {
-    position: relative;
-    width: 38px; height: 38px; flex-shrink: 0;
-  }
-  .wp-icon-border {
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill;
-  }
-  .wp-icon-main {
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
-  }
-  .wp-icon-small {
-    position: absolute; top: 1px; right: 1px; z-index: 2;
-    width: 16px; height: 16px;
-  }
-
-  .wp-perk-text {
-    font-size: 0.62rem; color: var(--text2); text-align: center;
-    line-height: 1.3; word-break: break-word;
-  }
-
-  /* ── Hint ────────────────────────────────────────────────────────────────── */
   .wp-hint { font-size: 0.78rem; color: var(--text3); font-style: italic; margin: 0; }
+
+  /* ── Proficiency table — from MediaWiki:Common.css on tibia.fandom.com ───── */
+
+  /* Classic Win95 "sunken" bevel: dark top/left, gray bottom/right */
+  .bevel {
+    border-top:    1px solid black;
+    border-left:   1px solid black;
+    border-right:  1px solid gray;
+    border-bottom: 1px solid gray;
+  }
+
+  /* Outer wrapper: tiled background texture + padding */
+  .prof {
+    background-repeat: repeat;
+    width: fit-content;
+    padding: 10px;
+    font-family: Verdana, Tahoma, sans-serif;
+    font-size: 10px;
+    font-weight: bold;
+    color: #c0c0c0;
+    display: inline-block;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  /* Tier-number row */
+  .prof-num-table {
+    width: 100%;
+    padding-bottom: 10px;
+    text-align: center;
+    border-collapse: collapse;
+  }
+  .prof-num-table td {
+    text-align: center;
+    border-collapse: collapse;
+    background-color: #64646491;
+    width: 106px;
+  }
+
+  /* Perk columns table */
+  .prof-table { text-align: center; border-collapse: collapse; }
+
+  /* One 106×350px column per tier */
+  .prof-block {
+    width: 106px;
+    height: 350px;
+    background-color: #64646491;
+    display: grid;
+    place-items: center;
+    align-content: center;
+  }
+
+  /* Each perk row is 105px tall */
+  .prof-block > div { height: 105px; }
+
+  /* 38×38 icon container — three child divs stack via nth-child rules below */
+  .prof-icon {
+    position: relative;
+    display: inline-block;
+    white-space: nowrap;
+    width: 38px;
+    height: 38px;
+    margin-top: 8px;
+    margin-bottom: -2px;
+  }
+  /* 1st child: small perk-type badge — positioned top-right (overflows box) */
+  .prof-icon > div:nth-child(1) {
+    position: absolute;
+    bottom: 27px;
+    left: 27px;
+    z-index: 2;
+  }
+  /* 2nd child: gold border frame */
+  .prof-icon > div:nth-child(2) {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    z-index: 1;
+  }
+  /* 3rd child: main icon div (.img32 or .img38) */
+  .prof-icon > div:nth-child(3) {
+    position: absolute;
+    z-index: 0;
+    bottom: 0;
+    right: 0;
+  }
+  /* 32×32 icon: offset 3px inward so it sits centered inside the 38px frame */
+  .prof-icon .img32 img {
+    position: absolute;
+    z-index: 0;
+    bottom: 3px;
+    right: 3px;
+  }
+
+  /* Perk description text */
+  .prof-text {
+    background-color: #363636;
+    width: 102px;
+    max-height: 75px;
+    min-height: 35px;
+    text-align: left;
+    font-family: Verdana, Tahoma, sans-serif;
+    font-size: 9px;
+    font-weight: bold;
+    color: #c0c0c0;
+    box-sizing: border-box;
+    padding: 2px 3px;
+  }
 </style>
