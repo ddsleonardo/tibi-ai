@@ -112,7 +112,7 @@
         on:input={onInput}
         on:focus={() => { open = true }}
         on:blur={() => setTimeout(() => { open = false }, 150)}
-        disabled={loading}
+        disabled={loading || locked}
       />
       {#if selected}
         <button class="wp-clear" on:click={clear} title="Clear">✕</button>
