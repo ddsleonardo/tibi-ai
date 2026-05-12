@@ -71,7 +71,7 @@
     <table class="prof-num-table">
       <tbody><tr>
         {#each selected.proficiency as _, i}
-          <td class="bevel">{i + 1}</td>
+          <td><div class="prof-num-cell bevel">{i + 1}</div></td>
         {/each}
       </tr></tbody>
     </table>
@@ -179,11 +179,12 @@
     text-align: center;
     border-collapse: collapse;
   }
-  .prof-num-table td {
-    text-align: center;
-    border-collapse: collapse;
-    background-color: #64646491;
+  /* Number cells use a div with bevel — same border model as .prof-block */
+  .prof-num-cell {
     width: 106px;
+    background-color: #64646491;
+    text-align: center;
+    padding: 2px 0;
   }
 
   /* Perk columns table */
