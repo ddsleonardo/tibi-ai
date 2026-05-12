@@ -161,3 +161,43 @@ bun run dev
 ### Stopping
 
 `Ctrl-C` in the terminal where `start_webui.sh` is running kills both servers.
+
+---
+
+## Reference Data
+
+### items.json — item catalogue
+
+`items.json` contains 6,443 Tibia items. Each entry has `name`, `plural`, `article`,
+and two enriched fields added by `enrich_items.py`:
+
+- `objectclass` — item category from TibiaWiki (e.g. "Weapons", "Armor", `null` if not found)
+- `proficiency` — for weapons only: list of up to 7 tiers, each containing perk objects with
+  `text`, `img`, `small_img`, and `title` (icon URLs from the Fandom wiki CDN);
+  `null` if the weapon has no proficiency table on the wiki
+
+### Enriching / re-running
+
+```bash
+source .venv/bin/activate
+
+# Both phases (idempotent — skips already-enriched items):
+python enrich_items.py
+
+# Phase 1 only — refresh objectclass for all items:
+python enrich_items.py --phase objectclass --force
+
+# Phase 2 only — refresh proficiency for all weapons:
+python enrich_items.py --phase proficiency --force
+
+# Test on a small subset without writing to disk:
+python enrich_items.py --limit 10 --phase proficiency
+```
+
+**Phase 1** queries `https://tibiawiki.dev/api/items/{name}` (20 concurrent workers, ~2 min for
+6,443 items). Items not found in the API receive `objectclass: null`.
+
+**Phase 2** uses the Fandom MediaWiki parse API (`api.php?action=parse`) — the direct
+`tibia.fandom.com/wiki/*` URL returns 403 due to Cloudflare, but the API endpoint returns 200.
+Runs 10 workers, ~3 min for 915 weapons. Weapons without a proficiency table on the wiki
+(ammunition, overcharged variants, test items) receive `proficiency: null`.

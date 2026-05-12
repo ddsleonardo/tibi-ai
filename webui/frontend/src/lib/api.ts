@@ -55,6 +55,18 @@ export interface BuildConfig {
   prey_bonus: number
 }
 
+export interface ProficiencyPerk {
+  text:      string
+  img:       string
+  small_img: string
+  title:     string
+}
+
+export interface WeaponEntry {
+  name:        string
+  proficiency: ProficiencyPerk[][]  // up to 7 tiers, each an array of perks
+}
+
 export interface GlyphMatchItem {
   phrase: string
   score: number
@@ -159,4 +171,6 @@ export const api = {
       `/videos/${encodeURIComponent(name)}/ocr-glyph-blacklist`,
       json('PUT', { blacklisted })
     ),
+
+  weapons: () => request<WeaponEntry[]>('/weapons'),
 }

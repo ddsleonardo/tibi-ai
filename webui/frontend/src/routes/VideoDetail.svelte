@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte'
   import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type GlyphMatchItem } from '../lib/api'
   import BuildPanel from '../lib/BuildPanel.svelte'
+  import WeaponProficiency from '../lib/WeaponProficiency.svelte'
   import StatusBadge from '../lib/StatusBadge.svelte'
   import GlyphReviewer from '../lib/GlyphReviewer.svelte'
   import GlyphFilter from '../lib/GlyphFilter.svelte'
@@ -771,6 +772,10 @@
 
     <div class="build-section">
       <BuildPanel {name} />
+    </div>
+
+    <div class="build-section">
+      <WeaponProficiency />
     </div>
 
   {:else if !error}

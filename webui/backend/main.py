@@ -33,8 +33,10 @@ if str(REPO_ROOT) not in _sys.path:
 OUTPUT_ROOT      = REPO_ROOT / "output"
 _FONT_WORDS_DIR  = REPO_ROOT / "font_template" / "words"
 _WORDS_META_PATH = REPO_ROOT / "font_template" / "words.json"
+_ITEMS_PATH      = REPO_ROOT / "items.json"
 
-_VALID_ELEMENTS = {"D", "H", "F", "I", "P", "N", "E", ""}
+_VALID_ELEMENTS  = {"D", "H", "F", "I", "P", "N", "E", ""}
+_weapons_cache: list[dict] | None = None
 
 app = FastAPI(title="tibi-ai webui")
 
@@ -600,6 +602,23 @@ def put_glyph_blacklist(name: str, body: GlyphBlacklistBody) -> dict:
     path = _output_dir(name) / "_word_glyphs" / "blacklist.json"
     _write_json(path, sorted(set(body.blacklisted)))
     return {"blacklisted": sorted(set(body.blacklisted))}
+
+
+
+# ── Weapons + proficiency ─────────────────────────────────────────────────────
+
+@app.get("/api/weapons")
+def list_weapons() -> list:
+    """Return all weapons (objectclass=Weapons) that have a proficiency table."""
+    global _weapons_cache
+    if _weapons_cache is None:
+        items = json.loads(_ITEMS_PATH.read_text())
+        _weapons_cache = [
+            {"name": it["name"], "proficiency": it["proficiency"]}
+            for it in items
+            if it.get("objectclass") == "Weapons" and it.get("proficiency") is not None
+        ]
+    return _weapons_cache
 
 
 # ── Inline calibration (replaces the iframe/8765 approach) ────────────────────

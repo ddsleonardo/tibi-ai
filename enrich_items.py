@@ -86,7 +86,7 @@ def fetch_proficiency_html(name: str) -> str | None:
         return None
 
 
-def extract_proficiency(html: str) -> list[list[str]] | None:
+def extract_proficiency(html: str) -> list[list[dict]] | None:
     from bs4 import BeautifulSoup  # available as transitive dep
 
     soup = BeautifulSoup(html, "html.parser")
@@ -101,15 +101,32 @@ def extract_proficiency(html: str) -> list[list[str]] | None:
         return None
     result = []
     for td in tr.find_all("td"):
-        perks = [
-            el.get_text(strip=True)
-            for el in td.select(".weapon_proficiency_text.weapon_proficiency_border")
-        ]
-        result.append(perks)
+        tier_perks: list[dict] = []
+        icon_divs  = td.find_all("div", class_="weapon_proficiency_icon")
+        text_divs  = td.select(".weapon_proficiency_text.weapon_proficiency_border")
+        for icon_div, text_div in zip(icon_divs, text_divs):
+            title = icon_div.get("title", "")
+            # Main icon is in the div with class img32 or img38
+            main_div = icon_div.find("div", class_=lambda c: c and ("img32" in c or "img38" in c))
+            main_img = main_div.find("img").get("src", "") if main_div and main_div.find("img") else ""
+            # Small perk-type icon comes from the Skillwheel sprite sheet
+            small_img = ""
+            for img in icon_div.find_all("img"):
+                src = img.get("src", "")
+                if "Skillwheel" in src:
+                    small_img = src
+                    break
+            tier_perks.append({
+                "text":      text_div.get_text(strip=True),
+                "img":       main_img,
+                "small_img": small_img,
+                "title":     title,
+            })
+        result.append(tier_perks)
     return result if result else None
 
 
-def fetch_and_extract(item: dict) -> list[list[str]] | None:
+def fetch_and_extract(item: dict) -> list[list[dict]] | None:
     html = fetch_proficiency_html(item["name"])
     if html is None:
         return None
