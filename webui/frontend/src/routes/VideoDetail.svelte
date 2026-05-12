@@ -17,6 +17,11 @@
   let error = ''
   let timer: ReturnType<typeof setInterval>
 
+  // Collapsible column state
+  let colStepsOpen = true
+  let colFrameOpen = true
+  let colBuildOpen  = true
+
   // Calibration
   let calOpening = false
 
@@ -417,15 +422,14 @@
 
   {#if video}
     <div class="main-layout">
-    <div class="col-frame">
-      <img
-        class="thumbnail"
-        src="/api/videos/{encodeURIComponent(name)}/thumbnail"
-        alt="mid-video frame"
-      />
-    </div> <!-- /col-frame -->
 
-    <div class="col-steps">
+    <!-- ── Pipeline steps column ─────────────────────────────────────────── -->
+    <div class="panel-col col-steps" class:is-collapsed={!colStepsOpen}>
+      <button class="col-header" on:click={() => colStepsOpen = !colStepsOpen}>
+        <span class="col-title">Pipeline</span>
+        <span class="col-chevron">{colStepsOpen ? '◀' : '▶'}</span>
+      </button>
+      {#if colStepsOpen}
     {#if tagDraft}
       <div class="tag-form">
         <label>Dungeon<input bind:value={tagDraft.dungeon} /></label>
@@ -762,21 +766,44 @@
     {#if video.status['battle_analysis'] === 'done'}
       {@const stem = name.replace(/\.[^.]+$/, '')}
       <div class="report-link">
-        <a href="/output/{stem}/battle_analysis/summary.html" target="_blank" rel="noreferrer">
+        <a href="/api/output/{stem}/battle_analysis/summary.html" target="_blank" rel="noreferrer">
           Open Battle Analysis Report →
         </a>
       </div>
     {/if}
+      {/if} <!-- /colStepsOpen -->
     </div> <!-- /col-steps -->
+
+    <!-- ── Frame column ───────────────────────────────────────────────────── -->
+    <div class="panel-col col-frame" class:is-collapsed={!colFrameOpen}>
+      <button class="col-header" on:click={() => colFrameOpen = !colFrameOpen}>
+        <span class="col-title">Frame</span>
+        <span class="col-chevron">{colFrameOpen ? '◀' : '▶'}</span>
+      </button>
+      {#if colFrameOpen}
+        <img
+          class="thumbnail"
+          src="/api/videos/{encodeURIComponent(name)}/thumbnail"
+          alt="mid-video frame"
+        />
+      {/if}
+    </div> <!-- /col-frame -->
+
+    <!-- ── Build & proficiency column ────────────────────────────────────── -->
+    <div class="panel-col col-build" class:is-collapsed={!colBuildOpen}>
+      <button class="col-header" on:click={() => colBuildOpen = !colBuildOpen}>
+        <span class="col-title">Build</span>
+        <span class="col-chevron">{colBuildOpen ? '◀' : '▶'}</span>
+      </button>
+      {#if colBuildOpen}
+        <BuildPanel {name} />
+        <div class="build-spacer">
+          <WeaponProficiency {name} />
+        </div>
+      {/if}
+    </div> <!-- /col-build -->
+
     </div> <!-- /main-layout -->
-
-    <div class="build-section">
-      <BuildPanel {name} />
-    </div>
-
-    <div class="build-section">
-      <WeaponProficiency {name} />
-    </div>
 
   {:else if !error}
     <p>Loading…</p>
@@ -786,10 +813,64 @@
 <style>
   .container { padding: 1.75rem 2rem; max-width: 100%; }
 
-  .main-layout { display: grid; grid-template-columns: 1fr 560px; gap: 1.5rem; align-items: start; }
-  .build-section { margin-top: 1.5rem; }
-  .col-frame { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 1rem; }
-  .col-steps { display: flex; flex-direction: column; gap: 0; }
+  /* ── Three-column layout ─────────────────────────────────────────────── */
+  .main-layout {
+    display: flex;
+    flex-direction: row;
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .panel-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .panel-col.is-collapsed { gap: 0; }
+
+  /* Pipeline steps: fixed width, scrolls with the page */
+  .col-steps { width: 500px; }
+  .col-steps.is-collapsed { width: auto; }
+
+  /* Frame: flexible, sticks to viewport top while steps scroll */
+  .col-frame { flex: 1 1 240px; min-width: 180px; position: sticky; top: 1rem; }
+  .col-frame.is-collapsed { flex: 0 0 auto; min-width: auto; }
+
+  /* Build: auto-sized to content; proficiency table scrolls internally */
+  .col-build { width: auto; }
+  .col-build.is-collapsed { width: auto; }
+
+  /* Collapse toggle header (acts as a button for the whole header row) */
+  .col-header {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.28rem 0.65rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    transition: background 0.12s;
+    flex-shrink: 0;
+  }
+  .panel-col.is-collapsed .col-header { width: auto; }
+  .col-header:hover { background: var(--surface2); }
+
+  .col-title {
+    flex: 1;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+  .col-chevron { font-size: 0.6rem; color: var(--text3); }
+
+  .build-spacer { margin-top: 1.25rem; }
 
   .back-btn { background: none; border: none; cursor: pointer; color: var(--text3);
               font-size: 0.82rem; margin-bottom: 0.75rem; padding: 0;

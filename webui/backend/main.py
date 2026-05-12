@@ -21,6 +21,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import pipeline_state, tasks, videos_meta
@@ -677,3 +678,8 @@ async def calibrate_confirm(name: str, body: CalibrateConfirmBody) -> dict:
     except (ValueError, FileNotFoundError) as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"task_id": task.task_id, "status": task.status}
+
+
+# Serve pipeline output files (e.g. battle analysis HTML reports).
+# Mounted last so all API routes above take priority.
+app.mount("/api/output", StaticFiles(directory=str(OUTPUT_ROOT)), name="output_files")
