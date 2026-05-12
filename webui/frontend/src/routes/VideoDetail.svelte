@@ -429,13 +429,13 @@
         <span class="col-title">Frame</span>
         <span class="col-chevron">{colFrameOpen ? '◀' : '▶'}</span>
       </button>
-      {#if colFrameOpen}
+      <div class="col-body" hidden={!colFrameOpen}>
         <img
           class="thumbnail"
           src="/api/videos/{encodeURIComponent(name)}/thumbnail"
           alt="mid-video frame"
         />
-      {/if}
+      </div>
     </div> <!-- /col-frame -->
 
     <!-- ── Pipeline steps column ─────────────────────────────────────────── -->
@@ -795,12 +795,13 @@
         <span class="col-title">Build</span>
         <span class="col-chevron">{colBuildOpen ? '◀' : '▶'}</span>
       </button>
-      {#if colBuildOpen}
+      <!-- hidden not destroyed, so weapon selection + lock state survive collapse -->
+      <div class="col-body" hidden={!colBuildOpen}>
         <BuildPanel {name} />
         <div class="build-spacer">
           <WeaponProficiency {name} />
         </div>
-      {/if}
+      </div>
     </div> <!-- /col-build -->
 
     </div> <!-- /main-layout -->
@@ -871,6 +872,9 @@
   .col-chevron { font-size: 0.6rem; color: var(--text3); }
 
   .build-spacer { margin-top: 1.25rem; }
+
+  /* hidden attribute hides content without destroying the component */
+  .col-body[hidden] { display: none; }
 
   .back-btn { background: none; border: none; cursor: pointer; color: var(--text3);
               font-size: 0.82rem; margin-bottom: 0.75rem; padding: 0;
