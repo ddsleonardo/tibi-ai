@@ -39,7 +39,7 @@
     if (name) await loadPerksFromBuild(w)
   }
 
-  function clear() { selected = null; query = ''; open = false; selection = {} }
+  function clear() { if (locked) return; selected = null; query = ''; open = false; selection = {} }
   function onInput() { open = true; if (selected && query !== selected.name) selected = null }
 
   function togglePerk(tierIdx: number, perkIdx: number) {
@@ -114,7 +114,7 @@
         on:blur={() => setTimeout(() => { open = false }, 150)}
         disabled={loading || locked}
       />
-      {#if selected}
+      {#if selected && !locked}
         <button class="wp-clear" on:click={clear} title="Clear">✕</button>
       {/if}
       {#if open && filtered.length > 0}
