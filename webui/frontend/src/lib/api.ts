@@ -55,6 +55,17 @@ export interface BuildConfig {
   prey_bonus: number
 }
 
+export interface GlyphMatchItem {
+  phrase: string
+  score: number
+  image_url: string | null
+}
+
+export interface GlyphMatchesResult {
+  matched: GlyphMatchItem[]
+  blacklisted: string[]
+}
+
 export interface WebUiInputNeeded {
   WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'modifiers' | 'summons'
   candidates?: [string, number][]          // player_pick
@@ -138,5 +149,14 @@ export const api = {
     request<{ task_id: string; status: string }>(
       `/videos/${encodeURIComponent(name)}/learn-from-sample`,
       { method: 'POST' }
+    ),
+
+  ocrGlyphMatches: (name: string) =>
+    request<GlyphMatchesResult>(`/videos/${encodeURIComponent(name)}/ocr-glyph-matches`),
+
+  putGlyphBlacklist: (name: string, blacklisted: string[]) =>
+    request<{ blacklisted: string[] }>(
+      `/videos/${encodeURIComponent(name)}/ocr-glyph-blacklist`,
+      json('PUT', { blacklisted })
     ),
 }

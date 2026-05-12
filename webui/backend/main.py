@@ -30,7 +30,9 @@ from .videos_meta import REPO_ROOT
 if str(REPO_ROOT) not in _sys.path:
     _sys.path.insert(0, str(REPO_ROOT))
 
-OUTPUT_ROOT = REPO_ROOT / "output"
+OUTPUT_ROOT      = REPO_ROOT / "output"
+_FONT_WORDS_DIR  = REPO_ROOT / "font_template" / "words"
+_WORDS_META_PATH = REPO_ROOT / "font_template" / "words.json"
 
 _VALID_ELEMENTS = {"D", "H", "F", "I", "P", "N", "E", ""}
 
@@ -537,6 +539,66 @@ async def learn_from_sample(name: str) -> dict:
         extra_args=["--non-interactive", "--frame-indices", frame_indices],
     )
     return {"task_id": task.task_id, "status": task.status}
+
+
+# ── Word glyph discovery / blacklist ─────────────────────────────────────────
+
+
+@app.get("/api/font-template/words/{filename}")
+def get_word_glyph_image(filename: str) -> Response:
+    """Serve a word glyph PNG from font_template/words/ for the UI."""
+    if "/" in filename or ".." in filename or not filename.endswith(".png"):
+        raise HTTPException(status_code=404, detail="invalid filename")
+    path = _FONT_WORDS_DIR / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="not found")
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
+@app.get("/api/videos/{name}/ocr-glyph-matches")
+def ocr_glyph_matches(name: str) -> dict:
+    """Return matched_glyphs.json and blacklist.json for the Glyph Filter UI.
+
+    Response: {"matched": [{"phrase": str, "image_url": str|null}], "blacklisted": [str]}
+    """
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    out_dir = _output_dir(name)
+
+    matched_path   = out_dir / "_ocr_sample" / "matched_glyphs.json"
+    blacklist_path = out_dir / "_word_glyphs" / "blacklist.json"
+
+    # matched_glyphs.json is [{phrase, score}, ...] sorted by score desc
+    matched_raw: list[dict] = json.loads(matched_path.read_text()) if matched_path.exists() else []
+    blacklisted: list[str]  = json.loads(blacklist_path.read_text()) if blacklist_path.exists() else []
+
+    words_meta = json.loads(_WORDS_META_PATH.read_text()) if _WORDS_META_PATH.exists() else {}
+    matched = []
+    for entry in matched_raw:
+        phrase = entry["phrase"]
+        score  = entry.get("score", 0.0)
+        info   = words_meta.get(phrase, {})
+        img_name = Path(info["file"]).name if info.get("file") else None
+        matched.append({
+            "phrase":    phrase,
+            "score":     score,
+            "image_url": f"/api/font-template/words/{img_name}" if img_name else None,
+        })
+    return {"matched": matched, "blacklisted": blacklisted}
+
+
+class GlyphBlacklistBody(BaseModel):
+    blacklisted: list[str]
+
+
+@app.put("/api/videos/{name}/ocr-glyph-blacklist")
+def put_glyph_blacklist(name: str, body: GlyphBlacklistBody) -> dict:
+    """Save the per-video word glyph blacklist."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_word_glyphs" / "blacklist.json"
+    _write_json(path, sorted(set(body.blacklisted)))
+    return {"blacklisted": sorted(set(body.blacklisted))}
 
 
 # ── Inline calibration (replaces the iframe/8765 approach) ────────────────────

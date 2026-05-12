@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame } from '../lib/api'
+  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type GlyphMatchItem } from '../lib/api'
   import BuildPanel from '../lib/BuildPanel.svelte'
   import StatusBadge from '../lib/StatusBadge.svelte'
   import GlyphReviewer from '../lib/GlyphReviewer.svelte'
+  import GlyphFilter from '../lib/GlyphFilter.svelte'
 
   export let name: string
   export let onBack: () => void
@@ -30,6 +31,12 @@
   let showOcrSample = false
   let ocrSampleFrames: OcrSampleFrame[] = []
 
+  // Glyph filter (per-video blacklist)
+  let showGlyphFilter = false
+  let glyphMatches: GlyphMatchItem[] = []
+  let glyphBlacklisted: string[] = []
+  let glyphFilterLoaded = false
+
   async function loadGlyphCandidates() {
     try {
       glyphCandidates = await api.wordGlyphsCandidates(name)
@@ -49,6 +56,15 @@
     try {
       ocrSampleFrames = await api.ocrSample(name)
       if (ocrSampleFrames.length > 0) showOcrSample = true
+    } catch {}
+  }
+
+  async function loadGlyphFilter() {
+    try {
+      const r = await api.ocrGlyphMatches(name)
+      glyphMatches = r.matched
+      glyphBlacklisted = r.blacklisted
+      glyphFilterLoaded = true
     } catch {}
   }
 
@@ -177,6 +193,7 @@
       }
       if (step === 'ocr_sample' && prev === 'running' && updated.status === 'done') {
         await loadOcrSample()
+        await loadGlyphFilter()
       }
     } catch {}
   }
@@ -226,6 +243,7 @@
   onMount(() => {
     load()
     loadActiveTasks()
+    loadGlyphFilter()
     timer = setInterval(async () => {
       await load()
       for (const step of Object.keys(tasks)) await refreshTask(step)
@@ -331,6 +349,9 @@
     return video?.status[step] ?? 'not_started'
   }
 
+  // Reactive map so Svelte re-derives statuses whenever tasks or video changes.
+  $: stepStatuses = Object.fromEntries(steps.map(s => [s, stepStatus(s)]))
+
   function formatDuration(t: TaskSnapshot): string {
     const end = t.ended_at ?? Date.now() / 1000
     const secs = Math.round(end - t.started_at)
@@ -395,12 +416,12 @@
 
     <div class="steps">
       {#each steps as step}
-        {@const st = stepStatus(step)}
+        {@const st = stepStatuses[step] ?? 'not_started'}
         {@const task = tasks[step]}
         {@const pending = pendingInput[step]}
 
         <div class="step-card"
-             class:has-panel={pending || (step === 'learn_word_glyphs' && showGlyphReviewer) || (step === 'run_ocr' && showOcrSample)}
+             class:has-panel={pending || (step === 'learn_word_glyphs' && showGlyphReviewer) || (step === 'run_ocr' && (showOcrSample || showGlyphFilter))}
              class:status-done={st === 'done'}
              class:status-running={st === 'running'}
              class:status-failed={st === 'failed'}>
@@ -438,6 +459,14 @@
                 {#if ocrSampleFrames.length > 0 || showOcrSample}
                   <button class="btn btn-view" on:click={() => { showOcrSample = !showOcrSample; if (showOcrSample && ocrSampleFrames.length === 0) loadOcrSample() }}>
                     {showOcrSample ? 'Hide' : 'Results'}
+                  </button>
+                {/if}
+                {#if glyphFilterLoaded && glyphMatches.length > 0}
+                  <button class="btn btn-view" on:click={() => { showGlyphFilter = !showGlyphFilter }}>
+                    {showGlyphFilter ? 'Hide filter' : 'Glyph Filter'}
+                    {#if glyphBlacklisted.length > 0}
+                      <span class="filter-badge">{glyphBlacklisted.length}</span>
+                    {/if}
                   </button>
                 {/if}
               {:else if isRunnable(step)}
@@ -494,6 +523,18 @@
                 candidates={glyphCandidates}
                 onCommit={commitGlyphs}
                 onCancel={() => (showGlyphReviewer = false)}
+              />
+            </div>
+          {/if}
+
+          <!-- Glyph filter panel -->
+          {#if step === 'run_ocr' && showGlyphFilter && glyphMatches.length > 0}
+            <div class="panel">
+              <GlyphFilter
+                {name}
+                matched={glyphMatches}
+                initialBlacklisted={glyphBlacklisted}
+                onSaved={() => loadGlyphFilter()}
               />
             </div>
           {/if}
@@ -798,6 +839,12 @@
   .btn-sample { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
   .btn-sample:hover:not(:disabled) { background: var(--border); }
   .btn-sample:disabled { opacity: 0.55; cursor: default; }
+
+  .filter-badge {
+    background: rgba(239,68,68,0.85); color: #fff;
+    border-radius: 9px; padding: 0 0.3rem;
+    font-size: 0.65rem; font-weight: 700; line-height: 1.5; vertical-align: middle;
+  }
 
   /* ── OCR sample panel ────────────────────────────────────────────────── */
   .ocr-sample-panel { display: flex; flex-direction: column; gap: 0.85rem; }
