@@ -288,6 +288,7 @@ class BuildBody(BaseModel):
     perks: list[str] = []
     bounty_bonus: float = 0.0
     prey_bonus: float = 0.0
+    proficiency_locked: bool = False
 
 
 @app.get("/api/videos/{name}/build")

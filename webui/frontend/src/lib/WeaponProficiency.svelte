@@ -35,6 +35,7 @@
   async function restoreFromBuild() {
     try {
       const build = await api.build(name)
+      locked = build.proficiency_locked ?? false
       if (!build.weapon) return
       const w = weapons.find(x => x.name === build.weapon)
       if (!w) return
@@ -62,6 +63,13 @@
     api.build(name).then(build =>
       api.putBuild(name, { ...build, weapon: weaponName })
     ).catch(e => console.error('Failed to save weapon', e))
+  }
+
+  function saveLocked(value: boolean) {
+    if (!name) return
+    api.build(name).then(build =>
+      api.putBuild(name, { ...build, proficiency_locked: value })
+    ).catch(e => console.error('Failed to save locked state', e))
   }
 
   function clear() {
@@ -161,7 +169,7 @@
       <button
         class="wp-lock-btn"
         class:is-locked={locked}
-        on:click={() => { locked = !locked }}
+        on:click={() => { locked = !locked; saveLocked(locked) }}
         title={locked ? 'Click to unlock and allow changes' : 'Click to lock and prevent misclicks'}
       >
         {locked ? 'Locked' : 'Lock'}

@@ -53,6 +53,7 @@ export interface BuildConfig {
   perks: string[]
   bounty_bonus: number
   prey_bonus: number
+  proficiency_locked: boolean
 }
 
 export interface ProficiencyPerk {
