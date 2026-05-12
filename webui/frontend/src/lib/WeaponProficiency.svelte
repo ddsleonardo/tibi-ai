@@ -24,6 +24,7 @@
   onMount(async () => {
     try {
       weapons = await api.weapons()
+      if (name) await restoreFromBuild()
     } catch (e) {
       console.error('Failed to load weapons', e)
     } finally {
@@ -31,15 +32,43 @@
     }
   })
 
+  async function restoreFromBuild() {
+    try {
+      const build = await api.build(name)
+      if (!build.weapon) return
+      const w = weapons.find(x => x.name === build.weapon)
+      if (!w) return
+      selected = w
+      query    = w.name
+      await loadPerksFromBuild(w)
+    } catch (_) {
+      // no build.json yet — fine
+    }
+  }
+
   async function pick(w: WeaponEntry) {
     selected = w
     query    = w.name
     open     = false
     selection = {}
-    if (name) await loadPerksFromBuild(w)
+    if (name) {
+      await loadPerksFromBuild(w)
+      saveWeapon(w.name)
+    }
   }
 
-  function clear() { if (locked) return; selected = null; query = ''; open = false; selection = {} }
+  function saveWeapon(weaponName: string) {
+    if (!name) return
+    api.build(name).then(build =>
+      api.putBuild(name, { ...build, weapon: weaponName })
+    ).catch(e => console.error('Failed to save weapon', e))
+  }
+
+  function clear() {
+    if (locked) return
+    selected = null; query = ''; open = false; selection = {}
+    if (name) saveWeapon('')
+  }
   function onInput() { open = true; if (selected && query !== selected.name) selected = null }
 
   function togglePerk(tierIdx: number, perkIdx: number) {
