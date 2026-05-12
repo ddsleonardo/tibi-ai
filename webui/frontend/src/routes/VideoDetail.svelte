@@ -775,7 +775,7 @@
     </div>
 
     <div class="build-section">
-      <WeaponProficiency />
+      <WeaponProficiency {name} />
     </div>
 
   {:else if !error}

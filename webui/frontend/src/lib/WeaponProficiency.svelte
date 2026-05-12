@@ -2,6 +2,8 @@
   import { onMount } from 'svelte'
   import { api, type WeaponEntry } from './api'
 
+  export let name: string = ''
+
   const BG_URL     = 'https://static.wikia.nocookie.net/tibia/images/8/81/Npcs_Window_Back.png/revision/latest?cb=20100301155929&path-prefix=en'
   const BORDER_URL = 'https://static.wikia.nocookie.net/tibia/images/2/25/Weapon_Proficiency_Border_Active.png/revision/latest?cb=20250625211543&path-prefix=en'
 
@@ -10,6 +12,10 @@
   let selected: WeaponEntry | null = null
   let open     = false
   let loading  = true
+  let locked   = false
+
+  // tierIdx → perkIdx within that tier; at most one selection per column
+  let selection: Record<number, number> = {}
 
   $: filtered = query.trim()
     ? weapons.filter(w => w.name.toLowerCase().includes(query.toLowerCase()))
@@ -25,13 +31,76 @@
     }
   })
 
-  function pick(w: WeaponEntry) { selected = w; query = w.name; open = false }
-  function clear() { selected = null; query = ''; open = false }
+  async function pick(w: WeaponEntry) {
+    selected = w
+    query    = w.name
+    open     = false
+    selection = {}
+    if (name) await loadPerksFromBuild(w)
+  }
+
+  function clear() { selected = null; query = ''; open = false; selection = {} }
   function onInput() { open = true; if (selected && query !== selected.name) selected = null }
+
+  function togglePerk(tierIdx: number, perkIdx: number) {
+    if (locked || !selected) return
+    const next = { ...selection }
+    if (next[tierIdx] === perkIdx) {
+      delete next[tierIdx]
+    } else {
+      next[tierIdx] = perkIdx
+    }
+    selection = next
+    savePerks()
+  }
+
+  // Perks are stored as "T{tierIdx}:{perkText}" to survive same-text perks in different tiers
+  async function savePerks() {
+    if (!name || !selected) return
+    const perks = Object.entries(selection)
+      .sort((a, b) => +a[0] - +b[0])
+      .map(([t, p]) => {
+        const text = selected!.proficiency[+t]?.[p]?.text ?? ''
+        return text ? `T${t}:${text}` : ''
+      })
+      .filter(Boolean)
+    try {
+      const build = await api.build(name)
+      await api.putBuild(name, { ...build, perks })
+    } catch (e) {
+      console.error('Failed to save perks', e)
+    }
+  }
+
+  async function loadPerksFromBuild(weapon: WeaponEntry) {
+    try {
+      const build = await api.build(name)
+      const newSel: Record<number, number> = {}
+      for (const entry of (build.perks ?? [])) {
+        // Support both new "T{n}:text" format and plain text (legacy)
+        const m = entry.match(/^T(\d+):(.+)$/)
+        if (m) {
+          const t = +m[1]
+          const text = m[2]
+          const idx = weapon.proficiency[t]?.findIndex(p => p.text === text) ?? -1
+          if (idx >= 0) newSel[t] = idx
+        } else {
+          // Legacy plain text: match first occurrence across all tiers
+          outer: for (let t = 0; t < weapon.proficiency.length; t++) {
+            const idx = weapon.proficiency[t].findIndex(p => p.text === entry)
+            if (idx >= 0 && !(t in newSel)) { newSel[t] = idx; break outer }
+          }
+        }
+      }
+      selection = newSel
+    } catch (_) {
+      // No build.json yet — fine, start with empty selection
+    }
+  }
 </script>
 
 <div class="wp-root">
-  <!-- Search bar -->
+  <!-- Search + lock bar -->
   <div class="wp-header">
     <span class="wp-title">Weapon Proficiency</span>
     <div class="wp-search-wrap">
@@ -59,6 +128,16 @@
         </ul>
       {/if}
     </div>
+    {#if selected}
+      <button
+        class="wp-lock-btn"
+        class:is-locked={locked}
+        on:click={() => { locked = !locked }}
+        title={locked ? 'Click to unlock and allow changes' : 'Click to lock and prevent misclicks'}
+      >
+        {locked ? 'Locked' : 'Lock'}
+      </button>
+    {/if}
   </div>
 
   {#if selected}
@@ -78,11 +157,19 @@
     <!-- Perk columns -->
     <table class="prof-table">
       <tbody><tr>
-        {#each selected.proficiency as tier}
+        {#each selected.proficiency as tier, tierIdx}
           <td>
             <div class="prof-block bevel">
-              {#each tier as perk}
-                <div>
+              {#each tier as perk, perkIdx}
+                <div
+                  class="prof-perk-row"
+                  class:is-selected={selection[tierIdx] === perkIdx}
+                  class:is-locked={locked}
+                  on:click={() => togglePerk(tierIdx, perkIdx)}
+                  role="button"
+                  tabindex={locked ? -1 : 0}
+                  on:keydown={e => { if (!locked && (e.key === 'Enter' || e.key === ' ')) togglePerk(tierIdx, perkIdx) }}
+                >
                   <div class="prof-icon" title={perk.title}>
                     <!--
                       Three child divs match the wiki's nth-child CSS:
@@ -111,7 +198,7 @@
 </div>
 
 <style>
-  /* ── Search bar ─────────────────────────────────────────────────────────── */
+  /* ── Search + lock bar ──────────────────────────────────────────────────── */
   .wp-root   { display: flex; flex-direction: column; gap: 0.75rem; }
   .wp-header { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
   .wp-title  { font-size: 0.82rem; font-weight: 600; color: var(--text2); white-space: nowrap; }
@@ -148,6 +235,18 @@
 
   .wp-hint { font-size: 0.78rem; color: var(--text3); font-style: italic; margin: 0; }
 
+  /* Lock / unlock toggle */
+  .wp-lock-btn {
+    font-size: 0.78rem; font-weight: 600;
+    padding: 0.22rem 0.65rem; border-radius: 4px;
+    border: 1px solid var(--border2);
+    background: var(--surface2); color: var(--text2);
+    cursor: pointer; transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .wp-lock-btn:hover            { border-color: var(--text3); color: var(--text); }
+  .wp-lock-btn.is-locked        { background: #2a1e06; border-color: #b07010; color: #d4920a; }
+  .wp-lock-btn.is-locked:hover  { border-color: #e0a820; color: #f0c030; }
+
   /* ── Proficiency table — from MediaWiki:Common.css on tibia.fandom.com ───── */
 
   /* Classic Win95 "sunken" bevel: dark top/left, gray bottom/right */
@@ -179,7 +278,6 @@
     text-align: center;
     border-collapse: collapse;
   }
-  /* Number cells use a div with bevel — same border model as .prof-block */
   .prof-num-cell {
     width: 106px;
     background-color: #64646491;
@@ -200,8 +298,29 @@
     align-content: center;
   }
 
-  /* Each perk row is 105px tall */
-  .prof-block > div { height: 105px; }
+  /* Each perk row is 105px tall — clickable */
+  .prof-perk-row {
+    height: 105px;
+    width: 100%;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: background 0.1s;
+    outline: none;
+  }
+  .prof-perk-row:not(.is-locked):hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .prof-perk-row.is-selected {
+    background: rgba(255, 200, 40, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 200, 40, 0.55);
+  }
+  .prof-perk-row.is-selected:not(.is-locked):hover {
+    background: rgba(255, 200, 40, 0.28);
+  }
+  .prof-perk-row.is-locked {
+    cursor: default;
+  }
 
   /* 38×38 icon container — three child divs stack via nth-child rules below */
   .prof-icon {
