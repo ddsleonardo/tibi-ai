@@ -436,6 +436,7 @@ def section_targets_per_cast(df: pd.DataFrame) -> tuple[str, str]:
             x=values,
             name=label,
             opacity=0.75,
+            histnorm="percent",
             xbins=dict(start=0.5, end=max_targets + 0.5, size=1),
         ))
     fig.update_layout(
@@ -446,7 +447,7 @@ def section_targets_per_cast(df: pd.DataFrame) -> tuple[str, str]:
         font=dict(color="#ccc"),
         legend=dict(bgcolor="#222", bordercolor="#444", borderwidth=1),
         xaxis=dict(title="Targets hit", dtick=1, tick0=1, gridcolor="#333"),
-        yaxis=dict(title="Casts", gridcolor="#333"),
+        yaxis=dict(title="% of casts", gridcolor="#333"),
     )
     plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
 
