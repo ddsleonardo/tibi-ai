@@ -425,21 +425,29 @@ def section_targets_per_cast(df: pd.DataFrame) -> tuple[str, str]:
     stats["std"] = stats["std"].fillna(0)
 
     ordered = stats["source"].tolist()
-    data_by_name = []
-    ht = ("Targets: <b>%{y}</b><br>"
-          "Cast ID: %{customdata[0]}<br>"
-          "Frame: %{customdata[1]}"
-          "<extra></extra>")
+    max_targets = int(per_cast["targets"].max()) if not per_cast.empty else 1
+
+    fig = go.Figure()
     for source in ordered:
         srow = stats[stats["source"] == source].iloc[0]
         label = _spell_label(source, words_map.get(source, source), srow["mean"], srow["std"])
-        rows = per_cast[per_cast["source"] == source]
-        values = rows["targets"].tolist()
-        cd = [[int(r["damage_id"]), int(r["frame"])] for _, r in rows.iterrows()]
-        data_by_name.append((label, values, cd, ht))
-
-    fig = _box_fig(data_by_name, "Targets Hit per Spell (per cast)")
-    fig.update_yaxes(title="Targets hit", dtick=1)
+        values = per_cast[per_cast["source"] == source]["targets"].tolist()
+        fig.add_trace(go.Histogram(
+            x=values,
+            name=label,
+            opacity=0.75,
+            xbins=dict(start=0.5, end=max_targets + 0.5, size=1),
+        ))
+    fig.update_layout(
+        barmode="overlay",
+        title=dict(text="Targets Hit per Spell (per cast)", font=dict(color="#ccc")),
+        paper_bgcolor="#111",
+        plot_bgcolor="#1a1a1a",
+        font=dict(color="#ccc"),
+        legend=dict(bgcolor="#222", bordercolor="#444", borderwidth=1),
+        xaxis=dict(title="Targets hit", dtick=1, tick0=1, gridcolor="#333"),
+        yaxis=dict(title="Casts", gridcolor="#333"),
+    )
     plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
 
     tbl = stats[["source", "damage_ids", "mean", "median", "std", "min", "max"]].copy()
