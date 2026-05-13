@@ -342,6 +342,60 @@ def section_damage_per_spell_per_cast(df: pd.DataFrame) -> tuple[str, str]:
 
 
 # ---------------------------------------------------------------------------
+# Chart 3b: Damage per spell (damage_id total)
+# ---------------------------------------------------------------------------
+
+def section_damage_per_spell_per_cast_total(df: pd.DataFrame) -> tuple[str, str]:
+    """Returns (plotly_html, table_html)."""
+    data = _filter_damage(df)
+    if data.empty:
+        return "<p>No data.</p>", ""
+
+    words_map: dict[str, str] = {}
+    if "source_words" in data.columns:
+        words_map = (data[["source", "source_words"]]
+                     .drop_duplicates("source")
+                     .set_index("source")["source_words"]
+                     .to_dict())
+
+    # Per damage_id: total amount, first source, first frame
+    per_cast = (data.groupby("damage_id")
+                .agg(amount=("amount", "sum"), source=("source", "first"), frame=("frame", "first"))
+                .reset_index())
+    per_cast = per_cast[per_cast["source"].notna()]
+
+    stats = (per_cast.groupby("source")["amount"]
+             .agg(damage_ids="count", mean="mean", median="median", std="std", min="min", max="max")
+             .reset_index()
+             .sort_values("mean", ascending=False))
+    stats["std"] = stats["std"].fillna(0)
+
+    ordered = stats["source"].tolist()
+    data_by_name = []
+    ht = ("Total Damage: <b>%{y:.1f}</b><br>"
+          "Cast ID: %{customdata[0]}<br>"
+          "Frame: %{customdata[1]}"
+          "<extra></extra>")
+    for source in ordered:
+        srow = stats[stats["source"] == source].iloc[0]
+        label = _spell_label(source, words_map.get(source, source), srow["mean"], srow["std"])
+        rows = per_cast[per_cast["source"] == source]
+        values = rows["amount"].tolist()
+        cd = [[int(r["damage_id"]), int(r["frame"])] for _, r in rows.iterrows()]
+        data_by_name.append((label, values, cd, ht))
+
+    fig = _box_fig(data_by_name, "Damage Dealt per Spell (per cast total)")
+    plot_html = fig.to_html(include_plotlyjs=False, full_html=False)
+
+    tbl = stats[["source", "damage_ids", "mean", "median", "std", "min", "max"]].copy()
+    for col in ["mean", "median", "std", "min", "max"]:
+        tbl[col] = tbl[col].round(1)
+    table_html = _html_table(tbl)
+
+    return plot_html, table_html
+
+
+# ---------------------------------------------------------------------------
 # Chart 4: Elemental-corrected damage per creature
 # ---------------------------------------------------------------------------
 
@@ -692,6 +746,7 @@ def build_report(df: pd.DataFrame, video_name: str, loot_df: pd.DataFrame | None
     p1_plot, p1_table = section_damage_per_creature(df)
     p2_plot, p2_table = section_damage_per_spell_all(df)
     p3_plot, p3_table = section_damage_per_spell_per_cast(df)
+    p3b_plot, p3b_table = section_damage_per_spell_per_cast_total(df)
     p4_plot, p4_table = section_damage_per_creature_elem_corrected(df)
     p5_plot, p5_table = section_crit_rate_per_monster(df)
     p6_plot, p6_table = section_crit_rate_per_spell(df)
@@ -741,6 +796,13 @@ def build_report(df: pd.DataFrame, video_name: str, loot_df: pd.DataFrame | None
   <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Excludes kill hits, unsourced hits, and charm proc hits. Each point is the average damage across all targets hit by one cast.</p>
   {p3_plot}
   {p3_table}
+</div>
+
+<div style="{section_style}">
+  <h2>Damage Dealt per Spell (per cast total)</h2>
+  <p style="color:#888;font-style:italic;font-size:13px;margin-top:-8px;">Excludes kill hits, unsourced hits, and charm proc hits. Each point is the total damage across all targets hit by one cast.</p>
+  {p3b_plot}
+  {p3b_table}
 </div>
 </section>
 
