@@ -1746,5 +1746,59 @@
     "auto_generated": true,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "inferniarch": {
+    "file": "words/inferniarch.png",
+    "width": 71,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "broodrider": {
+    "file": "words/broodrider.png",
+    "width": 70,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "hellhunter": {
+    "file": "words/hellhunter.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "sineater": {
+    "file": "words/sineater.png",
+    "width": 54,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "scroll": {
+    "file": "words/scroll.png",
+    "width": 35,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "gorger": {
+    "file": "words/gorger.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
