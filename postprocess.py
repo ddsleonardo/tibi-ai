@@ -82,7 +82,7 @@ def _fetch_creature_names() -> list[str]:
     return [n for n in names if isinstance(n, str) and n.strip()]
 
 
-def _group_similar_names(names: list[str], threshold: float = 0.75) -> dict[str, str]:
+def _group_similar_names(names: list[str], threshold: float = 0.85) -> dict[str, str]:
     """Group OCR variants by fuzzy similarity. Returns {variant: canonical}.
 
     The first name in each group (i.e. the first element of `names` that
