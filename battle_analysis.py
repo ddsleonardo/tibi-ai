@@ -439,7 +439,7 @@ def section_targets_per_cast(df: pd.DataFrame) -> tuple[str, str]:
             xbins=dict(start=0.5, end=max_targets + 0.5, size=1),
         ))
     fig.update_layout(
-        barmode="overlay",
+        barmode="group",
         title=dict(text="Targets Hit per Spell (per cast)", font=dict(color="#ccc")),
         paper_bgcolor="#111",
         plot_bgcolor="#1a1a1a",
