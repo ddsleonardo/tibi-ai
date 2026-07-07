@@ -17,6 +17,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import requests
+from bs4 import BeautifulSoup
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -35,9 +37,12 @@ OUTPUT_ROOT      = REPO_ROOT / "output"
 _FONT_WORDS_DIR  = REPO_ROOT / "font_template" / "words"
 _WORDS_META_PATH = REPO_ROOT / "font_template" / "words.json"
 _ITEMS_PATH      = REPO_ROOT / "items.json"
+_CREATURES_PATH  = REPO_ROOT / "creatures.json"
 
 _VALID_ELEMENTS  = {"D", "H", "F", "I", "P", "N", "E", ""}
-_weapons_cache: list[dict] | None = None
+_weapons_cache:   list[dict] | None = None
+_bazaar_cache:    list[dict] | None = None
+_creatures_cache: list[dict] | None = None
 
 app = FastAPI(title="tibi-ai webui")
 
@@ -621,6 +626,95 @@ def list_weapons() -> list:
             if it.get("objectclass") == "Weapons" and it.get("proficiency") is not None
         ]
     return _weapons_cache
+
+
+# ── Creatures (Hunt Planner) ──────────────────────────────────────────────────
+
+@app.get("/api/creatures")
+def search_creatures(q: str = "", limit: int = 20) -> list:
+    """Search the committed creature list by name substring (case-insensitive).
+
+    Backed by creatures.json (regenerate with scripts/fetch_creatures.py).
+    Each record carries HP, exp, a sprite URL and the 7 elemental modifiers
+    as percentages (100 = neutral, 0 = immune, null = unknown).
+    """
+    global _creatures_cache
+    if _creatures_cache is None:
+        _creatures_cache = json.loads(_CREATURES_PATH.read_text()) if _CREATURES_PATH.exists() else []
+
+    query = q.strip().lower()
+    if len(query) < 2:
+        return []
+    matches = [c for c in _creatures_cache if query in c["name"].lower()]
+    # Prefer names that start with the query, then alphabetical
+    matches.sort(key=lambda c: (not c["name"].lower().startswith(query), c["name"].lower()))
+    return matches[:limit]
+
+
+# ── FF12 Bazaar ───────────────────────────────────────────────────────────────
+
+def _scrape_bazaar() -> list[dict]:
+    resp = requests.get(
+        "https://finalfantasy.fandom.com/api.php",
+        params={"action": "parse", "page": "Bazaar_(Final_Fantasy_XII)",
+                "prop": "text", "format": "json"},
+        headers={"User-Agent": "Mozilla/5.0"},
+        timeout=15,
+    )
+    html = resp.json()["parse"]["text"]["*"]
+    soup = BeautifulSoup(html, "html.parser")
+
+    zodiac_heading = soup.find(id="Zodiac_versions")
+    table: BeautifulSoup | None = None
+    for sibling in zodiac_heading.parent.next_siblings:
+        if getattr(sibling, "name", None) == "table":
+            table = sibling
+            break
+    if table is None:
+        raise ValueError("Zodiac versions table not found in wiki HTML")
+
+    items: list[dict] = []
+    current: dict | None = None
+    remaining_rows = 0
+
+    for row in table.find_all("tr")[1:]:  # skip header
+        th = row.find("th")
+        tds = row.find_all("td")
+
+        if th is not None and len(tds) >= 3:
+            name = th.get_text(" ", strip=True).strip("* \n")
+            rowspan = int(th.get("rowspan", 1))
+            remaining_rows = rowspan - 1
+            contents = tds[0].get_text(" ", strip=True)
+            ingredient = tds[1].get_text(strip=True)
+            try:
+                qty = int(tds[2].get_text(strip=True).replace(",", ""))
+            except ValueError:
+                qty = 0
+            current = {
+                "name": name,
+                "contents": contents,
+                "ingredients": [{"name": ingredient, "qty": qty}],
+            }
+            items.append(current)
+        elif current is not None and remaining_rows > 0 and len(tds) >= 2:
+            ingredient = tds[0].get_text(strip=True)
+            try:
+                qty = int(tds[1].get_text(strip=True).replace(",", ""))
+            except ValueError:
+                qty = 0
+            current["ingredients"].append({"name": ingredient, "qty": qty})
+            remaining_rows -= 1
+
+    return items
+
+
+@app.get("/api/bazaar")
+def get_bazaar() -> list[dict]:
+    global _bazaar_cache
+    if _bazaar_cache is None:
+        _bazaar_cache = _scrape_bazaar()
+    return _bazaar_cache
 
 
 # ── Inline calibration (replaces the iframe/8765 approach) ────────────────────

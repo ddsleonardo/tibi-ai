@@ -79,6 +79,20 @@ export interface GlyphMatchesResult {
   blacklisted: string[]
 }
 
+export type { CreatureModifiers } from './huntPlanner'
+import type { CreatureModifiers } from './huntPlanner'
+
+export interface BazaarIngredient {
+  name: string
+  qty:  number
+}
+
+export interface BazaarItem {
+  name:        string
+  contents:    string
+  ingredients: BazaarIngredient[]
+}
+
 export interface WebUiInputNeeded {
   WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'modifiers' | 'summons'
   candidates?: [string, number][]          // player_pick
@@ -174,4 +188,9 @@ export const api = {
     ),
 
   weapons: () => request<WeaponEntry[]>('/weapons'),
+
+  bazaar: () => request<BazaarItem[]>('/bazaar'),
+
+  creatures: (q: string) =>
+    request<CreatureModifiers[]>(`/creatures?q=${encodeURIComponent(q)}`),
 }
