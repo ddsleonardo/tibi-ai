@@ -3,162 +3,1838 @@
     "file": "words/loses.png",
     "width": 33,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "hitpoints": {
     "file": "words/hitpoints.png",
     "width": 56,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
-  "due to an": {
-    "file": "words/due_to_an.png",
-    "width": 60,
+  "hitpoint": {
+    "file": "words/hitpoint.png",
+    "width": 50,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "words/hitpoints.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "due to your": {
     "file": "words/due_to_your.png",
     "width": 75,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "attack": {
     "file": "words/attack.png",
     "width": 40,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "attack by": {
     "file": "words/attack_by.png",
     "width": 60,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "critical": {
     "file": "words/critical.png",
     "width": 44,
     "height": 11,
-    "source": "sample_003978.png"
+    "source": "sample_003978.png",
+    "left_pad": 3,
+    "right_pad": 3
   },
   "charm": {
     "file": "words/charm.png",
     "width": 40,
     "height": 11,
-    "source": "sample_002595.png"
+    "source": "sample_002595.png",
+    "left_pad": 3,
+    "right_pad": 1
   },
   "Bounty Talisman Effect: More Damage Dealt": {
     "file": "words/Bounty_Talisman_Effectcolon_More_Damage_Dealt.png",
     "width": 285,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Bounty": {
     "file": "words/Bounty.png",
     "width": 44,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Talisman": {
     "file": "words/Talisman.png",
     "width": 59,
     "height": 11,
-    "source": "sample_002654.png"
-  },
-  "Effect:": {
-    "file": "words/Effectcolon.png",
-    "width": 41,
-    "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "More": {
     "file": "words/More.png",
     "width": 31,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Damage": {
     "file": "words/Damage.png",
     "width": 52,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Dealt": {
     "file": "words/Dealt.png",
     "width": 34,
     "height": 11,
-    "source": "sample_002654.png"
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 1
   },
   "attack. (": {
     "file": "words/attack_dot_open.png",
     "width": 54,
     "height": 11,
-    "source": "sample_002844.png"
-  },
-  ". (": {
-    "file": "words/dot_open.png",
-    "width": 13,
-    "height": 11,
-    "source": "sample_002844.png"
+    "source": "sample_002844.png",
+    "left_pad": 3,
+    "right_pad": 1
   },
   "low blow": {
     "file": "words/low_blow.png",
     "width": 55,
     "height": 11,
-    "source": "sample_002537.png"
+    "source": "sample_002537.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "overflux": {
     "file": "words/overflux.png",
     "width": 54,
     "height": 11,
-    "source": "sample_007848.png"
+    "source": "sample_007848.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Expose Weakness": {
     "file": "words/Expose_Weakness.png",
     "width": 116,
     "height": 11,
-    "source": "sample_002799.png"
+    "source": "sample_002799.png",
+    "left_pad": 1,
+    "right_pad": 1
   },
   "Expose": {
     "file": "words/Expose.png",
     "width": 46,
     "height": 11,
-    "source": "sample_002799.png"
+    "source": "sample_002799.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Weakness": {
     "file": "words/Weakness.png",
     "width": 65,
     "height": 11,
-    "source": "sample_002799.png"
+    "source": "sample_002799.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "increased damage by": {
     "file": "words/increased_damage_by.png",
     "width": 139,
     "height": 11,
-    "source": "sample_002799.png"
+    "source": "sample_002799.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "Using one of": {
     "file": "words/Using_one_of.png",
     "width": 81,
     "height": 11,
-    "source": "sample_003424.png"
-  },
-  "potions...": {
-    "file": "words/potionsdotdotdot.png",
-    "width": 59,
-    "height": 11,
-    "source": "sample_003424.png"
-  },
-  "runes...": {
-    "file": "words/runesdotdotdot.png",
-    "width": 48,
-    "height": 11,
-    "source": "sample_003424.png"
+    "source": "sample_003424.png",
+    "left_pad": 1,
+    "right_pad": 3
   },
   "mana": {
     "file": "words/mana.png",
     "width": 35,
     "height": 11,
-    "source": "004641.png"
+    "source": "004641.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "You lose": {
+    "file": "words/You_lose.png",
+    "width": 53,
+    "height": 11,
+    "source": "027176.png",
+    "left_pad": 1,
+    "right_pad": 3
+  },
+  "healed": {
+    "file": "words/healed.png",
+    "width": 42,
+    "height": 11,
+    "source": "050493.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "hitpoints.": {
+    "file": "words/hitpoints_dot.png",
+    "width": 59,
+    "height": 11,
+    "source": "words/hitpoints.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "hitpoint.": {
+    "file": "words/hitpoint_dot.png",
+    "width": 52,
+    "height": 11,
+    "source": "words/hitpoint.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "attack.": {
+    "file": "words/attack_dot.png",
+    "width": 43,
+    "height": 11,
+    "source": "words/attack.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "Effect:": {
+    "file": "words/Effectcolon.png",
+    "width": 41,
+    "height": 11,
+    "source": "sample_002654.png",
+    "left_pad": 1,
+    "right_pad": 3
+  },
+  "potions...": {
+    "file": "words/potionsdotdotdot.png",
+    "width": 59,
+    "height": 11,
+    "source": "sample_003424.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "runes...": {
+    "file": "words/runesdotdotdot.png",
+    "width": 48,
+    "height": 11,
+    "source": "sample_003424.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "mana.": {
+    "file": "words/mana_dot.png",
+    "width": 38,
+    "height": 11,
+    "source": "words/mana.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "Transcendence": {
+    "file": "words/Transcendence.png",
+    "width": 99,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "blightwalker": {
+    "file": "words/blightwalker.png",
+    "width": 81,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "plaguesmith": {
+    "file": "words/plaguesmith.png",
+    "width": 79,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "mastermind": {
+    "file": "words/mastermind.png",
+    "width": 77,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "juggernaut": {
+    "file": "words/juggernaut.png",
+    "width": 73,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "experience": {
+    "file": "words/experience.png",
+    "width": 72,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "hellhound": {
+    "file": "words/hellhound.png",
+    "width": 63,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "elemental": {
+    "file": "words/elemental.png",
+    "width": 64,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "increased": {
+    "file": "words/increased.png",
+    "width": 63,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "avalanche": {
+    "file": "words/avalanche.png",
+    "width": 66,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "yourself": {
+    "file": "words/yourself.png",
+    "width": 54,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "torturer": {
+    "file": "words/torturer.png",
+    "width": 53,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "platinum": {
+    "file": "words/platinum.png",
+    "width": 56,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "assassin": {
+    "file": "words/assassin.png",
+    "width": 55,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "mushroom": {
+    "file": "words/mushroom.png",
+    "width": 68,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "ultimate": {
+    "file": "words/ultimate.png",
+    "width": 53,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "complete": {
+    "file": "words/complete.png",
+    "width": 59,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Trooper": {
+    "file": "words/Trooper.png",
+    "width": 53,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "choking": {
+    "file": "words/choking.png",
+    "width": 50,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "himself": {
+    "file": "words/himself.png",
+    "width": 48,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "blessed": {
+    "file": "words/blessed.png",
+    "width": 49,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "priests": {
+    "file": "words/priests.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "outcast": {
+    "file": "words/outcast.png",
+    "width": 48,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "dropped": {
+    "file": "words/dropped.png",
+    "width": 53,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "morning": {
+    "file": "words/morning.png",
+    "width": 53,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "demonic": {
+    "file": "words/demonic.png",
+    "width": 54,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "nothing": {
+    "file": "words/nothing.png",
+    "width": 48,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "stealth": {
+    "file": "words/stealth.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "wooden": {
+    "file": "words/wooden.png",
+    "width": 49,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "weighs": {
+    "file": "words/weighs.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "mighty": {
+    "file": "words/mighty.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "gained": {
+    "file": "words/gained.png",
+    "width": 43,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "damage": {
+    "file": "words/damage.png",
+    "width": 51,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "itself": {
+    "file": "words/itself.png",
+    "width": 33,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "energy": {
+    "file": "words/energy.png",
+    "width": 45,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "battle": {
+    "file": "words/battle.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "looted": {
+    "file": "words/looted.png",
+    "width": 40,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "sudden": {
+    "file": "words/sudden.png",
+    "width": 46,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "mouldy": {
+    "file": "words/mouldy.png",
+    "width": 47,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "flasks": {
+    "file": "words/flasks.png",
+    "width": 39,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "health": {
+    "file": "words/health.png",
+    "width": 40,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "potion": {
+    "file": "words/potion.png",
+    "width": 40,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "handed": {
+    "file": "words/handed.png",
+    "width": 47,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "spirit": {
+    "file": "words/spirit.png",
+    "width": 34,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Using": {
+    "file": "words/Using.png",
+    "width": 35,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "brown": {
+    "file": "words/brown.png",
+    "width": 39,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Tibia": {
+    "file": "words/Tibia.png",
+    "width": 32,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "demon": {
+    "file": "words/demon.png",
+    "width": 43,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "steel": {
+    "file": "words/steel.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "items": {
+    "file": "words/items.png",
+    "width": 35,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "dirty": {
+    "file": "words/dirty.png",
+    "width": 30,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "great": {
+    "file": "words/great.png",
+    "width": 35,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "small": {
+    "file": "words/small.png",
+    "width": 34,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "flask": {
+    "file": "words/flask.png",
+    "width": 32,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "point": {
+    "file": "words/point.png",
+    "width": 33,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "death": {
+    "file": "words/death.png",
+    "width": 36,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "piece": {
+    "file": "words/piece.png",
+    "width": 34,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "coins": {
+    "file": "words/coins.png",
+    "width": 33,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "black": {
+    "file": "words/black.png",
+    "width": 34,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "lose": {
+    "file": "words/lose.png",
+    "width": 26,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "have": {
+    "file": "words/have.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "this": {
+    "file": "words/this.png",
+    "width": 24,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "dark": {
+    "file": "words/dark.png",
+    "width": 29,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "were": {
+    "file": "words/were.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "due to": {
+    "file": "words/due_to.png",
+    "width": 40,
+    "height": 11,
+    "source": "sample_002654.png",
+    "left_pad": 3,
+    "right_pad": 3
+  },
+  "abomination": {
+    "file": "words/abomination.png",
+    "width": 80,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "spellweaver": {
+    "file": "words/spellweaver.png",
+    "width": 79,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "warmaster": {
+    "file": "words/warmaster.png",
+    "width": 70,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "potions": {
+    "file": "words/potions.png",
+    "width": 47,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "draken": {
+    "file": "words/draken.png",
+    "width": 45,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "lizard": {
+    "file": "words/lizard.png",
+    "width": 36,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "dragon": {
+    "file": "words/dragon.png",
+    "width": 45,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "zaogun": {
+    "file": "words/zaogun.png",
+    "width": 46,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "elite": {
+    "file": "words/elite.png",
+    "width": 28,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "thunderstorm": {
+    "file": "words/thunderstorm.png",
+    "width": 89,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "shimmering": {
+    "file": "words/shimmering.png",
+    "width": 76,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "reduction": {
+    "file": "words/reduction.png",
+    "width": 61,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "gearwheel": {
+    "file": "words/gearwheel.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "prismatic": {
+    "file": "words/prismatic.png",
+    "width": 60,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "strength": {
+    "file": "words/strength.png",
+    "width": 54,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "yapunac": {
+    "file": "words/yapunac.png",
+    "width": 54,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "crystal": {
+    "file": "words/crystal.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "escaped": {
+    "file": "words/escaped.png",
+    "width": 53,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "mitmah": {
+    "file": "words/mitmah.png",
+    "width": 48,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "points": {
+    "file": "words/points.png",
+    "width": 39,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "broken": {
+    "file": "words/broken.png",
+    "width": 45,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Mitmah": {
+    "file": "words/Mitmah.png",
+    "width": 46,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "strong": {
+    "file": "words/strong.png",
+    "width": 41,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "spiked": {
+    "file": "words/spiked.png",
+    "width": 42,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "ritual": {
+    "file": "words/ritual.png",
+    "width": 34,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "cosmic": {
+    "file": "words/cosmic.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "barely": {
+    "file": "words/barely.png",
+    "width": 41,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "deadly": {
+    "file": "words/deadly.png",
+    "width": 43,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "scout": {
+    "file": "words/scout.png",
+    "width": 35,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "giant": {
+    "file": "words/giant.png",
+    "width": 33,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "green": {
+    "file": "words/green.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "tiger": {
+    "file": "words/tiger.png",
+    "width": 32,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "drill": {
+    "file": "words/drill.png",
+    "width": 25,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "hailstorm": {
+    "file": "words/hailstorm.png",
+    "width": 61,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "fireball": {
+    "file": "words/fireball.png",
+    "width": 47,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "bluebeak": {
+    "file": "words/bluebeak.png",
+    "width": 59,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "received": {
+    "file": "words/received.png",
+    "width": 56,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "prepared": {
+    "file": "words/prepared.png",
+    "width": 59,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "creature": {
+    "file": "words/creature.png",
+    "width": 55,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "sealing": {
+    "file": "words/sealing.png",
+    "width": 46,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "maximum": {
+    "file": "words/maximum.png",
+    "width": 63,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "monster": {
+    "file": "words/monster.png",
+    "width": 54,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "sacred": {
+    "file": "words/sacred.png",
+    "width": 43,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "grapes": {
+    "file": "words/grapes.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "silver": {
+    "file": "words/silver.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "depot": {
+    "file": "words/depot.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "using": {
+    "file": "words/using.png",
+    "width": 34,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "drawn": {
+    "file": "words/drawn.png",
+    "width": 39,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "pages": {
+    "file": "words/pages.png",
+    "width": 38,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "hydra": {
+    "file": "words/hydra.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "shard": {
+    "file": "words/shard.png",
+    "width": 36,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "paper": {
+    "file": "words/paper.png",
+    "width": 38,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "titan": {
+    "file": "words/titan.png",
+    "width": 30,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "level": {
+    "file": "words/level.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "gold": {
+    "file": "words/gold.png",
+    "width": 27,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "star": {
+    "file": "words/star.png",
+    "width": 26,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "blue": {
+    "file": "words/blue.png",
+    "width": 27,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "tree": {
+    "file": "words/tree.png",
+    "width": 27,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "onyx": {
+    "file": "words/onyx.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Exaltation": {
+    "file": "words/Exaltation.png",
+    "width": 65,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "pututu": {
+    "file": "words/pututu.png",
+    "width": 41,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "cursed": {
+    "file": "words/cursed.png",
+    "width": 43,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Animus": {
+    "file": "words/Animus.png",
+    "width": 47,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "aucar": {
+    "file": "words/aucar.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "pearl": {
+    "file": "words/pearl.png",
+    "width": 33,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "prey": {
+    "file": "words/prey.png",
+    "width": 29,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "seer": {
+    "file": "words/seer.png",
+    "width": 29,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "from": {
+    "file": "words/from.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "none": {
+    "file": "words/none.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "only": {
+    "file": "words/only.png",
+    "width": 27,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "some": {
+    "file": "words/some.png",
+    "width": 34,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "chip": {
+    "file": "words/chip.png",
+    "width": 26,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "wand": {
+    "file": "words/wand.png",
+    "width": 33,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "dust": {
+    "file": "words/dust.png",
+    "width": 28,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "mushrooms": {
+    "file": "words/mushrooms.png",
+    "width": 75,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "poisoned": {
+    "file": "words/poisoned.png",
+    "width": 58,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Strength": {
+    "file": "words/Strength.png",
+    "width": 55,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "splinter": {
+    "file": "words/splinter.png",
+    "width": 50,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "mastery": {
+    "file": "words/mastery.png",
+    "width": 53,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "active": {
+    "file": "words/active.png",
+    "width": 39,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Effect": {
+    "file": "words/Effect.png",
+    "width": 38,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "chuka": {
+    "file": "words/chuka.png",
+    "width": 38,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "bonus": {
+    "file": "words/bonus.png",
+    "width": 38,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "runes": {
+    "file": "words/runes.png",
+    "width": 36,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  ". (": {
+    "file": "words/dot_open.png",
+    "width": 13,
+    "height": 11,
+    "source": "sample_002844.png",
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "dragonbreath": {
+    "file": "words/dragonbreath.png",
+    "width": 88,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "fragments": {
+    "file": "words/fragments.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "enchanted": {
+    "file": "words/enchanted.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "amethysts": {
+    "file": "words/amethysts.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "wyrmling": {
+    "file": "words/wyrmling.png",
+    "width": 59,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "fragment": {
+    "file": "words/fragment.png",
+    "width": 61,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "amethyst": {
+    "file": "words/amethyst.png",
+    "width": 61,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "cinder": {
+    "file": "words/cinder.png",
+    "width": 41,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "rubies": {
+    "file": "words/rubies.png",
+    "width": 40,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "turnip": {
+    "file": "words/turnip.png",
+    "width": 39,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "violet": {
+    "file": "words/violet.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "quartz": {
+    "file": "words/quartz.png",
+    "width": 41,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "shell": {
+    "file": "words/shell.png",
+    "width": 30,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "drake": {
+    "file": "words/drake.png",
+    "width": 37,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "ruby": {
+    "file": "words/ruby.png",
+    "width": 29,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "book": {
+    "file": "words/book.png",
+    "width": 31,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "inferniarch": {
+    "file": "words/inferniarch.png",
+    "width": 71,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "broodrider": {
+    "file": "words/broodrider.png",
+    "width": 70,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "hellhunter": {
+    "file": "words/hellhunter.png",
+    "width": 67,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "sineater": {
+    "file": "words/sineater.png",
+    "width": 54,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "scroll": {
+    "file": "words/scroll.png",
+    "width": 35,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "gorger": {
+    "file": "words/gorger.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Onslaught": {
+    "file": "words/Onslaught.png",
+    "width": 65,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "necklace": {
+    "file": "words/necklace.png",
+    "width": 57,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "essence": {
+    "file": "words/essence.png",
+    "width": 52,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "freeze": {
+    "file": "words/freeze.png",
+    "width": 42,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }

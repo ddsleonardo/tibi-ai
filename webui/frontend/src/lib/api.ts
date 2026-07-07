@@ -1,0 +1,196 @@
+export interface VideoRecord {
+  name: string
+  dungeon: string
+  party: string
+  level: number | null
+  tags: string[]
+  notes: string
+  status: Record<string, string>
+}
+
+export interface TaskSnapshot {
+  task_id: string
+  video: string
+  step: string
+  cmd: string
+  status: string
+  started_at: number
+  ended_at: number | null
+  returncode: number | null
+  log: string[]
+}
+
+export interface Region {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface OcrSampleLine {
+  text: string
+  has_timestamp: boolean
+  is_continuation: boolean
+}
+
+export interface OcrSampleFrame {
+  frame_no: number
+  video_timestamp: string
+  lines: OcrSampleLine[]
+  frame_image: string
+  frame_image_url: string
+  warnings: string[]
+}
+
+export interface BuildConfig {
+  vocation: string
+  level: number | null
+  skill: number | null
+  magic_level: number | null
+  weapon: string
+  crit_chance: number
+  crit_damage: number
+  perks: string[]
+  bounty_bonus: number
+  prey_bonus: number
+  proficiency_locked: boolean
+}
+
+export interface ProficiencyPerk {
+  text:      string
+  img:       string
+  small_img: string
+  title:     string
+}
+
+export interface WeaponEntry {
+  name:        string
+  proficiency: ProficiencyPerk[][]  // up to 7 tiers, each an array of perks
+}
+
+export interface GlyphMatchItem {
+  phrase: string
+  score: number
+  image_url: string | null
+}
+
+export interface GlyphMatchesResult {
+  matched: GlyphMatchItem[]
+  blacklisted: string[]
+}
+
+export type { CreatureModifiers } from './huntPlanner'
+import type { CreatureModifiers } from './huntPlanner'
+
+export interface BazaarIngredient {
+  name: string
+  qty:  number
+}
+
+export interface BazaarItem {
+  name:        string
+  contents:    string
+  ingredients: BazaarIngredient[]
+}
+
+export interface WebUiInputNeeded {
+  WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'modifiers' | 'summons'
+  candidates?: [string, number][]          // player_pick
+  unclassified?: { name: string; count: number }[]  // entity_classify
+  creatures?: string[]                     // summons
+}
+
+const base = '/api'
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(base + path, init)
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    throw new Error(`${res.status} ${res.statusText}: ${body}`)
+  }
+  return res.json() as Promise<T>
+}
+
+function json(method: string, body: unknown): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+export const api = {
+  videos: () => request<VideoRecord[]>('/videos'),
+  video: (name: string) => request<VideoRecord>(`/videos/${encodeURIComponent(name)}`),
+  steps: () => request<string[]>('/steps'),
+  updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>
+    request<VideoRecord>(`/videos/${encodeURIComponent(name)}/tags`, json('PUT', patch)),
+  runStep: (name: string, step: string) =>
+    request<{ task_id: string; status: string }>(`/videos/${encodeURIComponent(name)}/run/${step}`, { method: 'POST' }),
+  resetStep: (name: string, step: string) =>
+    request<{ deleted: string[] }>(`/videos/${encodeURIComponent(name)}/reset/${step}`, { method: 'POST' }),
+  task: (id: string) => request<TaskSnapshot>(`/tasks/${id}`),
+  allTasks: () => request<TaskSnapshot[]>('/tasks'),
+  cancelTask: (id: string) =>
+    request<{ task_id: string; signalled: boolean }>(`/tasks/${id}/cancel`, { method: 'POST' }),
+
+  calibrateReady: () => request<{ ready: boolean }>('/calibrate/ready'),
+  calibration: (name: string) => request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/calibration`),
+
+  calibrateDetect: (name: string) =>
+    request<{ frame_w: number; frame_h: number; regions: Record<string, { x: number; y: number; w: number; h: number }> }>(
+      `/videos/${encodeURIComponent(name)}/calibrate-detect`
+    ),
+  calibrateConfirm: (name: string, local_chat: Region, server_log: Region) =>
+    request<{ task_id: string; status: string }>(
+      `/videos/${encodeURIComponent(name)}/calibrate-confirm`,
+      json('POST', { local_chat, server_log })
+    ),
+
+  entityMap: (name: string) => request<Record<string, string>>(`/videos/${encodeURIComponent(name)}/entity-map`),
+  putEntityMap: (name: string, body: { you?: string; entities?: Record<string, string>; corrected?: Record<string, string> }) =>
+    request<Record<string, string>>(`/videos/${encodeURIComponent(name)}/entity-map`, json('PUT', body)),
+
+  modifiers: (name: string) => request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/modifiers`),
+  putModifiers: (name: string, body: Record<string, unknown>) =>
+    request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/modifiers`, json('PUT', body)),
+
+  summons: (name: string) => request<string[]>(`/videos/${encodeURIComponent(name)}/summons`),
+  putSummons: (name: string, summons: string[]) =>
+    request<string[]>(`/videos/${encodeURIComponent(name)}/summons`, json('PUT', { summons })),
+
+  build: (name: string) => request<BuildConfig>(`/videos/${encodeURIComponent(name)}/build`),
+  putBuild: (name: string, body: BuildConfig) =>
+    request<BuildConfig>(`/videos/${encodeURIComponent(name)}/build`, json('PUT', body)),
+
+  wordGlyphsCandidates: (name: string) =>
+    request<{ phrase: string; image_url: string }[]>(
+      `/videos/${encodeURIComponent(name)}/word-glyphs-candidates`
+    ),
+  wordGlyphsConfirm: (name: string, approved: string[]) =>
+    request<{ saved: number }>(
+      `/videos/${encodeURIComponent(name)}/word-glyphs-confirm`,
+      json('POST', { approved })
+    ),
+
+  ocrSample: (name: string) =>
+    request<OcrSampleFrame[]>(`/videos/${encodeURIComponent(name)}/ocr-sample`),
+
+  learnFromSample: (name: string) =>
+    request<{ task_id: string; status: string }>(
+      `/videos/${encodeURIComponent(name)}/learn-from-sample`,
+      { method: 'POST' }
+    ),
+
+  ocrGlyphMatches: (name: string) =>
+    request<GlyphMatchesResult>(`/videos/${encodeURIComponent(name)}/ocr-glyph-matches`),
+
+  putGlyphBlacklist: (name: string, blacklisted: string[]) =>
+    request<{ blacklisted: string[] }>(
+      `/videos/${encodeURIComponent(name)}/ocr-glyph-blacklist`,
+      json('PUT', { blacklisted })
+    ),
+
+  weapons: () => request<WeaponEntry[]>('/weapons'),
+
+  bazaar: () => request<BazaarItem[]>('/bazaar'),
+
+  creatures: (q: string) =>
+    request<CreatureModifiers[]>(`/creatures?q=${encodeURIComponent(q)}`),
+}

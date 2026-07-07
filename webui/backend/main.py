@@ -1,0 +1,780 @@
+"""
+FastAPI entry point for the tibi-ai web UI.
+
+Run with:
+    uvicorn webui.backend.main:app --reload --port 8000
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import socket
+import sys as _sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import cv2
+import numpy as np
+import requests
+from bs4 import BeautifulSoup
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import pipeline_state, tasks, videos_meta
+from .videos_meta import REPO_ROOT
+
+# Allow importing calibrate.py from repo root
+if str(REPO_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(REPO_ROOT))
+
+OUTPUT_ROOT      = REPO_ROOT / "output"
+_FONT_WORDS_DIR  = REPO_ROOT / "font_template" / "words"
+_WORDS_META_PATH = REPO_ROOT / "font_template" / "words.json"
+_ITEMS_PATH      = REPO_ROOT / "items.json"
+_CREATURES_PATH  = REPO_ROOT / "creatures.json"
+
+_VALID_ELEMENTS  = {"D", "H", "F", "I", "P", "N", "E", ""}
+_weapons_cache:   list[dict] | None = None
+_bazaar_cache:    list[dict] | None = None
+_creatures_cache: list[dict] | None = None
+
+app = FastAPI(title="tibi-ai webui")
+
+# Dev: Vite serves the frontend on :5173 and proxies /api -> :8000, but allow
+# direct CORS too so the frontend can be opened standalone during development.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class TagsUpdate(BaseModel):
+    dungeon: str | None = None
+    party:   str | None = None      # "solo" | "duo" | "team" | ""
+    level:   int | None = None
+    tags:    list[str] | None = None
+    notes:   str | None = None
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"ok": True}
+
+
+@app.get("/api/videos")
+def list_videos() -> list[dict]:
+    out = []
+    for v in videos_meta.list_videos():
+        v["status"] = pipeline_state.all_step_statuses(v["name"])
+        out.append(v)
+    return out
+
+
+@app.get("/api/videos/{name}")
+def get_video(name: str) -> dict:
+    rec = videos_meta.get_video(name)
+    if rec is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    rec["status"] = pipeline_state.all_step_statuses(name)
+    return rec
+
+
+@app.get("/api/steps")
+def list_steps() -> list[str]:
+    """Canonical step order for the UI."""
+    return pipeline_state.STEP_ORDER
+
+
+@app.put("/api/videos/{name}/tags")
+def update_tags(name: str, body: TagsUpdate) -> dict:
+    updates = {k: v for k, v in body.model_dump().items() if v is not None}
+    try:
+        return videos_meta.update_meta(name, updates)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/videos/{name}/run/{step}")
+async def run_step(name: str, step: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    try:
+        task = await tasks.start_task(name, step)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    return {"task_id": task.task_id, "status": task.status}
+
+
+@app.post("/api/videos/{name}/reset/{step}")
+async def reset_step(name: str, step: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    try:
+        deleted = pipeline_state.reset_step(name, step)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"deleted": deleted}
+
+
+@app.get("/api/tasks")
+def list_tasks(video: str | None = None) -> list[dict]:
+    return tasks.list_tasks(video)
+
+
+@app.get("/api/tasks/{task_id}")
+def get_task(task_id: str) -> dict:
+    task = tasks.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail=f"task not found: {task_id}")
+    return task.snapshot()
+
+
+@app.post("/api/tasks/{task_id}/cancel")
+async def cancel_task(task_id: str) -> dict:
+    task = tasks.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail=f"task not found: {task_id}")
+    signalled = await tasks.cancel_task(task_id)
+    return {"task_id": task_id, "signalled": signalled}
+
+
+# ── Video thumbnail ────────────────────────────────────────────────────────────
+
+@app.get("/api/videos/{name}/thumbnail")
+def get_thumbnail(name: str) -> Response:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    video_path = videos_meta.VIDEOS_DIR / name
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise HTTPException(status_code=500, detail="could not open video")
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, total // 2))
+        ok, frame = cap.read()
+        if not ok:
+            raise HTTPException(status_code=500, detail="could not read frame")
+        # Scale down to max 960px wide to keep response small
+        h, w = frame.shape[:2]
+        if w > 960:
+            scale = 960 / w
+            frame = cv2.resize(frame, (960, int(h * scale)), interpolation=cv2.INTER_AREA)
+        _, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
+        return Response(content=buf.tobytes(), media_type="image/jpeg")
+    finally:
+        cap.release()
+
+
+# ── Calibration result viewer ─────────────────────────────────────────────────
+
+_CAL_IMAGES = {"bg_local_chat.png", "bg_server_log.png", "linemap_local_chat.png", "linemap_server_log.png"}
+
+
+@app.get("/api/videos/{name}/calibration")
+def get_calibration(name: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_calibration" / "calibration.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="calibration not done yet")
+    return _read_json(path)  # type: ignore[return-value]
+
+
+@app.get("/api/videos/{name}/calibration/{filename}")
+def get_calibration_image(name: str, filename: str) -> Response:
+    if filename not in _CAL_IMAGES:
+        raise HTTPException(status_code=404, detail=f"unknown calibration file: {filename}")
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_calibration" / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="file not found")
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
+# ── Calibrate readiness probe ──────────────────────────────────────────────────
+
+_CAL = "http://127.0.0.1:8765"
+
+
+@app.get("/api/calibrate/ready")
+def calibrate_ready() -> dict:
+    """Check whether calibrate.py's HTTP server is up on port 8765."""
+    try:
+        with socket.create_connection(("127.0.0.1", 8765), timeout=0.5):
+            return {"ready": True}
+    except OSError:
+        return {"ready": False}
+
+
+@app.get("/api/calibrate/ui", response_class=HTMLResponse)
+def calibrate_ui() -> HTMLResponse:
+    """Proxy calibrate.py's HTML page, rewriting internal paths to stay same-origin."""
+    try:
+        with urllib.request.urlopen(f"{_CAL}/") as r:
+            html = r.read().decode()
+    except urllib.error.URLError:
+        raise HTTPException(status_code=503, detail="Calibration server not running")
+    html = html.replace('src="/frame.png"', 'src="/api/calibrate/frame.png"')
+    html = html.replace("fetch('/save',", "fetch('/api/calibrate/save',")
+    return HTMLResponse(html)
+
+
+@app.get("/api/calibrate/frame.png")
+def calibrate_frame() -> Response:
+    """Proxy the frame image from calibrate.py's server."""
+    try:
+        with urllib.request.urlopen(f"{_CAL}/frame.png") as r:
+            data = r.read()
+    except urllib.error.URLError:
+        raise HTTPException(status_code=503, detail="Calibration server not running")
+    return Response(content=data, media_type="image/png")
+
+
+@app.post("/api/calibrate/save")
+async def calibrate_save(request: Request) -> Response:
+    """Forward the region-save POST to calibrate.py's server."""
+    body = await request.body()
+    req = urllib.request.Request(
+        f"{_CAL}/save",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req) as r:
+            text = r.read()
+    except urllib.error.URLError:
+        raise HTTPException(status_code=503, detail="Calibration server not running")
+    return Response(content=text, media_type="text/plain")
+
+
+# ── Per-video interactive-step data endpoints ──────────────────────────────────
+
+def _output_dir(name: str) -> Path:
+    return OUTPUT_ROOT / Path(name).stem
+
+
+def _read_json(path: Path) -> dict | list:
+    if not path.exists():
+        return {}
+    with open(path) as f:
+        return json.load(f)
+
+
+def _write_json(path: Path, data: dict | list) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+# Character build
+
+class BuildBody(BaseModel):
+    vocation: str = "knight"
+    level: int | None = None
+    skill: int | None = None
+    magic_level: int | None = None
+    weapon: str = ""
+    crit_chance: float = 10.0
+    crit_damage: float = 50.0
+    perks: list[str] = []
+    bounty_bonus: float = 0.0
+    prey_bonus: float = 0.0
+    proficiency_locked: bool = False
+
+
+@app.get("/api/videos/{name}/build")
+def get_build(name: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return _read_json(_output_dir(name) / "build.json")  # type: ignore[return-value]
+
+
+@app.put("/api/videos/{name}/build")
+def put_build(name: str, body: BuildBody) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "build.json"
+    data = body.model_dump()
+    _write_json(path, data)
+    return data
+
+
+# Entity map (postprocess)
+
+class EntityMapUpdate(BaseModel):
+    you: str | None = None
+    entities: dict[str, str] | None = None   # name → "player" | "creature"
+    corrected: dict[str, str] | None = None  # name → corrected creature name
+
+
+@app.get("/api/videos/{name}/entity-map")
+def get_entity_map(name: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return _read_json(_output_dir(name) / "entity_map.json")  # type: ignore[return-value]
+
+
+@app.put("/api/videos/{name}/entity-map")
+def put_entity_map(name: str, body: EntityMapUpdate) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "entity_map.json"
+    existing: dict = _read_json(path)  # type: ignore[assignment]
+    if body.you is not None:
+        existing["_you"] = body.you
+    for entity_name, kind in (body.entities or {}).items():
+        if kind not in ("player", "creature"):
+            raise HTTPException(status_code=400, detail=f"invalid kind: {kind!r}")
+        existing[entity_name] = kind
+    for entity_name, corrected in (body.corrected or {}).items():
+        existing[f"_name:{entity_name}"] = corrected
+    _write_json(path, existing)
+    return existing
+
+
+# Modifiers (damage_summary)
+
+class ModifiersUpdate(BaseModel):
+    weapon_element: str | None = None
+    crit_damage: float | None = None
+    crit_chance: float | None = None
+    bounty: float | None = None
+    prey: float | None = None
+
+
+@app.get("/api/videos/{name}/modifiers")
+def get_modifiers(name: str) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return _read_json(_output_dir(name) / "modifiers.json")  # type: ignore[return-value]
+
+
+@app.put("/api/videos/{name}/modifiers")
+def put_modifiers(name: str, body: ModifiersUpdate) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    if body.weapon_element is not None and body.weapon_element.upper() not in _VALID_ELEMENTS:
+        raise HTTPException(status_code=400, detail=f"invalid weapon_element: {body.weapon_element!r}")
+    path = _output_dir(name) / "modifiers.json"
+    existing: dict = _read_json(path)  # type: ignore[assignment]
+    _key_map = {"bounty": "bounty_talisman", "prey": "prey_damage"}
+    updates = {_key_map.get(k, k): v for k, v in body.model_dump().items() if v is not None}
+    if "weapon_element" in updates:
+        updates["weapon_element"] = updates["weapon_element"].upper()
+    existing.update(updates)
+    _write_json(path, existing)
+    return existing
+
+
+# Summons (damage_summary)
+
+class SummonsUpdate(BaseModel):
+    summons: list[str]
+
+
+@app.get("/api/videos/{name}/summons")
+def get_summons(name: str) -> list:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    result = _read_json(_output_dir(name) / "summons.json")
+    return result if isinstance(result, list) else []
+
+
+@app.put("/api/videos/{name}/summons")
+def put_summons(name: str, body: SummonsUpdate) -> list:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    _write_json(_output_dir(name) / "summons.json", body.summons)
+    return body.summons
+
+
+# ── Word-glyph candidate review ───────────────────────────────────────────────
+
+_CANDIDATE_FILE_RE = re.compile(r'^\d{3}\.png$')
+_WORDS_META = REPO_ROOT / "font_template" / "words.json"
+
+
+def _safe_glyph_filename(phrase: str) -> str:
+    name = phrase.replace(" ", "_").replace(":", "colon").replace(".", "dot")
+    return re.sub(r"[()[\]/\\]", "", name)
+
+
+def _save_glyph_from_png(phrase: str, png_bytes: bytes) -> None:
+    safe_name = _safe_glyph_filename(phrase)
+    out_dir = REPO_ROOT / "font_template" / "words"
+    out_dir.mkdir(exist_ok=True)
+    (out_dir / f"{safe_name}.png").write_bytes(png_bytes)
+
+    arr = np.frombuffer(png_bytes, np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
+    h, w = (img.shape[:2] if img is not None else (11, 0))
+
+    with open(_WORDS_META) as f:
+        meta = json.load(f)
+    meta[phrase] = {
+        "file":           f"words/{safe_name}.png",
+        "width":          w,
+        "height":         h,
+        "source":         "learn_word_glyphs",
+        "auto_generated": True,
+        "left_pad":       1,
+        "right_pad":      1,
+    }
+    with open(_WORDS_META, "w") as f:
+        json.dump(meta, f, indent=2)
+
+
+def _encode_uri_component(s: str) -> str:
+    from urllib.parse import quote
+    return quote(s, safe="")
+
+
+@app.get("/api/videos/{name}/word-glyphs-candidates")
+def get_word_glyphs_candidates(name: str) -> list:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    manifest_path = _output_dir(name) / "_word_glyphs" / "candidates.json"
+    if not manifest_path.exists():
+        return []
+    with open(manifest_path) as f:
+        items = json.load(f)
+    encoded = _encode_uri_component(name)
+    return [
+        {
+            "phrase":    item["phrase"],
+            "image_url": f"/api/videos/{encoded}/word-glyphs-candidates/{item['file']}",
+        }
+        for item in items
+    ]
+
+
+@app.get("/api/videos/{name}/word-glyphs-candidates/{filename}")
+def get_word_glyph_image(name: str, filename: str) -> Response:
+    if not _CANDIDATE_FILE_RE.match(filename):
+        raise HTTPException(status_code=404, detail="invalid filename")
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_word_glyphs" / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="file not found")
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
+class WordGlyphsConfirmBody(BaseModel):
+    approved: list[str]
+
+
+@app.post("/api/videos/{name}/word-glyphs-confirm")
+def confirm_word_glyphs(name: str, body: WordGlyphsConfirmBody) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    staging_dir = _output_dir(name) / "_word_glyphs"
+    manifest_path = staging_dir / "candidates.json"
+    if not manifest_path.exists():
+        raise HTTPException(status_code=404, detail="no candidates — run the scan first")
+    with open(manifest_path) as f:
+        items = json.load(f)
+    phrase_to_file = {item["phrase"]: item["file"] for item in items}
+
+    saved = 0
+    for phrase in body.approved:
+        png_path = staging_dir / phrase_to_file[phrase]
+        if phrase not in phrase_to_file or not png_path.exists():
+            continue
+        _save_glyph_from_png(phrase, png_path.read_bytes())
+        saved += 1
+
+    _write_json(staging_dir / "approved.json", body.approved)
+    return {"saved": saved}
+
+
+# ── OCR sample diagnostic ────────────────────────────────────────────────────
+
+_OCR_SAMPLE_FILE_RE = re.compile(r'^\d{2}_frame\.png$')
+
+
+@app.get("/api/videos/{name}/ocr-sample")
+def ocr_sample_results(name: str) -> list:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    results_path = _output_dir(name) / "_ocr_sample" / "results.json"
+    if not results_path.exists():
+        return []
+    with open(results_path) as f:
+        results = json.load(f)
+    encoded = _encode_uri_component(name)
+    for r in results:
+        r["frame_image_url"] = f"/api/videos/{encoded}/ocr-sample/{r['frame_image']}"
+    return results
+
+
+@app.get("/api/videos/{name}/ocr-sample/{filename}")
+def ocr_sample_image(name: str, filename: str) -> Response:
+    if not _OCR_SAMPLE_FILE_RE.match(filename):
+        raise HTTPException(status_code=404)
+    path = _output_dir(name) / "_ocr_sample" / filename
+    if not path.exists():
+        raise HTTPException(status_code=404)
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
+@app.post("/api/videos/{name}/learn-from-sample")
+async def learn_from_sample(name: str) -> dict:
+    """Start learn_word_glyphs using the frame indices from the OCR sample."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    results_path = _output_dir(name) / "_ocr_sample" / "results.json"
+    if not results_path.exists():
+        raise HTTPException(status_code=404, detail="no OCR sample — run Sample OCR first")
+    with open(results_path) as f:
+        sample_results = json.load(f)
+    frame_indices = ",".join(str(r["frame_no"]) for r in sample_results)
+    task = await tasks.start_task(
+        name,
+        "learn_word_glyphs",
+        extra_args=["--non-interactive", "--frame-indices", frame_indices],
+    )
+    return {"task_id": task.task_id, "status": task.status}
+
+
+# ── Word glyph discovery / blacklist ─────────────────────────────────────────
+
+
+@app.get("/api/font-template/words/{filename}")
+def get_word_glyph_image(filename: str) -> Response:
+    """Serve a word glyph PNG from font_template/words/ for the UI."""
+    if "/" in filename or ".." in filename or not filename.endswith(".png"):
+        raise HTTPException(status_code=404, detail="invalid filename")
+    path = _FONT_WORDS_DIR / filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="not found")
+    return Response(content=path.read_bytes(), media_type="image/png")
+
+
+@app.get("/api/videos/{name}/ocr-glyph-matches")
+def ocr_glyph_matches(name: str) -> dict:
+    """Return matched_glyphs.json and blacklist.json for the Glyph Filter UI.
+
+    Response: {"matched": [{"phrase": str, "image_url": str|null}], "blacklisted": [str]}
+    """
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    out_dir = _output_dir(name)
+
+    matched_path   = out_dir / "_ocr_sample" / "matched_glyphs.json"
+    blacklist_path = out_dir / "_word_glyphs" / "blacklist.json"
+
+    # matched_glyphs.json is [{phrase, score}, ...] sorted by score desc
+    matched_raw: list[dict] = json.loads(matched_path.read_text()) if matched_path.exists() else []
+    blacklisted: list[str]  = json.loads(blacklist_path.read_text()) if blacklist_path.exists() else []
+
+    words_meta = json.loads(_WORDS_META_PATH.read_text()) if _WORDS_META_PATH.exists() else {}
+    matched = []
+    for entry in matched_raw:
+        phrase = entry["phrase"]
+        score  = entry.get("score", 0.0)
+        info   = words_meta.get(phrase, {})
+        img_name = Path(info["file"]).name if info.get("file") else None
+        matched.append({
+            "phrase":    phrase,
+            "score":     score,
+            "image_url": f"/api/font-template/words/{img_name}" if img_name else None,
+        })
+    return {"matched": matched, "blacklisted": blacklisted}
+
+
+class GlyphBlacklistBody(BaseModel):
+    blacklisted: list[str]
+
+
+@app.put("/api/videos/{name}/ocr-glyph-blacklist")
+def put_glyph_blacklist(name: str, body: GlyphBlacklistBody) -> dict:
+    """Save the per-video word glyph blacklist."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_word_glyphs" / "blacklist.json"
+    _write_json(path, sorted(set(body.blacklisted)))
+    return {"blacklisted": sorted(set(body.blacklisted))}
+
+
+
+# ── Weapons + proficiency ─────────────────────────────────────────────────────
+
+@app.get("/api/weapons")
+def list_weapons() -> list:
+    """Return all weapons (objectclass=Weapons) that have a proficiency table."""
+    global _weapons_cache
+    if _weapons_cache is None:
+        items = json.loads(_ITEMS_PATH.read_text())
+        _weapons_cache = [
+            {"name": it["name"], "proficiency": it["proficiency"]}
+            for it in items
+            if it.get("objectclass") == "Weapons" and it.get("proficiency") is not None
+        ]
+    return _weapons_cache
+
+
+# ── Creatures (Hunt Planner) ──────────────────────────────────────────────────
+
+@app.get("/api/creatures")
+def search_creatures(q: str = "", limit: int = 20) -> list:
+    """Search the committed creature list by name substring (case-insensitive).
+
+    Backed by creatures.json (regenerate with scripts/fetch_creatures.py).
+    Each record carries HP, exp, a sprite URL and the 7 elemental modifiers
+    as percentages (100 = neutral, 0 = immune, null = unknown).
+    """
+    global _creatures_cache
+    if _creatures_cache is None:
+        _creatures_cache = json.loads(_CREATURES_PATH.read_text()) if _CREATURES_PATH.exists() else []
+
+    query = q.strip().lower()
+    if len(query) < 2:
+        return []
+    matches = [c for c in _creatures_cache if query in c["name"].lower()]
+    # Prefer names that start with the query, then alphabetical
+    matches.sort(key=lambda c: (not c["name"].lower().startswith(query), c["name"].lower()))
+    return matches[:limit]
+
+
+# ── FF12 Bazaar ───────────────────────────────────────────────────────────────
+
+def _scrape_bazaar() -> list[dict]:
+    resp = requests.get(
+        "https://finalfantasy.fandom.com/api.php",
+        params={"action": "parse", "page": "Bazaar_(Final_Fantasy_XII)",
+                "prop": "text", "format": "json"},
+        headers={"User-Agent": "Mozilla/5.0"},
+        timeout=15,
+    )
+    html = resp.json()["parse"]["text"]["*"]
+    soup = BeautifulSoup(html, "html.parser")
+
+    zodiac_heading = soup.find(id="Zodiac_versions")
+    table: BeautifulSoup | None = None
+    for sibling in zodiac_heading.parent.next_siblings:
+        if getattr(sibling, "name", None) == "table":
+            table = sibling
+            break
+    if table is None:
+        raise ValueError("Zodiac versions table not found in wiki HTML")
+
+    items: list[dict] = []
+    current: dict | None = None
+    remaining_rows = 0
+
+    for row in table.find_all("tr")[1:]:  # skip header
+        th = row.find("th")
+        tds = row.find_all("td")
+
+        if th is not None and len(tds) >= 3:
+            name = th.get_text(" ", strip=True).strip("* \n")
+            rowspan = int(th.get("rowspan", 1))
+            remaining_rows = rowspan - 1
+            contents = tds[0].get_text(" ", strip=True)
+            ingredient = tds[1].get_text(strip=True)
+            try:
+                qty = int(tds[2].get_text(strip=True).replace(",", ""))
+            except ValueError:
+                qty = 0
+            current = {
+                "name": name,
+                "contents": contents,
+                "ingredients": [{"name": ingredient, "qty": qty}],
+            }
+            items.append(current)
+        elif current is not None and remaining_rows > 0 and len(tds) >= 2:
+            ingredient = tds[0].get_text(strip=True)
+            try:
+                qty = int(tds[1].get_text(strip=True).replace(",", ""))
+            except ValueError:
+                qty = 0
+            current["ingredients"].append({"name": ingredient, "qty": qty})
+            remaining_rows -= 1
+
+    return items
+
+
+@app.get("/api/bazaar")
+def get_bazaar() -> list[dict]:
+    global _bazaar_cache
+    if _bazaar_cache is None:
+        _bazaar_cache = _scrape_bazaar()
+    return _bazaar_cache
+
+
+# ── Inline calibration (replaces the iframe/8765 approach) ────────────────────
+
+@app.get("/api/videos/{name}/calibrate-detect")
+def calibrate_detect(name: str) -> dict:
+    """Extract the calibration frame and auto-detect chat regions.
+    Returns frame dimensions and detected regions in original frame coordinates.
+    This is a sync endpoint; FastAPI runs it in a thread pool automatically.
+    """
+    from calibrate import auto_detect  # noqa: PLC0415
+
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    video_path = videos_meta.VIDEOS_DIR / name
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise HTTPException(status_code=500, detail="could not open video")
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(total * 2 / 3))
+        ok, frame = cap.read()
+        if not ok:
+            raise HTTPException(status_code=500, detail="could not read frame")
+    finally:
+        cap.release()
+
+    fh, fw = frame.shape[:2]
+    try:
+        regions = auto_detect(frame)
+    except ValueError:
+        mid = fw // 2
+        y0 = fh // 2
+        regions = {
+            "local_chat": {"x": 0,   "y": y0, "w": mid,      "h": fh - y0},
+            "server_log": {"x": mid, "y": y0, "w": fw - mid, "h": fh - y0},
+        }
+    return {"frame_w": fw, "frame_h": fh, "regions": regions}
+
+
+class CalibrateConfirmBody(BaseModel):
+    local_chat: dict
+    server_log: dict
+
+
+@app.post("/api/videos/{name}/calibrate-confirm")
+async def calibrate_confirm(name: str, body: CalibrateConfirmBody) -> dict:
+    """Save confirmed regions to calibration.json and start post-calibration task."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    cal_path = _output_dir(name) / "_calibration" / "calibration.json"
+    cal_path.parent.mkdir(parents=True, exist_ok=True)
+    _write_json(cal_path, {"local_chat": body.local_chat, "server_log": body.server_log})
+    try:
+        task = await tasks.start_task(name, "calibrate", extra_args=["--post-calibration"])
+    except (ValueError, FileNotFoundError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"task_id": task.task_id, "status": task.status}
+
+
+# Serve pipeline output files (e.g. battle analysis HTML reports).
+# Mounted last so all API routes above take priority.
+app.mount("/api/output", StaticFiles(directory=str(OUTPUT_ROOT)), name="output_files")

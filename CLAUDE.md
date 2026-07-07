@@ -55,6 +55,13 @@ Useful flags for `extract_log.py`:
 - Entity resolution: TibiaWiki API for creature lookup, interactive prompt for players
 - Results cached in `entity_map.json` to avoid re-querying on re-runs
 
+## Git conventions
+
+- Commit every change — never leave completed work uncommitted in the working tree.
+- Split big changes into multiple atomic commits, each a single logical unit
+  (e.g. pipeline/data vs UI, or one feature per commit), rather than one large
+  catch-all commit.
+
 ## Environment
 
 - Python 3.12, venv at `./venv/`

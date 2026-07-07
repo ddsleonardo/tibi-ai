@@ -8,6 +8,7 @@ Usage:
 import argparse
 import json
 import re
+import sys
 import time
 import urllib.request
 from collections import Counter
@@ -15,7 +16,7 @@ from difflib import SequenceMatcher
 from multiprocessing import Pool, cpu_count
 from pathlib import Path
 
-from templates import match_line
+from lib.templates import match_line
 
 TIBIAWIKI_CREATURES_URL = "https://tibiawiki.dev/api/creatures"
 
@@ -27,14 +28,27 @@ TIBIAWIKI_CREATURES_URL = "https://tibiawiki.dev/api/creatures"
 
 _OUTPUT_ROUTING: dict[str, str] = {
     "spell_cast": "spell_log.json",
+    "loot":      "loot_log.json",
 }
 _DEFAULT_OUTPUT  = "battle_log.json"
 _REJECTED_OUTPUT = "rejected_log.json"
 
 
+# Hard-coded OCR fixes applied before template matching. Each entry is
+# (search, replace) and is applied left-to-right with .replace(). Keep the
+# list short and only add cases where the failure mode is unambiguous.
+# "1 oot of " — the leading "L" in "Loot" reliably OCRs as "1".
+_OCR_REPLACEMENTS: list[tuple[str, str]] = [
+    ("1 oot of ", "Loot of "),
+]
+
+
 def _classify_entry(item: dict) -> dict:
     """Classify a single entry. Returns dict with 'matched' key."""
-    result = match_line(item["text"])
+    text = item["text"]
+    for search, replace in _OCR_REPLACEMENTS:
+        text = text.replace(search, replace)
+    result = match_line(text)
     base = {
         "log_source": item.get("log_source", "server_log"),
         "timestamp": item["timestamp"],
@@ -44,7 +58,7 @@ def _classify_entry(item: dict) -> dict:
         "status": item.get("status", "new"),
     }
     if result is None:
-        return {"matched": False, **base, "text": item["text"]}
+        return {"matched": False, **base, "text": text}
     return {"matched": True, **base, **result}
 
 
@@ -68,10 +82,14 @@ def _fetch_creature_names() -> list[str]:
     return [n for n in names if isinstance(n, str) and n.strip()]
 
 
-def _group_similar_names(names: list[str], threshold: float = 0.75) -> dict[str, str]:
-    """Group OCR variants by fuzzy similarity. Returns {variant: canonical}."""
-    # Sort by frequency (most common first) to pick best canonical form
-    sorted_names = sorted(names, key=len, reverse=True)
+def _group_similar_names(names: list[str], threshold: float = 0.85) -> dict[str, str]:
+    """Group OCR variants by fuzzy similarity. Returns {variant: canonical}.
+
+    The first name in each group (i.e. the first element of `names` that
+    starts a new group) becomes canonical. Callers should pass `names` sorted
+    by frequency descending so the most common variant is canonical.
+    """
+    sorted_names = list(names)  # preserve caller's ordering
 
     groups = {}  # canonical -> [members]
     mapping = {}  # variant -> canonical
@@ -137,7 +155,7 @@ def _load_entity_map(path: Path) -> dict:
     return {}
 
 
-def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
+def _seed_players_from_chat(raw_entries: list, entity_map_path: Path, non_interactive: bool = False) -> None:
     """Extract player names from local_chat entries and pre-classify them.
 
     Players are identified by the 'Name [level]: message' format in local chat.
@@ -167,40 +185,48 @@ def _seed_players_from_chat(raw_entries: list, entity_map_path: Path) -> None:
     for raw, c in raw_counts.items():
         norm_counts[_normalize_name(raw)] += c
 
-    all_norm = list(norm_counts.keys())
+    # Sort by frequency descending so _group_similar_names picks the most
+    # common variant as canonical (it uses the first-seen name per group)
+    all_norm = sorted(norm_counts.keys(), key=lambda n: -norm_counts[n])
     variant_map = _group_similar_names(all_norm)
     canonical_counts: Counter = Counter()
     for norm, canon in variant_map.items():
         canonical_counts[canon] += norm_counts[norm]
 
-    print(f"\nLocal chat players found: {', '.join(f'{n} ({c}x)' for n, c in canonical_counts.most_common())}")
+    ranked = canonical_counts.most_common()
+    print("\nLocal chat players found:")
+    for i, (name, count) in enumerate(ranked, 1):
+        print(f"  [{i}] {name} ({count}x)")
 
     # Classify all as players (keys are already normalised, matching _resolve_entities lookup)
     for canon in canonical_counts:
         entity_map[canon] = "player"
 
-    # Most frequent speaker is probably the recording character — confirm with user
-    most_frequent, count = canonical_counts.most_common(1)[0]
+    if non_interactive:
+        print(json.dumps({"WEBUI_INPUT_NEEDED": "player_pick",
+                          "candidates": ranked}))
+        sys.exit(2)
+
+    # Ask user to pick their character by number (default = 1, most frequent)
     while True:
-        answer = input(f"\nMost frequent local chat speaker: '{most_frequent}' ({count} msgs). "
-                       f"Is this your character? [Enter=yes / type correct name]: ").strip()
+        answer = input(f"\nWhich is your character? [1]: ").strip()
         if answer == "":
-            entity_map["_you"] = most_frequent
-            break
+            choice = 1
+        elif answer.isdigit() and 1 <= int(answer) <= len(ranked):
+            choice = int(answer)
         else:
-            you_norm = _normalize_name(answer)
-            entity_map["_you"] = you_norm
-            entity_map[you_norm] = "player"
-            if you_norm != most_frequent:
-                entity_map[f"_name:{most_frequent}"] = answer
-            break
+            print(f"    Please enter a number between 1 and {len(ranked)}")
+            continue
+        you_norm = ranked[choice - 1][0]
+        entity_map["_you"] = you_norm
+        break
 
     with open(entity_map_path, "w") as f:
         json.dump(entity_map, f, indent=2)
     print(f"  Your character: {entity_map['_you']}")
 
 
-def _resolve_entities(clean_entries: list, entity_map_path: Path) -> list:
+def _resolve_entities(clean_entries: list, entity_map_path: Path, non_interactive: bool = False) -> list:
     """Automatically classify entities as player or creature using TibiaWiki.
 
     Steps:
@@ -277,6 +303,16 @@ def _resolve_entities(clean_entries: list, entity_map_path: Path) -> list:
 
         # Ask user about unmatched plausible names
         if plausible:
+            if non_interactive:
+                unclassified = [
+                    {"name": name,
+                     "count": sum(name_counts[v] for v, c in variant_map.items() if c == name)}
+                    for name in sorted(plausible)
+                ]
+                print(json.dumps({"WEBUI_INPUT_NEEDED": "entity_classify",
+                                  "unclassified": unclassified}))
+                sys.exit(2)
+
             print(f"\n{len(plausible)} unmatched entities. These are likely players.")
             print("Confirm each as [p]layer or [c]reature.")
             print("  Enter         → player")
@@ -407,6 +443,8 @@ def main():
     parser.add_argument("video", help="Path to the video file")
     parser.add_argument("--output-dir", default=None,
                         help="Output directory (default: output/<video_name>/)")
+    parser.add_argument("--non-interactive", action="store_true",
+                        help="Exit with code 2 + JSON sentinel instead of prompting")
     args = parser.parse_args()
 
     t0 = time.time()
@@ -432,7 +470,7 @@ def main():
 
     # Pre-classify players found in local chat (before TibiaWiki lookup)
     entity_map_path = output_dir / "entity_map.json"
-    _seed_players_from_chat(entries, entity_map_path)
+    _seed_players_from_chat(entries, entity_map_path, non_interactive=args.non_interactive)
 
     total = len(entries)
     print(f"Classifying {total} entries across {cpu_count()} cores...")
@@ -462,7 +500,7 @@ def main():
 
     # Entity resolution applies to all matched entries across all bins
     all_matched = [e for entries in output_bins.values() for e in entries]
-    all_matched = _resolve_entities(all_matched, entity_map_path)
+    all_matched = _resolve_entities(all_matched, entity_map_path, non_interactive=args.non_interactive)
 
     # Re-bin after resolution (types may have changed during resolution)
     output_bins = {}

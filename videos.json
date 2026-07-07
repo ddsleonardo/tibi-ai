@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "videos": {
+    "2026-04-23_iks_yapunac_solo_457.mp4": {
+      "dungeon": "Iks Yapunac",
+      "party": "solo",
+      "level": 457,
+      "tags": [
+        "test",
+        "bestiary"
+      ],
+      "notes": ""
+    },
+    "2026-04-29_11-33-18.mp4": {
+      "dungeon": "Iks Yapunac",
+      "party": "solo",
+      "level": 461,
+      "tags": [
+        "crypt-bile"
+      ],
+      "notes": ""
+    },
+    "2026-04-29_12-01-27.mp4": {
+      "dungeon": "Iks Yapunac",
+      "party": "solo",
+      "level": 461,
+      "tags": [
+        "crypt-bile",
+        "bounty-task"
+      ],
+      "notes": ""
+    },
+    "2026-05-10_22-53-50.mp4": {
+      "dungeon": "Crumbling Caverns",
+      "party": "solo",
+      "level": 466,
+      "tags": [
+        "crypt bile",
+        "gut charm"
+      ],
+      "notes": ""
+    },
+    "2026-06-12_00-57-45.mp4": {
+      "dungeon": "Azzilon",
+      "party": "team",
+      "level": 476,
+      "tags": [
+        "trio",
+        "dave"
+      ],
+      "notes": "atk prey on brood task on gorger"
+    }
+  }
+}
