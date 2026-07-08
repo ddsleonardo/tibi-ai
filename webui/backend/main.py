@@ -36,13 +36,16 @@ if str(REPO_ROOT) not in _sys.path:
 OUTPUT_ROOT      = REPO_ROOT / "output"
 _FONT_WORDS_DIR  = REPO_ROOT / "font_template" / "words"
 _WORDS_META_PATH = REPO_ROOT / "font_template" / "words.json"
-_ITEMS_PATH      = REPO_ROOT / "items.json"
-_CREATURES_PATH  = REPO_ROOT / "creatures.json"
+_ITEMS_PATH          = REPO_ROOT / "items.json"
+_CREATURES_PATH      = REPO_ROOT / "creatures.json"
+_HUNTING_PLACES_PATH = REPO_ROOT / "hunting_places.json"
+_HUNT_PRESETS_PATH   = REPO_ROOT / "hunt_presets.json"
 
 _VALID_ELEMENTS  = {"D", "H", "F", "I", "P", "N", "E", ""}
-_weapons_cache:   list[dict] | None = None
-_bazaar_cache:    list[dict] | None = None
-_creatures_cache: list[dict] | None = None
+_weapons_cache:        list[dict] | None = None
+_bazaar_cache:         list[dict] | None = None
+_creatures_cache:      list[dict] | None = None
+_hunting_places_cache: list[dict] | None = None
 
 app = FastAPI(title="tibi-ai webui")
 
@@ -638,17 +641,89 @@ def search_creatures(q: str = "", limit: int = 20) -> list:
     Each record carries HP, exp, a sprite URL and the 7 elemental modifiers
     as percentages (100 = neutral, 0 = immune, null = unknown).
     """
-    global _creatures_cache
-    if _creatures_cache is None:
-        _creatures_cache = json.loads(_CREATURES_PATH.read_text()) if _CREATURES_PATH.exists() else []
-
     query = q.strip().lower()
     if len(query) < 2:
         return []
-    matches = [c for c in _creatures_cache if query in c["name"].lower()]
+    matches = [c for c in _load_creatures() if query in c["name"].lower()]
     # Prefer names that start with the query, then alphabetical
     matches.sort(key=lambda c: (not c["name"].lower().startswith(query), c["name"].lower()))
     return matches[:limit]
+
+
+def _load_creatures() -> list[dict]:
+    global _creatures_cache
+    if _creatures_cache is None:
+        _creatures_cache = json.loads(_CREATURES_PATH.read_text()) if _CREATURES_PATH.exists() else []
+    return _creatures_cache
+
+
+class ResolveCreaturesBody(BaseModel):
+    names: list[str]
+
+
+@app.post("/api/creatures/resolve")
+def resolve_creatures(body: ResolveCreaturesBody) -> list:
+    """Return full creature records for exact (case-insensitive) names, in order.
+
+    Used by the Hunt Planner to hydrate a saved preset back into the table.
+    Unknown names are skipped.
+    """
+    by_name = {c["name"].lower(): c for c in _load_creatures()}
+    return [by_name[n.lower()] for n in body.names if n.lower() in by_name]
+
+
+# ── Hunting places + hunt presets (Hunt Planner) ──────────────────────────────
+
+@app.get("/api/hunting-places")
+def list_hunting_places() -> list:
+    """Committed list of hunting places (regenerate with scripts/fetch_hunting_places.py)."""
+    global _hunting_places_cache
+    if _hunting_places_cache is None:
+        _hunting_places_cache = (
+            json.loads(_HUNTING_PLACES_PATH.read_text()) if _HUNTING_PLACES_PATH.exists() else []
+        )
+    return _hunting_places_cache
+
+
+class HuntPresetCreature(BaseModel):
+    name:  str
+    count: int = 1
+
+
+class HuntPreset(BaseModel):
+    name:          str
+    hunting_place: str | None = None
+    creatures:     list[HuntPresetCreature]
+
+
+def _load_presets() -> list[dict]:
+    data = _read_json(_HUNT_PRESETS_PATH)
+    return data if isinstance(data, list) else []
+
+
+@app.get("/api/hunt-presets")
+def list_hunt_presets() -> list:
+    return _load_presets()
+
+
+@app.put("/api/hunt-presets")
+def save_hunt_preset(body: HuntPreset) -> list:
+    """Create or overwrite a preset (keyed by name), returning the full list."""
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="preset name is required")
+    presets = [p for p in _load_presets() if p.get("name", "").lower() != name.lower()]
+    presets.append(body.model_dump())
+    presets.sort(key=lambda p: p["name"].lower())
+    _write_json(_HUNT_PRESETS_PATH, presets)
+    return presets
+
+
+@app.delete("/api/hunt-presets/{name}")
+def delete_hunt_preset(name: str) -> list:
+    presets = [p for p in _load_presets() if p.get("name", "").lower() != name.lower()]
+    _write_json(_HUNT_PRESETS_PATH, presets)
+    return presets
 
 
 # ── FF12 Bazaar ───────────────────────────────────────────────────────────────

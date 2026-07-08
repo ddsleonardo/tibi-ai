@@ -6,3 +6,6 @@ videos/
 !font_template/**/*.png
 !font_template/*.png
 *.bak
+
+# Hunt Planner presets — mutable runtime user data
+hunt_presets.json

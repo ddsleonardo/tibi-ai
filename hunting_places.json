@@ -1,0 +1,1766 @@
+[
+  {
+    "name": "Ab'Dendriel Elf Cave",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Ab'Dendriel Slimes Cave",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Abandoned Sewers",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Al Dee Rat Cave",
+    "city": "Rookgaard"
+  },
+  {
+    "name": "Alatar Lake",
+    "city": "Thais"
+  },
+  {
+    "name": "Alchemist Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Amazon Tower",
+    "city": "Carlin"
+  },
+  {
+    "name": "Ambassador's Mind",
+    "city": "Issavi"
+  },
+  {
+    "name": "Ancient Ancestorial Grounds",
+    "city": "Gray Beach"
+  },
+  {
+    "name": "Ancient Ruins Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Ancient Temple",
+    "city": "Thais"
+  },
+  {
+    "name": "Ankrahmun Library Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Antrum of the Fallen",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Aragonia",
+    "city": "Thais"
+  },
+  {
+    "name": "Arena and Zoo Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Ashta'daramai",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Astral Shaper Boss Dungeon",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Astral Shaper Dungeon",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Asura Citadel",
+    "city": "Marapur"
+  },
+  {
+    "name": "Asura Palace",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Asura Vaults",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Azzilon Castle",
+    "city": "Edron"
+  },
+  {
+    "name": "Azzilon Catacombs",
+    "city": "Edron"
+  },
+  {
+    "name": "Banuta",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Barbarian Settlements",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Barkless Cult Trial Zone",
+    "city": "Ab'dendriel"
+  },
+  {
+    "name": "Barren Drift",
+    "city": "Edron"
+  },
+  {
+    "name": "Beregar Mines",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Beregar<br>Bonelord Cave",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Bittermor",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Bloodfire Gorge",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Book World",
+    "city": "Edron"
+  },
+  {
+    "name": "Bounac",
+    "city": "Thais"
+  },
+  {
+    "name": "Bounacean Lion",
+    "city": "Edron"
+  },
+  {
+    "name": "Brain Grounds",
+    "city": "Venore"
+  },
+  {
+    "name": "Brimstone Bug Caves",
+    "city": "Farmine"
+  },
+  {
+    "name": "Bulltaur Lair",
+    "city": "Venore"
+  },
+  {
+    "name": "Buried Cathedral",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Calassa",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Carlin Amazon Camp",
+    "city": "Carlin"
+  },
+  {
+    "name": "Carlin Corym Cave",
+    "city": "Carlin"
+  },
+  {
+    "name": "Carlin Dragon Lair",
+    "city": "Carlin"
+  },
+  {
+    "name": "Carlin Graveyard",
+    "city": "Carlin"
+  },
+  {
+    "name": "Carlin Sewers",
+    "city": "Carlin"
+  },
+  {
+    "name": "Carnivora's Rocks",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Caverna Exanima",
+    "city": "Darashia"
+  },
+  {
+    "name": "Caves of the Lost",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Cemetery Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Chakoya Iceberg",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Chaochai",
+    "city": "Farmine"
+  },
+  {
+    "name": "Chazorai",
+    "city": "Farmine"
+  },
+  {
+    "name": "Chocolate Mines",
+    "city": "Candia"
+  },
+  {
+    "name": "Chor",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Chyllfroest",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Claustrophobic Inferno",
+    "city": "Kilmaresh"
+  },
+  {
+    "name": "Cobra Bastion",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Cormaya Dwarf Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Corruption Hole",
+    "city": "Farmine"
+  },
+  {
+    "name": "Corym Black Market",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Corym Mines",
+    "city": "Venore"
+  },
+  {
+    "name": "Court of Summer",
+    "city": "Feyrist"
+  },
+  {
+    "name": "Court of Winter",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Crimson Court",
+    "city": "Thais"
+  },
+  {
+    "name": "Crumbling Caverns",
+    "city": "Edron"
+  },
+  {
+    "name": "Crystal Enigma",
+    "city": "Edron"
+  },
+  {
+    "name": "Crystal Gardens",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Crystal Grounds",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Cult Cave",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Cyclopolis",
+    "city": "Edron"
+  },
+  {
+    "name": "Cyclops Camp",
+    "city": "Thais"
+  },
+  {
+    "name": "Darama Terramite Cave",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Darashia Dragon Lair",
+    "city": "Darashia"
+  },
+  {
+    "name": "Darashia Rotworm Caves",
+    "city": "Darashia"
+  },
+  {
+    "name": "Darashia Wyrm Hills",
+    "city": "Darashia"
+  },
+  {
+    "name": "Dark Cathedral",
+    "city": "Venore"
+  },
+  {
+    "name": "Dark Grounds",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Dark Pyramid",
+    "city": "Darashia"
+  },
+  {
+    "name": "Darklight Core",
+    "city": "Northern Darama"
+  },
+  {
+    "name": "Dawnport Crystal Dungeon",
+    "city": "Dawnport"
+  },
+  {
+    "name": "Deep Desert",
+    "city": "Darashia"
+  },
+  {
+    "name": "Deeper Banuta",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Deeper Catacombs",
+    "city": "Darashia"
+  },
+  {
+    "name": "Demon Forge",
+    "city": "Edron"
+  },
+  {
+    "name": "Demon Hell",
+    "city": "Edron"
+  },
+  {
+    "name": "Demona",
+    "city": "Carlin"
+  },
+  {
+    "name": "Demonwar Crypt",
+    "city": "Edron"
+  },
+  {
+    "name": "Desecrated Glade",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Desert Dungeon",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Dessert Dungeons",
+    "city": "Candia"
+  },
+  {
+    "name": "Draconia",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Dragonblaze Peaks",
+    "city": "Farmine"
+  },
+  {
+    "name": "Dream Labyrinth",
+    "city": "Feyrist"
+  },
+  {
+    "name": "Drefia",
+    "city": "Darashia"
+  },
+  {
+    "name": "Drefia Grim Reaper Dungeons",
+    "city": "Darashia"
+  },
+  {
+    "name": "Drefia Wyrm Lair",
+    "city": "Darashia"
+  },
+  {
+    "name": "Drillworm Caves",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Druid Room",
+    "city": "Venore"
+  },
+  {
+    "name": "Dryad Gardens",
+    "city": "Edron"
+  },
+  {
+    "name": "Dusalk's Troll Clan Cave",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Dwacatra",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Dwarf Mines",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Dwelling of the Forgotten",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Dworc Camp",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Earth Sphere",
+    "city": "Edron"
+  },
+  {
+    "name": "Ebb and Flow",
+    "city": "Kilmaresh"
+  },
+  {
+    "name": "Edron Bog Raider Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Dragon Lair",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Earth Elemental Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Goblin Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Lycantrophes Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Orc Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Rotworm Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Troll Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Troll-Goblin Peninsula",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Undead Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Vampire Crypt",
+    "city": "Edron"
+  },
+  {
+    "name": "Edron Wyvern Hill",
+    "city": "Edron"
+  },
+  {
+    "name": "Elvenbane",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Elves Foreign Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Energy Elemental Lair",
+    "city": "Darashia"
+  },
+  {
+    "name": "Energy Sphere",
+    "city": "Edron"
+  },
+  {
+    "name": "Exotic Cave",
+    "city": "Issavi"
+  },
+  {
+    "name": "Factory Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Falcon Bastion",
+    "city": "Farmine"
+  },
+  {
+    "name": "Farmine Mines",
+    "city": "Farmine"
+  },
+  {
+    "name": "Femor Hills",
+    "city": "Carlin"
+  },
+  {
+    "name": "Fenrock",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Fenrock Dragon Lair",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Ferngrims Gate",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Ferumbras Citadel",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Feyrist Meadows",
+    "city": "Feyrist"
+  },
+  {
+    "name": "Fibula Dungeon",
+    "city": "Thais"
+  },
+  {
+    "name": "Fiehonja",
+    "city": "Gray Beach"
+  },
+  {
+    "name": "Fields of Glory",
+    "city": "Carlin"
+  },
+  {
+    "name": "Fire Dragon Dojo",
+    "city": "Farmine"
+  },
+  {
+    "name": "Fire Sphere",
+    "city": "Edron"
+  },
+  {
+    "name": "First Dragon Lair",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Folda",
+    "city": "Carlin"
+  },
+  {
+    "name": "Forbidden Lands",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Forbidden Temple",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Forbidden Temple (Carlin)",
+    "city": "Carlin"
+  },
+  {
+    "name": "Foreigner Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Forest Fury Camp",
+    "city": "Carlin"
+  },
+  {
+    "name": "Forest of Life",
+    "city": "Edron"
+  },
+  {
+    "name": "Forgotten Crypt",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Forgotten Tomb",
+    "city": "Edron"
+  },
+  {
+    "name": "Formorgar Glacier",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Formorgar Glacier<br>Crystal Spiders",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Formorgar Glacier<br>Mammoths",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Formorgar Mines",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Forsaken Crypt",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Forsaken Mine<br>Cyclopes",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Forsaken Mine<br>Forest Furies",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Forsaken Mine<br>Lost Dwarves",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Forsaken Mine<br>Rorcs",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Frost Dragon Tunnel",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Frozen Trench",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Furious Crater",
+    "city": "Kilmaresh"
+  },
+  {
+    "name": "Fury Dungeon",
+    "city": "Edron"
+  },
+  {
+    "name": "Gardens of Night",
+    "city": "Darashia"
+  },
+  {
+    "name": "Gaz'haragoth's Nightmare",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Ghastly Dragon Lair",
+    "city": "Farmine"
+  },
+  {
+    "name": "Ghostlands",
+    "city": "Carlin"
+  },
+  {
+    "name": "Ghostship",
+    "city": "Darashia"
+  },
+  {
+    "name": "Ghoul Hill",
+    "city": "Edron"
+  },
+  {
+    "name": "Gloom Pillars",
+    "city": "Northern Darama"
+  },
+  {
+    "name": "Glooth Bandit Hideouts",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Glooth Factory",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Glooth Factory Raids",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Gnarlhound Caves",
+    "city": "Farmine"
+  },
+  {
+    "name": "Gnome Deep Hub",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Golem Workshop",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Goroma",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Goroma<br>Dragon Lairs",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Great Pearl Fan Reef",
+    "city": "Marapur"
+  },
+  {
+    "name": "Green Belt",
+    "city": "Issavi"
+  },
+  {
+    "name": "Green Claw Swamp",
+    "city": "Venore"
+  },
+  {
+    "name": "Grimvale",
+    "city": "Edron"
+  },
+  {
+    "name": "Grotto of the Lost",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Grounds of Damnation",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Grounds of Deceit",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Grounds of Despair",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Grounds of Destruction",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Grounds of Fire",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Grounds of Plague",
+    "city": "Farmine"
+  },
+  {
+    "name": "Grounds of Undeath",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Guzzlemaw Valley",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Halls of Ascension",
+    "city": "Farmine"
+  },
+  {
+    "name": "Haunted Cellar",
+    "city": "Venore"
+  },
+  {
+    "name": "Haunted Temple",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Haunted Tomb",
+    "city": "Darashia"
+  },
+  {
+    "name": "Helheim",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Hell Hub",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Hellgate",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Hellgorge",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Hero Cave",
+    "city": "Edron"
+  },
+  {
+    "name": "Hero Cave<br>Star Room",
+    "city": "Edron"
+  },
+  {
+    "name": "Hidden Lizard Temple",
+    "city": "Thais"
+  },
+  {
+    "name": "Hive Ground Floor",
+    "city": "Gray Beach"
+  },
+  {
+    "name": "Hive Outpost",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Horestis Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Hot Spot",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Hrodmir Quara Scout Caves",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Hrodmir Stone Golem Caves",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Hunter Camp",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Hyaena Lairs",
+    "city": "Darashia"
+  },
+  {
+    "name": "Hydra Hill",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Hydra Mountain",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Ice Sphere",
+    "city": "Edron"
+  },
+  {
+    "name": "Ice Witch Temple",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Iksupan",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Iksupan Last Stand",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Iksupan Occupied Sanctuary",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Iksupan Undercity",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Iksupan Waterways",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Inner Sanctum",
+    "city": "Farmine"
+  },
+  {
+    "name": "Inukaya",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Isle of Ada",
+    "city": "Edron"
+  },
+  {
+    "name": "Isle of the Kings",
+    "city": "Carlin"
+  },
+  {
+    "name": "Isle of the Mists",
+    "city": "Venore"
+  },
+  {
+    "name": "Issavi Sewers",
+    "city": "Issavi"
+  },
+  {
+    "name": "Jaccus Maxxen's Dungeon",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Jaded Roots",
+    "city": "Northern Darama"
+  },
+  {
+    "name": "Jakundaf Desert",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Jotunar",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Kazordoon Dragon Lair",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Kazordoon Minotaurs",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Kendram Benson's Grave",
+    "city": "Rookgaard"
+  },
+  {
+    "name": "Kha'zeel Dragon Lairs<br>Kha'labal",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Kha'zeel Dragon Lairs<br>Tiquanda",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Kha'zeel Scarab Lair",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Killer Caiman Cave",
+    "city": "Farmine"
+  },
+  {
+    "name": "Kilmaresh Catacombs",
+    "city": "Issavi"
+  },
+  {
+    "name": "Kilmaresh Central Steppe",
+    "city": "Issavi"
+  },
+  {
+    "name": "Kilmaresh Mountains",
+    "city": "Issavi"
+  },
+  {
+    "name": "Kilmaresh Southern Steppe",
+    "city": "Issavi"
+  },
+  {
+    "name": "Krailos Ruins",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Krailos Spider Lair",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Krailos Steppe",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Krimhorn",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Laguna Islands",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Lair of the Treeling Witch",
+    "city": "Edron"
+  },
+  {
+    "name": "Larva Caves",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Last Sanctum",
+    "city": "Edron"
+  },
+  {
+    "name": "Lich Hell",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Lion Sanctum",
+    "city": "Darashia"
+  },
+  {
+    "name": "Lion's Rock",
+    "city": "Darashia"
+  },
+  {
+    "name": "Lost Mines",
+    "city": "Edron"
+  },
+  {
+    "name": "Lower Drainage Area",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Lower Roshamuul",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Lower Spike",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Lycanthrope Grounds",
+    "city": "Edron"
+  },
+  {
+    "name": "Mad Mage Room",
+    "city": "Thais"
+  },
+  {
+    "name": "Mad Mage Valley",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Magician Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Magician Quarter Academy of Magic",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Magician Quarter Efreet Territory",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Magician Quarter Marid Territory",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Magician Quarter Research Centre",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Magician Quarter Residential Area",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Magician Quarter Restricted Area",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Magician Tower",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Mal'ouquah",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Malada",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Mammoth Shearing Factory",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Mawhawk's Lair",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Maze of Lost Souls",
+    "city": "Carlin"
+  },
+  {
+    "name": "Medusa Cave",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Medusa Tower",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Meriana",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Meriana Gargoyle Cave",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Middle Spike",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Minotaur Camp",
+    "city": "Thais"
+  },
+  {
+    "name": "Minotaur Hell",
+    "city": "Rookgaard"
+  },
+  {
+    "name": "Minotaurs Cult Cave",
+    "city": "Thais"
+  },
+  {
+    "name": "Mintwallin",
+    "city": "Thais"
+  },
+  {
+    "name": "Mirrored Nightmare",
+    "city": "Kilmaresh"
+  },
+  {
+    "name": "Misguided Camp",
+    "city": "Thais"
+  },
+  {
+    "name": "Mistrock",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Monster Graveyard",
+    "city": "Edron"
+  },
+  {
+    "name": "Mother of Scarabs Lair",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Mount Sternum",
+    "city": "Thais"
+  },
+  {
+    "name": "Mount Sternum <br>Undead Cave",
+    "city": "Thais"
+  },
+  {
+    "name": "Mount Sternum<br>Dragon Cave",
+    "city": "Thais"
+  },
+  {
+    "name": "Mountain Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Muggy Plains",
+    "city": "Farmine"
+  },
+  {
+    "name": "Murky Caverns",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Museum of Tibian Arts",
+    "city": "Thais"
+  },
+  {
+    "name": "Mushroom Gardens",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Nargor",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Nargor Undead Cave",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Netherworld",
+    "city": "Venore"
+  },
+  {
+    "name": "Nibelor",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Nibelor Ice Cave",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Nightmare Isles",
+    "city": "Darama"
+  },
+  {
+    "name": "Nimmersatt's Breeding Ground",
+    "city": "Zao"
+  },
+  {
+    "name": "Nomad Cave",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Norcferatu Dungeons",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Norcferatu Fortress",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Northern Zao Plantations",
+    "city": "Farmine"
+  },
+  {
+    "name": "Nykri Delta",
+    "city": "Issavi"
+  },
+  {
+    "name": "Oasis Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Okolnir",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Old Fortress",
+    "city": "Edron"
+  },
+  {
+    "name": "Old Masonry",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Oramond Dungeon",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Oramond Fury Dungeon",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Oramond Hydra<br>Bog Raider Cave",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Oramond Marshes",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Oramond Minotaur Camp",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Oramond<br>Western Plains",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Orc Peninsula",
+    "city": "Thais"
+  },
+  {
+    "name": "Oskayaat Undercity",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Otherworld",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Otherworld (Dwarf Bridge)",
+    "city": "Thais"
+  },
+  {
+    "name": "Otherworld (Edron)",
+    "city": "Edron"
+  },
+  {
+    "name": "Outlaw Camp",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Outlaw Camp Water Elemental Cave",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Peninsula Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Percht Island",
+    "city": "Gray Beach"
+  },
+  {
+    "name": "Pirat Mine",
+    "city": "Issavi"
+  },
+  {
+    "name": "Pits of Inferno",
+    "city": "Venore"
+  },
+  {
+    "name": "Pits of Inferno Dragon Lair",
+    "city": "Venore"
+  },
+  {
+    "name": "Plains of Havoc",
+    "city": "Venore"
+  },
+  {
+    "name": "Plains of Havoc<br>Dragon Lair",
+    "city": "Venore"
+  },
+  {
+    "name": "Poacher Caves",
+    "city": "Venore"
+  },
+  {
+    "name": "Poacher Caves",
+    "city": "Venore"
+  },
+  {
+    "name": "Poacher Caves",
+    "city": "Venore"
+  },
+  {
+    "name": "Podzilla",
+    "city": "Oramond"
+  },
+  {
+    "name": "Port Hope Swamp Trolls",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Putrefactory",
+    "city": "Northern Darama"
+  },
+  {
+    "name": "Quara Grotto",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Radiant Ascendancy",
+    "city": "Marapur"
+  },
+  {
+    "name": "Radiant Skyhold",
+    "city": "Marapur"
+  },
+  {
+    "name": "Ragnir",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Ramoa",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Rathleton Ancient Sewers",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Rathleton New Sewers",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Razachai",
+    "city": "Farmine"
+  },
+  {
+    "name": "Replica Dungeon",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Robson's Isle",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Rookgaard Bear Cave",
+    "city": "Rookgaard"
+  },
+  {
+    "name": "Rookgaard Orc Fortress",
+    "city": "Rookgaard"
+  },
+  {
+    "name": "Rorc Plains",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Roshamuul Cistern",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Roshamuul Mines",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Roshamuul Prison",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Rotten Wasteland",
+    "city": "Kilmaresh"
+  },
+  {
+    "name": "Runs of Nuur",
+    "city": "Issavi"
+  },
+  {
+    "name": "Salt Caves",
+    "city": "Issavi"
+  },
+  {
+    "name": "Sea Serpent Area",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Seacrest Grounds",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Secret Library",
+    "city": "Carlin"
+  },
+  {
+    "name": "Shadow Caves",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Shadow Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Shadowthorn",
+    "city": "Venore"
+  },
+  {
+    "name": "Silencer Plateau",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Souleater Mountains",
+    "city": "Farmine"
+  },
+  {
+    "name": "Sparkling Pools",
+    "city": "Edron"
+  },
+  {
+    "name": "Spider Caves",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Stag Bastion",
+    "city": "Edron"
+  },
+  {
+    "name": "Stalker Cave",
+    "city": "Thais"
+  },
+  {
+    "name": "Stampor Cave",
+    "city": "Farmine"
+  },
+  {
+    "name": "Stone Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Sunken Mines",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Sunken Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Sunken Temple",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Swamp Troll Cave",
+    "city": "Venore"
+  },
+  {
+    "name": "Tainted Caves",
+    "city": "Venore"
+  },
+  {
+    "name": "Talahu",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Tarpit Tomb",
+    "city": "Ankrahmun"
+  },
+  {
+    "name": "Temple Complex",
+    "city": "Farmine"
+  },
+  {
+    "name": "Temple of Equilibrium",
+    "city": "Farmine"
+  },
+  {
+    "name": "Temple of the Moon Goddess",
+    "city": "Marapur"
+  },
+  {
+    "name": "Terramite Breeding Tunnels",
+    "city": "Darashia"
+  },
+  {
+    "name": "Thais Bandit Cave",
+    "city": "Thais"
+  },
+  {
+    "name": "Thais Bat Dungeon",
+    "city": "Thais"
+  },
+  {
+    "name": "Thais Dragon Lair",
+    "city": "Thais"
+  },
+  {
+    "name": "Thais Sewers",
+    "city": "Thais"
+  },
+  {
+    "name": "Thais Troll Cave",
+    "city": "Thais"
+  },
+  {
+    "name": "Thais Wasp Dungeon",
+    "city": "Thais"
+  },
+  {
+    "name": "Thais Wolf Den",
+    "city": "Thais"
+  },
+  {
+    "name": "Thais Wolf Dungeon",
+    "city": "Thais"
+  },
+  {
+    "name": "The Cave",
+    "city": "Carlin"
+  },
+  {
+    "name": "The Extension Site",
+    "city": "Thais"
+  },
+  {
+    "name": "The Witches' Cliff",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "The Wreckoning",
+    "city": "Issavi"
+  },
+  {
+    "name": "Time Travel Dungeon",
+    "city": "Thais"
+  },
+  {
+    "name": "Tiquanda",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Tiquanda Bandit Caves",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Tiquanda Corym Cave",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Tiquanda Dwarf Cave",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Tiquanda Laboratory",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Tiquanda Reptile and Crustacean Caves",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Tiquanda Tarantula Caves",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Tiquanda Trapwood",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Tiquanda Water Elemental Cave",
+    "city": "Port Hope"
+  },
+  {
+    "name": "Trade Quarter",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Treasure Island",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Triangle Tower",
+    "city": "Thais"
+  },
+  {
+    "name": "Truffels Garden",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Tyrsung",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Tyrsung Furrier Camp",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Ulderek's Rock",
+    "city": "Venore"
+  },
+  {
+    "name": "Underground Glooth Factory",
+    "city": "Rathleton"
+  },
+  {
+    "name": "Unhallowed Crypt",
+    "city": "Ab'Dendriel"
+  },
+  {
+    "name": "Upper Roshamuul",
+    "city": "Roshamuul"
+  },
+  {
+    "name": "Upper Spike",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Vampire Crypts",
+    "city": "Darashia"
+  },
+  {
+    "name": "Vandura Bonelord Cave",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Vandura Mountain",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Vandura Rotworm Cave",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Vandura Wyrm Cave",
+    "city": "Liberty Bay"
+  },
+  {
+    "name": "Vengoth",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Vengoth Werewolf Cave",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Vengoth<br>Castle",
+    "city": "Yalahar"
+  },
+  {
+    "name": "Venore",
+    "city": "Venore"
+  },
+  {
+    "name": "Venore Amazon Camp",
+    "city": "Venore"
+  },
+  {
+    "name": "Venore Corym Cave",
+    "city": "Venore"
+  },
+  {
+    "name": "Venore Dragon Lair",
+    "city": "Venore"
+  },
+  {
+    "name": "Venore Orc Cave",
+    "city": "Venore"
+  },
+  {
+    "name": "Venore Salamander Cave",
+    "city": "Venore"
+  },
+  {
+    "name": "Villa Scapula",
+    "city": "Venore"
+  },
+  {
+    "name": "Warzone 1",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Warzone 2",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Warzone 3",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Warzone 4",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Warzone 5",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Warzone 6",
+    "city": "Kazordoon"
+  },
+  {
+    "name": "Water Elemental Dungeon",
+    "city": "Port Hope"
+  },
+  {
+    "name": "White Flower Temple",
+    "city": "Thais"
+  },
+  {
+    "name": "Yakchal Crypt",
+    "city": "Svargrond"
+  },
+  {
+    "name": "Yielothax Dimension",
+    "city": "Farmine"
+  },
+  {
+    "name": "Zao Orc Land",
+    "city": "Farmine"
+  },
+  {
+    "name": "Zao Palace",
+    "city": "Farmine"
+  },
+  {
+    "name": "Zao Palace Antechambers",
+    "city": "Farmine"
+  },
+  {
+    "name": "Zao Steppe",
+    "city": "Farmine"
+  },
+  {
+    "name": "Zao Terramite Caves",
+    "city": "Farmine"
+  },
+  {
+    "name": "Zao Wailing Widow Caves",
+    "city": "Farmine"
+  },
+  {
+    "name": "Zarganash",
+    "city": "Issavi"
+  },
+  {
+    "name": "Zzaion",
+    "city": "Farmine"
+  }
+]
