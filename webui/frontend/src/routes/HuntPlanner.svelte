@@ -17,10 +17,11 @@
   let results: CreatureModifiers[] = []
   let searchLoading = false
   let selection: SelectedCreature[] = []
-  let expanded      = new Set<string>()
   let searchTimeout: ReturnType<typeof setTimeout>
 
   $: analysis = analyzeElements(selection)
+  // Element column order follows the summary table (best-first).
+  $: orderedElements = analysis.length ? analysis.map(r => r.element) : [...ELEMENTS]
 
   function onInput() {
     clearTimeout(searchTimeout)
@@ -54,28 +55,12 @@
     )
   }
 
-  function toggleBars(name: string) {
-    const next = new Set(expanded)
-    if (next.has(name)) next.delete(name)
-    else next.add(name)
-    expanded = next
-  }
-
-  // ── Element table helpers ────────────────────────────────────────────
+  // Cell colour: green weakness, grey neutral, amber mild resist, red strong resist / immune.
   function modColor(mod: number): string {
     if (mod > 100) return 'var(--green)'
     if (mod === 100) return 'var(--text3)'
     if (mod >= 75) return 'var(--amber)'
     return 'var(--red)'
-  }
-  function sortedElements(c: CreatureModifiers): Element[] {
-    return [...ELEMENTS].sort((a, b) => {
-      const ma = getMod(c, a), mb = getMod(c, b)
-      if (ma === null && mb === null) return 0
-      if (ma === null) return 1
-      if (mb === null) return -1
-      return mb - ma
-    })
   }
 </script>
 
@@ -118,96 +103,68 @@
   {#if selection.length === 0}
     <div class="hp-empty">No creatures added yet. Search above to get started.</div>
   {:else}
-    <div class="hp-tables">
-      <!-- Aggregated element effectiveness -->
-      <div class="hp-agg">
-        <h3 class="hp-agg-title">Element Effectiveness</h3>
-        {#each analysis as r, i}
-          <div class="hp-agg-row" style="--accent: {ELEMENT_COLORS[r.element]}">
-            <span class="hp-agg-icon">{ELEMENT_ICONS[r.element]}</span>
-            <span class="hp-agg-name">{r.element}</span>
-            <span class="hp-agg-mod">{r.weightedMod.toFixed(1)}%</span>
-            {#if i === 0 && !r.hasImmunity}
-              <span class="hp-badge hp-badge-best">Best</span>
-            {/if}
-            {#if r.hasImmunity}
-              <span class="hp-badge hp-badge-immune">Immune: {r.immuneCreatures.join(', ')}</span>
-            {/if}
-          </div>
-        {/each}
-      </div>
-
-      <!-- Element % per creature -->
-      <div class="hp-matrix">
-        <h3 class="hp-agg-title">Element % per Creature</h3>
-        <div class="hp-matrix-scroll">
-          <table class="hp-mtable">
-            <thead>
-              <tr>
-                <th class="hp-mth-name"></th>
-                {#each ELEMENTS as element}
-                  <th title={element}>{ELEMENT_ICONS[element]}</th>
-                {/each}
-              </tr>
-            </thead>
-            <tbody>
-              {#each selection as entry (entry.creature.name)}
-                <tr>
-                  <td class="hp-mtd-name">{entry.creature.name}</td>
-                  {#each ELEMENTS as element}
-                    {@const mod = getMod(entry.creature, element)}
-                    <td class="hp-mcell" style="color: {mod === null ? 'var(--text3)' : modColor(mod)}">
-                      {mod === null ? '?' : `${mod}`}
-                    </td>
-                  {/each}
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Selected creatures -->
-    <div class="hp-selection">
-      {#each selection as entry (entry.creature.name)}
-        {@const isOpen = expanded.has(entry.creature.name)}
-        <div class="hp-card" class:is-open={isOpen}>
-          <div class="hp-card-head">
-            <button class="hp-expand" class:rotated={isOpen}
-              on:click={() => toggleBars(entry.creature.name)} title={isOpen ? 'Collapse' : 'Expand'}>▶</button>
-            {#if entry.creature.image_url}
-              <img class="hp-sprite" src={entry.creature.image_url} alt={entry.creature.name}
-                on:error={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden' }} />
-            {:else}
-              <div class="hp-sprite hp-sprite-empty"></div>
-            {/if}
-            <span class="hp-card-name">{entry.creature.name}</span>
-            <label class="hp-prop">
-              <span>×</span>
-              <input type="number" min="1" max="99" value={entry.proportion}
-                on:input={(e) => updateProportion(entry.creature.name, parseInt((e.target as HTMLInputElement).value))} />
-            </label>
-            <button class="hp-remove" on:click={() => removeCreature(entry.creature.name)} title="Remove">✕</button>
-          </div>
-          {#if isOpen}
-            <table class="hp-el-table">
-              <tbody>
-                {#each sortedElements(entry.creature) as element}
-                  {@const mod = getMod(entry.creature, element)}
-                  <tr>
-                    <td class="hp-el-icon">{ELEMENT_ICONS[element]}</td>
-                    <td class="hp-el-name">{element}</td>
-                    <td class="hp-el-val" style="color: {mod === null ? 'var(--text3)' : modColor(mod)}">
-                      {mod === null ? '?' : mod === 0 ? '0% · immune' : `${mod}%`}
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
+    <!-- Aggregated element effectiveness -->
+    <div class="hp-agg">
+      <h3 class="hp-agg-title">Element Effectiveness</h3>
+      {#each analysis as r, i}
+        <div class="hp-agg-row" style="--accent: {ELEMENT_COLORS[r.element]}">
+          <span class="hp-agg-icon">{ELEMENT_ICONS[r.element]}</span>
+          <span class="hp-agg-name">{r.element}</span>
+          <span class="hp-agg-mod">{r.weightedMod.toFixed(1)}%</span>
+          {#if i === 0 && !r.hasImmunity}
+            <span class="hp-badge hp-badge-best">Best</span>
+          {/if}
+          {#if r.hasImmunity}
+            <span class="hp-badge hp-badge-immune">Immune: {r.immuneCreatures.join(', ')}</span>
           {/if}
         </div>
       {/each}
+    </div>
+
+    <!-- Selected creatures + element % (columns ordered as in the summary) -->
+    <div class="hp-matrix">
+      <h3 class="hp-agg-title">Selected Creatures</h3>
+      <div class="hp-matrix-scroll">
+        <table class="hp-mtable">
+          <thead>
+            <tr>
+              <th class="hp-mth-name"></th>
+              {#each orderedElements as element}
+                <th title={element}>{ELEMENT_ICONS[element]}</th>
+              {/each}
+            </tr>
+          </thead>
+          <tbody>
+            {#each selection as entry (entry.creature.name)}
+              <tr>
+                <td class="hp-mtd-creature">
+                  <div class="hp-creature">
+                    {#if entry.creature.image_url}
+                      <img class="hp-sprite" src={entry.creature.image_url} alt={entry.creature.name}
+                        on:error={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden' }} />
+                    {:else}
+                      <div class="hp-sprite hp-sprite-empty"></div>
+                    {/if}
+                    <span class="hp-card-name">{entry.creature.name}</span>
+                    <label class="hp-prop">
+                      <span>×</span>
+                      <input type="number" min="1" max="99" value={entry.proportion}
+                        on:input={(e) => updateProportion(entry.creature.name, parseInt((e.target as HTMLInputElement).value))} />
+                    </label>
+                    <button class="hp-remove" on:click={() => removeCreature(entry.creature.name)} title="Remove">✕</button>
+                  </div>
+                </td>
+                {#each orderedElements as element}
+                  {@const mod = getMod(entry.creature, element)}
+                  <td class="hp-mcell" style="color: {mod === null ? 'var(--text3)' : modColor(mod)}">
+                    {mod === null ? '?' : `${mod}`}
+                  </td>
+                {/each}
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     </div>
   {/if}
 </div>
@@ -244,12 +201,8 @@
     text-align: center; color: var(--text3); font-size: 0.85rem;
   }
 
-  /* Two side-by-side tables */
-  .hp-tables { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
-
   /* Aggregated results */
   .hp-agg {
-    flex: 1 1 300px; min-width: 280px;
     border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
     padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.4rem;
   }
@@ -270,17 +223,7 @@
   .hp-badge-best   { background: rgba(255,255,255,0.12); color: var(--text); }
   .hp-badge-immune { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
 
-  /* Selection grid */
-  .hp-selection { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .hp-card { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-  .hp-card.is-open { width: 100%; }
-  .hp-card-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.7rem; }
-  .hp-expand {
-    background: none; border: none; color: var(--text3); cursor: pointer; font-size: 0.6rem;
-    padding: 0.15rem; transition: transform 0.15s, color 0.15s; flex-shrink: 0;
-  }
-  .hp-expand:hover { color: var(--text); }
-  .hp-expand.rotated { transform: rotate(90deg); }
+  /* Creature cell controls */
   .hp-sprite { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; flex-shrink: 0; }
   .hp-sprite-empty { background: var(--surface2); border-radius: 4px; }
   .hp-card-name { font-size: 0.85rem; font-weight: 500; color: var(--text); white-space: nowrap; }
@@ -296,29 +239,20 @@
   }
   .hp-remove:hover { color: var(--red); background: rgba(239,68,68,0.1); }
 
-  /* Element % per creature matrix */
+  /* Selected creatures + element % table */
   .hp-matrix {
-    flex: 1 1 380px; min-width: 300px;
     border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
     padding: 0.85rem 1rem;
   }
   .hp-matrix-scroll { overflow-x: auto; margin-top: 0.35rem; }
-  .hp-mtable { border-collapse: collapse; font-size: 0.78rem; width: 100%; }
-  .hp-mtable th, .hp-mtable td { padding: 0.28rem 0.4rem; text-align: center; }
+  .hp-mtable { border-collapse: collapse; font-size: 0.8rem; width: 100%; }
+  .hp-mtable th, .hp-mtable td { padding: 0.35rem 0.55rem; text-align: center; }
   .hp-mtable thead th { font-size: 0.95rem; border-bottom: 1px solid var(--border); }
   .hp-mth-name { text-align: left; }
-  .hp-mtd-name {
-    text-align: left; color: var(--text); font-weight: 500; white-space: nowrap;
-    position: sticky; left: 0; background: var(--surface);
+  .hp-mtd-creature {
+    text-align: left; position: sticky; left: 0; background: var(--surface);
   }
+  .hp-creature { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
   .hp-mcell { font-variant-numeric: tabular-nums; font-weight: 600; }
   .hp-mtable tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
-
-  /* Per-creature element table (expanded card) */
-  .hp-el-table { border-collapse: collapse; margin: 0 0.7rem 0.7rem; width: calc(100% - 1.4rem); }
-  .hp-el-table td { padding: 0.18rem 0.35rem; font-size: 0.76rem; }
-  .hp-el-table tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
-  .hp-el-icon { width: 1.4rem; text-align: center; }
-  .hp-el-name { text-transform: capitalize; color: var(--text2); }
-  .hp-el-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 </style>
