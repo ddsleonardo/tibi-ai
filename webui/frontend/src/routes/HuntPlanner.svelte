@@ -61,10 +61,7 @@
     expanded = next
   }
 
-  // ── ElementBars helpers ──────────────────────────────────────────────
-  function barWidth(mod: number): string {
-    return `${Math.min((mod / 150) * 100, 100)}%`
-  }
+  // ── Element table helpers ────────────────────────────────────────────
   function modColor(mod: number): string {
     if (mod > 100) return 'var(--green)'
     if (mod === 100) return 'var(--text3)'
@@ -121,22 +118,54 @@
   {#if selection.length === 0}
     <div class="hp-empty">No creatures added yet. Search above to get started.</div>
   {:else}
-    <!-- Aggregated element effectiveness -->
-    <div class="hp-agg">
-      <h3 class="hp-agg-title">Element Effectiveness</h3>
-      {#each analysis as r, i}
-        <div class="hp-agg-row" style="--accent: {ELEMENT_COLORS[r.element]}">
-          <span class="hp-agg-icon">{ELEMENT_ICONS[r.element]}</span>
-          <span class="hp-agg-name">{r.element}</span>
-          <span class="hp-agg-mod">{r.weightedMod.toFixed(1)}%</span>
-          {#if i === 0 && !r.hasImmunity}
-            <span class="hp-badge hp-badge-best">Best</span>
-          {/if}
-          {#if r.hasImmunity}
-            <span class="hp-badge hp-badge-immune">Immune: {r.immuneCreatures.join(', ')}</span>
-          {/if}
+    <div class="hp-tables">
+      <!-- Aggregated element effectiveness -->
+      <div class="hp-agg">
+        <h3 class="hp-agg-title">Element Effectiveness</h3>
+        {#each analysis as r, i}
+          <div class="hp-agg-row" style="--accent: {ELEMENT_COLORS[r.element]}">
+            <span class="hp-agg-icon">{ELEMENT_ICONS[r.element]}</span>
+            <span class="hp-agg-name">{r.element}</span>
+            <span class="hp-agg-mod">{r.weightedMod.toFixed(1)}%</span>
+            {#if i === 0 && !r.hasImmunity}
+              <span class="hp-badge hp-badge-best">Best</span>
+            {/if}
+            {#if r.hasImmunity}
+              <span class="hp-badge hp-badge-immune">Immune: {r.immuneCreatures.join(', ')}</span>
+            {/if}
+          </div>
+        {/each}
+      </div>
+
+      <!-- Element % per creature -->
+      <div class="hp-matrix">
+        <h3 class="hp-agg-title">Element % per Creature</h3>
+        <div class="hp-matrix-scroll">
+          <table class="hp-mtable">
+            <thead>
+              <tr>
+                <th class="hp-mth-name"></th>
+                {#each ELEMENTS as element}
+                  <th title={element}>{ELEMENT_ICONS[element]}</th>
+                {/each}
+              </tr>
+            </thead>
+            <tbody>
+              {#each selection as entry (entry.creature.name)}
+                <tr>
+                  <td class="hp-mtd-name">{entry.creature.name}</td>
+                  {#each ELEMENTS as element}
+                    {@const mod = getMod(entry.creature, element)}
+                    <td class="hp-mcell" style="color: {mod === null ? 'var(--text3)' : modColor(mod)}">
+                      {mod === null ? '?' : `${mod}`}
+                    </td>
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
         </div>
-      {/each}
+      </div>
     </div>
 
     <!-- Selected creatures -->
@@ -162,26 +191,20 @@
             <button class="hp-remove" on:click={() => removeCreature(entry.creature.name)} title="Remove">✕</button>
           </div>
           {#if isOpen}
-            <div class="hp-bars">
-              {#each sortedElements(entry.creature) as element}
-                {@const mod = getMod(entry.creature, element)}
-                <div class="hp-bar-row">
-                  <span class="hp-bar-icon">{ELEMENT_ICONS[element]}</span>
-                  {#if mod === null}
-                    <span class="hp-bar-val" style="color: var(--text3)">?</span>
-                    <div class="hp-bar-track"></div>
-                  {:else if mod === 0}
-                    <span class="hp-bar-val" style="color: var(--red)">0%</span>
-                    <div class="hp-bar-track"><span class="hp-immune">IMMUNE</span></div>
-                  {:else}
-                    <span class="hp-bar-val" style="color: {modColor(mod)}">{mod}%</span>
-                    <div class="hp-bar-track">
-                      <div class="hp-bar-fill" style="width: {barWidth(mod)}; background: {ELEMENT_COLORS[element]}; opacity: {mod > 100 ? 1 : 0.5}"></div>
-                    </div>
-                  {/if}
-                </div>
-              {/each}
-            </div>
+            <table class="hp-el-table">
+              <tbody>
+                {#each sortedElements(entry.creature) as element}
+                  {@const mod = getMod(entry.creature, element)}
+                  <tr>
+                    <td class="hp-el-icon">{ELEMENT_ICONS[element]}</td>
+                    <td class="hp-el-name">{element}</td>
+                    <td class="hp-el-val" style="color: {mod === null ? 'var(--text3)' : modColor(mod)}">
+                      {mod === null ? '?' : mod === 0 ? '0% · immune' : `${mod}%`}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
           {/if}
         </div>
       {/each}
@@ -190,7 +213,7 @@
 </div>
 
 <style>
-  .hp-root  { padding: 1.5rem 2rem; max-width: 760px; display: flex; flex-direction: column; gap: 1.25rem; }
+  .hp-root  { padding: 1.5rem 2rem; max-width: 1040px; display: flex; flex-direction: column; gap: 1.25rem; }
   .hp-title { margin: 0; font-size: 1.1rem; font-weight: 600; color: var(--text); }
   .hp-sub   { margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--text2); line-height: 1.45; }
 
@@ -221,8 +244,12 @@
     text-align: center; color: var(--text3); font-size: 0.85rem;
   }
 
+  /* Two side-by-side tables */
+  .hp-tables { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+
   /* Aggregated results */
   .hp-agg {
+    flex: 1 1 300px; min-width: 280px;
     border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
     padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.4rem;
   }
@@ -269,12 +296,29 @@
   }
   .hp-remove:hover { color: var(--red); background: rgba(239,68,68,0.1); }
 
-  /* Element bars */
-  .hp-bars { padding: 0 0.7rem 0.7rem 0.7rem; display: flex; flex-direction: column; gap: 0.25rem; }
-  .hp-bar-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; }
-  .hp-bar-icon { width: 1.3rem; text-align: center; }
-  .hp-bar-val { width: 2.5rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 0.72rem; }
-  .hp-bar-track { flex: 1; height: 0.7rem; display: flex; align-items: center; }
-  .hp-bar-fill { height: 100%; border-radius: 999px; transition: width 0.2s; }
-  .hp-immune { font-size: 0.62rem; font-weight: 600; color: var(--text3); letter-spacing: 0.05em; }
+  /* Element % per creature matrix */
+  .hp-matrix {
+    flex: 1 1 380px; min-width: 300px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+    padding: 0.85rem 1rem;
+  }
+  .hp-matrix-scroll { overflow-x: auto; margin-top: 0.35rem; }
+  .hp-mtable { border-collapse: collapse; font-size: 0.78rem; width: 100%; }
+  .hp-mtable th, .hp-mtable td { padding: 0.28rem 0.4rem; text-align: center; }
+  .hp-mtable thead th { font-size: 0.95rem; border-bottom: 1px solid var(--border); }
+  .hp-mth-name { text-align: left; }
+  .hp-mtd-name {
+    text-align: left; color: var(--text); font-weight: 500; white-space: nowrap;
+    position: sticky; left: 0; background: var(--surface);
+  }
+  .hp-mcell { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .hp-mtable tbody tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+
+  /* Per-creature element table (expanded card) */
+  .hp-el-table { border-collapse: collapse; margin: 0 0.7rem 0.7rem; width: calc(100% - 1.4rem); }
+  .hp-el-table td { padding: 0.18rem 0.35rem; font-size: 0.76rem; }
+  .hp-el-table tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+  .hp-el-icon { width: 1.4rem; text-align: center; }
+  .hp-el-name { text-transform: capitalize; color: var(--text2); }
+  .hp-el-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 </style>
