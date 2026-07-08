@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { api } from '../lib/api'
+  import { onMount } from 'svelte'
+  import { api, type HuntingPlace, type HuntPreset } from '../lib/api'
   import {
     analyzeElements, getMod, ELEMENTS,
     type CreatureModifiers, type SelectedCreature, type Element,
@@ -19,9 +20,77 @@
   let selection: SelectedCreature[] = []
   let searchTimeout: ReturnType<typeof setTimeout>
 
+  // Presets + hunting grounds
+  let huntingPlaces: HuntingPlace[] = []
+  let presets: HuntPreset[] = []
+  let placeQuery  = ''      // hunting-ground text (source of truth for the preset)
+  let placeOpen   = false
+  let presetName  = ''
+  let saving      = false
+
   $: analysis = analyzeElements(selection)
   // Element column order follows the summary table (best-first).
   $: orderedElements = analysis.length ? analysis.map(r => r.element) : [...ELEMENTS]
+
+  $: filteredPlaces = placeQuery.trim()
+    ? huntingPlaces.filter(p => p.name.toLowerCase().includes(placeQuery.toLowerCase()))
+    : huntingPlaces
+  $: canSave = selection.length > 0 && (presetName.trim() || placeQuery.trim())
+
+  onMount(async () => {
+    try {
+      [huntingPlaces, presets] = await Promise.all([api.huntingPlaces(), api.huntPresets()])
+    } catch (e) {
+      console.error('failed to load hunting places / presets', e)
+    }
+  })
+
+  function pickPlace(name: string) {
+    placeQuery = name
+    placeOpen = false
+    if (!presetName.trim()) presetName = name
+  }
+
+  async function savePreset() {
+    const name = (presetName.trim() || placeQuery.trim())
+    if (!name || selection.length === 0) return
+    saving = true
+    try {
+      presets = await api.saveHuntPreset({
+        name,
+        hunting_place: placeQuery.trim() || null,
+        creatures: selection.map(s => ({ name: s.creature.name, count: s.proportion })),
+      })
+      presetName = name
+    } catch (e) {
+      console.error('save preset failed', e)
+    } finally {
+      saving = false
+    }
+  }
+
+  async function loadPreset(p: HuntPreset) {
+    try {
+      const full = await api.resolveCreatures(p.creatures.map(c => c.name))
+      const countByName = new Map(p.creatures.map(c => [c.name.toLowerCase(), c.count]))
+      selection = full.map(c => ({
+        creature: c,
+        proportion: Math.max(1, countByName.get(c.name.toLowerCase()) ?? 1),
+      }))
+      placeQuery  = p.hunting_place ?? ''
+      presetName  = p.name
+    } catch (e) {
+      console.error('load preset failed', e)
+    }
+  }
+
+  async function deletePreset(name: string) {
+    try {
+      presets = await api.deleteHuntPreset(name)
+    } catch (e) {
+      console.error('delete preset failed', e)
+    }
+  }
 
   function onInput() {
     clearTimeout(searchTimeout)
@@ -71,6 +140,56 @@
       Add the creatures you expect to hunt and set their relative proportion. The planner shows
       which elements deal the most damage across your selection.
     </p>
+  </div>
+
+  <!-- Hunt presets -->
+  <div class="hp-preset-panel">
+    <div class="hp-preset-row">
+      <div class="hp-place-wrap">
+        <input
+          class="hp-place-input"
+          type="text"
+          placeholder="Hunting ground (e.g. Warzone 2)…"
+          bind:value={placeQuery}
+          on:focus={() => { placeOpen = true }}
+          on:input={() => { placeOpen = true }}
+          on:blur={() => setTimeout(() => { placeOpen = false }, 150)}
+        />
+        {#if placeOpen && filteredPlaces.length > 0}
+          <ul class="hp-dropdown">
+            {#each filteredPlaces.slice(0, 80) as p}
+              <li>
+                <button class="hp-option" on:click={() => pickPlace(p.name)}>
+                  <span class="hp-option-name">{p.name}</span>
+                  {#if p.city}<span class="hp-option-meta">{p.city}</span>{/if}
+                </button>
+              </li>
+            {/each}
+            {#if filteredPlaces.length > 80}
+              <li class="hp-more">{filteredPlaces.length - 80} more — type to narrow</li>
+            {/if}
+          </ul>
+        {/if}
+      </div>
+      <input class="hp-preset-name" type="text" placeholder="Preset name" bind:value={presetName} />
+      <button class="hp-save-btn" on:click={savePreset} disabled={!canSave || saving}>
+        {saving ? 'Saving…' : 'Save preset'}
+      </button>
+    </div>
+    {#if presets.length > 0}
+      <div class="hp-preset-list">
+        <span class="hp-preset-label">Load:</span>
+        {#each presets as p}
+          <span class="hp-preset-chip">
+            <button class="hp-preset-load" on:click={() => loadPreset(p)}
+              title={p.hunting_place ? `${p.hunting_place} · ${p.creatures.length} creatures` : `${p.creatures.length} creatures`}>
+              {p.name}
+            </button>
+            <button class="hp-preset-del" on:click={() => deletePreset(p.name)} title="Delete preset">✕</button>
+          </span>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   <!-- Creature search -->
@@ -200,6 +319,45 @@
     border: 1px dashed var(--border2); border-radius: 8px; padding: 2.5rem 1rem;
     text-align: center; color: var(--text3); font-size: 0.85rem;
   }
+  .hp-more { font-size: 0.72rem; color: var(--text3); padding: 0.25rem 0.8rem; font-style: italic; }
+
+  /* Hunt presets */
+  .hp-preset-panel {
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+    padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.6rem;
+  }
+  .hp-preset-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .hp-place-wrap { position: relative; flex: 1 1 220px; min-width: 180px; }
+  .hp-place-input, .hp-preset-name {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
+    color: var(--text); font-size: 0.82rem; padding: 0.35rem 0.6rem;
+  }
+  .hp-preset-name { flex: 0 1 180px; width: auto; }
+  .hp-place-input:focus, .hp-preset-name:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+  .hp-save-btn {
+    flex-shrink: 0; background: var(--blue-d); border: 1px solid var(--blue); color: #fff;
+    border-radius: 6px; font-size: 0.8rem; font-weight: 500; padding: 0.35rem 0.85rem; cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  .hp-save-btn:hover:not(:disabled) { background: var(--blue); }
+  .hp-save-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .hp-preset-list { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+  .hp-preset-label { font-size: 0.75rem; color: var(--text3); }
+  .hp-preset-chip {
+    display: inline-flex; align-items: stretch; border: 1px solid var(--border2);
+    border-radius: 5px; overflow: hidden; background: var(--surface2);
+  }
+  .hp-preset-load {
+    background: none; border: none; color: var(--text); cursor: pointer;
+    font-size: 0.78rem; padding: 0.2rem 0.55rem;
+  }
+  .hp-preset-load:hover { background: var(--border); }
+  .hp-preset-del {
+    background: none; border: none; border-left: 1px solid var(--border2); color: var(--text3);
+    cursor: pointer; font-size: 0.7rem; padding: 0.2rem 0.4rem;
+  }
+  .hp-preset-del:hover { color: var(--red); background: rgba(239,68,68,0.12); }
 
   /* Aggregated results */
   .hp-agg {

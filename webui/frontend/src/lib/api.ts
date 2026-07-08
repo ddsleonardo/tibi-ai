@@ -82,6 +82,22 @@ export interface GlyphMatchesResult {
 export type { CreatureModifiers } from './huntPlanner'
 import type { CreatureModifiers } from './huntPlanner'
 
+export interface HuntingPlace {
+  name: string
+  city: string | null
+}
+
+export interface HuntPresetCreature {
+  name:  string
+  count: number
+}
+
+export interface HuntPreset {
+  name:          string
+  hunting_place: string | null
+  creatures:     HuntPresetCreature[]
+}
+
 export interface BazaarIngredient {
   name: string
   qty:  number
@@ -193,4 +209,14 @@ export const api = {
 
   creatures: (q: string) =>
     request<CreatureModifiers[]>(`/creatures?q=${encodeURIComponent(q)}`),
+  resolveCreatures: (names: string[]) =>
+    request<CreatureModifiers[]>('/creatures/resolve', json('POST', { names })),
+
+  huntingPlaces: () => request<HuntingPlace[]>('/hunting-places'),
+
+  huntPresets: () => request<HuntPreset[]>('/hunt-presets'),
+  saveHuntPreset: (preset: HuntPreset) =>
+    request<HuntPreset[]>('/hunt-presets', json('PUT', preset)),
+  deleteHuntPreset: (name: string) =>
+    request<HuntPreset[]>(`/hunt-presets/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 }
