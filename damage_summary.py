@@ -151,10 +151,6 @@ def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.
 
     df = pd.DataFrame(rows)
     df = df[df["amount"] > min_damage].reset_index(drop=True)
-    # For non-you players we cannot determine source (rune vs spell is invisible),
-    # so fill NaN source with "(unknown)" to keep them in sourced-hit filters.
-    other_mask = (df["player"] != "you") & df["source"].isna()
-    df.loc[other_mask, "source"] = "(unknown)"
     return df
 
 
@@ -729,6 +725,13 @@ def main():
     df = _assign_spell_sources(df, spell_entries)
     after  = int(df["source"].isna().sum())
     print(f"Spell attribution: {before - after} assigned, {after} still unassigned")
+
+    # For non-you players, damage still unattributed after spell matching is
+    # invisible in the logs (runes/melee are not shown for other players), so
+    # fall back to "(unknown)" to keep those hits in sourced-hit filters.
+    # (Must run AFTER spell attribution, or it would mask their spell casts.)
+    other_mask = (df["player"] != "you") & df["source"].isna()
+    df.loc[other_mask, "source"] = "(unknown)"
 
     # Normalise OCR'd spell words to canonical names from spells.json
     if spell_list:
