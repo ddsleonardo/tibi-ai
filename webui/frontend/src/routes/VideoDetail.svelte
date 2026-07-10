@@ -253,8 +253,12 @@
       if (line.startsWith('{"WEBUI_INPUT_NEEDED"')) {
         try {
           const parsed: WebUiInputNeeded = JSON.parse(line)
+          // Only seed form state the first time this input appears — the poll
+          // loop re-runs checkSentinel every tick, and re-seeding would wipe any
+          // choices the user has made in the open form.
+          const isNew = !pendingInput[step]
           pendingInput = { ...pendingInput, [step]: parsed }
-          initFormState(step, parsed)
+          if (isNew) initFormState(step, parsed)
         } catch {}
         break
       }
@@ -372,6 +376,16 @@
     if (modifiersForm.prey)         body.prey          = parseFloat(modifiersForm.prey) / 100 + 1
     try {
       await api.putModifiers(name, body)
+      delete pendingInput[step]
+      pendingInput = { ...pendingInput }
+      await runStep(step)
+    } catch (e: unknown) { error = String(e) }
+  }
+
+  async function reclassifySummons(step: string) {
+    error = ''
+    try {
+      await api.deleteSummons(name)
       delete pendingInput[step]
       pendingInput = { ...pendingInput }
       await runStep(step)
@@ -538,6 +552,9 @@
                 </button>
                 <button class="btn btn-view" on:click={() => showModifiers ? (showModifiers = false) : loadAndShowModifiers()}>
                   {showModifiers ? 'Hide modifiers' : 'Modifiers'}
+                </button>
+                <button class="btn btn-view" on:click={() => reclassifySummons(step)}>
+                  Summons
                 </button>
               {:else if isRunnable(step)}
                 <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>

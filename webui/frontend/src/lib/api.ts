@@ -170,6 +170,8 @@ export const api = {
   summons: (name: string) => request<string[]>(`/videos/${encodeURIComponent(name)}/summons`),
   putSummons: (name: string, summons: string[]) =>
     request<string[]>(`/videos/${encodeURIComponent(name)}/summons`, json('PUT', { summons })),
+  deleteSummons: (name: string) =>
+    request<{ cleared: boolean }>(`/videos/${encodeURIComponent(name)}/summons`, { method: 'DELETE' }),
 
   build: (name: string) => request<BuildConfig>(`/videos/${encodeURIComponent(name)}/build`),
   putBuild: (name: string, body: BuildConfig) =>
