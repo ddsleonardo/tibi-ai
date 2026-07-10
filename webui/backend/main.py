@@ -405,6 +405,17 @@ def put_summons(name: str, body: SummonsUpdate) -> list:
     return body.summons
 
 
+@app.delete("/api/videos/{name}/summons")
+def delete_summons(name: str) -> dict:
+    """Clear the cached summons classification so damage_summary re-prompts."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "summons.json"
+    existed = path.exists()
+    path.unlink(missing_ok=True)
+    return {"cleared": existed}
+
+
 # ── Word-glyph candidate review ───────────────────────────────────────────────
 
 _CANDIDATE_FILE_RE = re.compile(r'^\d{3}\.png$')
