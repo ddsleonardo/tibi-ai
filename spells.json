@@ -7,13 +7,6 @@
     "subclass": "Support"
   },
   {
-    "name": "Conjure Piercing Bolt",
-    "words": "exevo con grav",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Animate Dead",
     "words": "adana mort",
     "element": null,
@@ -182,13 +175,6 @@
     "subclass": "Attack"
   },
   {
-    "name": "Enchant Staff",
-    "words": "exeta vis",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Poison Bomb",
     "words": "adevo mas pox",
     "element": "Earth",
@@ -243,13 +229,6 @@
     "element": "Physical",
     "basepower": 60,
     "subclass": "Attack"
-  },
-  {
-    "name": "Broadcast",
-    "words": "exisa mas \"message\"",
-    "element": null,
-    "basepower": null,
-    "subclass": null
   },
   {
     "name": "Mass Healing",
@@ -336,13 +315,6 @@
     "subclass": "Healing"
   },
   {
-    "name": "Sap Strength",
-    "words": "exori kor",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Conjure Wand of Darkness",
     "words": "exevo gran mort",
     "element": null,
@@ -378,13 +350,6 @@
     "subclass": "Support"
   },
   {
-    "name": "Undead Legion",
-    "words": "exana mas mort",
-    "element": null,
-    "basepower": null,
-    "subclass": "Summon"
-  },
-  {
     "name": "Fire Wave",
     "words": "exevo flam hur",
     "element": "Fire",
@@ -399,22 +364,8 @@
     "subclass": "Attack"
   },
   {
-    "name": "Conjure Poisoned Arrow",
-    "words": "exevo con pox",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Find Person",
     "words": "exiva \"name\"",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
-    "name": "Conjure Bolt",
-    "words": "exevo con mort",
     "element": null,
     "basepower": null,
     "subclass": "Support"
@@ -494,13 +445,6 @@
     "words": "exevo ulus tera",
     "element": "Earth",
     "basepower": 115,
-    "subclass": "Attack"
-  },
-  {
-    "name": "Practise Fire Wave",
-    "words": "exevo dis flam hur",
-    "element": "Fire",
-    "basepower": 30,
     "subclass": "Attack"
   },
   {
@@ -595,13 +539,6 @@
     "subclass": "Healing"
   },
   {
-    "name": "Channeled Preservation",
-    "words": "utura tempo",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Food (Spell)",
     "words": "exevo pan",
     "element": null,
@@ -628,13 +565,6 @@
     "element": "Physical",
     "basepower": 25,
     "subclass": "Attack"
-  },
-  {
-    "name": "Conjure Royal Star",
-    "words": "exevo gran con grav",
-    "element": null,
-    "basepower": null,
-    "subclass": "Conjure"
   },
   {
     "name": "Convince Creature",
@@ -679,13 +609,6 @@
     "subclass": "Support"
   },
   {
-    "name": "Conjure Spectral Bolt",
-    "words": "exevo gran con vis",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Buzz",
     "words": "exori infir vis",
     "element": "Energy",
@@ -714,13 +637,6 @@
     "subclass": "Attack"
   },
   {
-    "name": "Sniper",
-    "words": "utori con",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Mud Attack",
     "words": "exori infir tera",
     "element": "Earth",
@@ -747,13 +663,6 @@
     "element": null,
     "basepower": 500,
     "subclass": "Healing"
-  },
-  {
-    "name": "Conjure Diamond Arrow",
-    "words": "exevo gran con hur",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
   },
   {
     "name": "Lightning",
@@ -826,13 +735,6 @@
     "subclass": "Attack"
   },
   {
-    "name": "Force Strike",
-    "words": "exori mort",
-    "element": "Physical",
-    "basepower": null,
-    "subclass": "Attack"
-  },
-  {
     "name": "Shield Slam",
     "words": "exori scu",
     "element": null,
@@ -861,25 +763,11 @@
     "subclass": "Support"
   },
   {
-    "name": "Practise Healing",
-    "words": "exura dis",
-    "element": null,
-    "basepower": 20,
-    "subclass": "Healing"
-  },
-  {
     "name": "Forceful Uppercut",
     "words": "exori gran pug",
     "element": null,
     "basepower": 130,
     "subclass": "Attack"
-  },
-  {
-    "name": "Expose Weakness",
-    "words": "exori moe",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
   },
   {
     "name": "Chivalrous Challenge",
@@ -933,13 +821,6 @@
   {
     "name": "Balanced Brawl",
     "words": "exori mas res",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
-    "name": "Rejuvenation",
-    "words": "utura vita",
     "element": null,
     "basepower": null,
     "subclass": "Support"
@@ -1134,13 +1015,6 @@
     "subclass": "Attack"
   },
   {
-    "name": "Conjure Power Bolt",
-    "words": "exevo con vis",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Stone Shower",
     "words": "adori mas tera",
     "element": "Earth",
@@ -1197,22 +1071,8 @@
     "subclass": "Support"
   },
   {
-    "name": "Practise Magic Missile",
-    "words": "adori dis min vis",
-    "element": "Energy",
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Strong Haste",
     "words": "utani gran hur",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
-    "name": "Second Wind",
-    "words": null,
     "element": null,
     "basepower": null,
     "subclass": "Support"
@@ -1223,13 +1083,6 @@
     "element": null,
     "basepower": null,
     "subclass": "Support"
-  },
-  {
-    "name": "Ultimate Explosion",
-    "words": "exevo gran mas vis",
-    "element": "Physical",
-    "basepower": null,
-    "subclass": "Attack"
   },
   {
     "name": "Recovery",
@@ -1323,13 +1176,6 @@
     "subclass": "Attack"
   },
   {
-    "name": "Conjure Sniper Arrow",
-    "words": "exevo con hur",
-    "element": null,
-    "basepower": null,
-    "subclass": "Support"
-  },
-  {
     "name": "Train Party",
     "words": "utito mas sio",
     "element": null,
@@ -1342,13 +1188,6 @@
     "element": "Fire",
     "basepower": null,
     "subclass": "Support"
-  },
-  {
-    "name": "Poison Storm",
-    "words": "exevo gran mas pox",
-    "element": "Earth",
-    "basepower": null,
-    "subclass": "Attack"
   },
   {
     "name": "Elemental Synthesis",
