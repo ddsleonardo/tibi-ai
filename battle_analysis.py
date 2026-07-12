@@ -408,17 +408,21 @@ def _charm_procs_card(df: pd.DataFrame) -> str | None:
         per_cre = base.groupby("creature").size().sort_values(ascending=False)
         items.append({"name": charm, "count": int(len(base)), "per_cre": per_cre})
     items.sort(key=lambda x: -x["count"])
+    total = sum(i["count"] for i in items)
     scale = max(i["count"] for i in items)
     rows = ""
     for i in items:
         label = i["name"].replace(" charm", "").title()
+        pct = i["count"] / total * 100 if total else 0
         by_cre = "<br>".join(f"{_esc(cre)}: {n}" for cre, n in i["per_cre"].items())
-        tip = f"<b>{_esc(label)}</b><br>{i['count']:,} procs<br>{by_cre}"
-        rows += _bar_row(label, "charm", i["count"] / scale * 100, f"{i['count']:,}", tip)
+        tip = (f"<b>{_esc(label)}</b><br>{pct:.1f}% of procs "
+               f"<span class='muted'>· {i['count']:,} procs</span><br>{by_cre}")
+        rows += _bar_row(label, "charm", i["count"] / scale * 100,
+                         f"{pct:.1f}%<span class='sub'>{i['count']:,}</span>", tip)
     return (f'<div class="card"><h2>Charm procs</h2>'
-            f'<p class="cnote">Proc counts per charm. Low/savage blow are counted once per '
-            f'cast (damage index); other charms are counted per proc entry.</p>'
-            f'<div class="chart">{rows}</div></div>')
+            f'<p class="cnote">Each charm as a % of this player\'s total charm procs. '
+            f'Low/savage blow are counted once per cast (damage index); other charms per proc '
+            f'entry.</p><div class="chart">{rows}</div></div>')
 
 
 def _tiles_html(df: pd.DataFrame) -> str:
@@ -660,6 +664,7 @@ _PAGE_TEMPLATE = r"""<!DOCTYPE html>
   #tt{{position:fixed;z-index:50;pointer-events:none;opacity:0;background:var(--ink);color:var(--paper);
     font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:8px;max-width:260px;
     box-shadow:0 6px 22px rgba(0,0,0,.28);transition:opacity .1s ease;line-height:1.5;}}
+  #tt .muted{{opacity:.7;}}
 </style>
 </head>
 <body>
