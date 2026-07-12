@@ -10,15 +10,13 @@ import json
 import re
 import sys
 import time
-import urllib.request
 from collections import Counter
 from difflib import SequenceMatcher
 from multiprocessing import Pool, cpu_count
 from pathlib import Path
 
+from lib.fetch_wiki_api import fetch_json
 from lib.templates import match_line
-
-TIBIAWIKI_CREATURES_URL = "https://tibiawiki.dev/api/creatures"
 
 # ---------------------------------------------------------------------------
 # Output routing
@@ -76,8 +74,7 @@ def _similarity(a: str, b: str) -> float:
 def _fetch_creature_names() -> list[str]:
     """Fetch all creature names from TibiaWiki API."""
     print("Fetching creature database from TibiaWiki...")
-    resp = urllib.request.urlopen(TIBIAWIKI_CREATURES_URL)
-    names = json.loads(resp.read())
+    names = fetch_json("creatures")
     print(f"  {len(names)} creatures loaded")
     return [n for n in names if isinstance(n, str) and n.strip()]
 

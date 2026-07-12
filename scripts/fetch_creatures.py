@@ -21,15 +21,13 @@ Usage:
 
 import json
 import sys
-import urllib.request
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from lib.fetch_wiki_api import ELEMENT_FIELD, _parse_mod  # noqa: E402
+from lib.fetch_wiki_api import ELEMENT_FIELD, _parse_mod, fetch_json  # noqa: E402
 
-URL = "https://tibiawiki.dev/api/creatures?expand=true"
 OUT = REPO_ROOT / "creatures.json"
 
 
@@ -53,11 +51,8 @@ def _mod_percent(raw: dict, field: str) -> float | None:
 
 
 def main() -> None:
-    print(f"Fetching {URL} ...")
-    req = urllib.request.Request(URL, headers={"accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = json.load(resp)
-
+    print("Fetching creatures ...")
+    data = fetch_json("creatures?expand=true")
     print(f"  got {len(data)} creatures")
 
     trimmed = []

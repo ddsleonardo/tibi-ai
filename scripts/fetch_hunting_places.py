@@ -12,27 +12,20 @@ Usage:
 """
 
 import json
-import urllib.request
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-URL = "https://tibiawiki.dev/api/huntingplaces?expand=true"
+sys.path.insert(0, str(REPO_ROOT))
+
+from lib.fetch_wiki_api import clean_str, fetch_json  # noqa: E402
+
 OUT = REPO_ROOT / "hunting_places.json"
 
 
-def _clean(value) -> str | None:
-    if not value:
-        return None
-    v = str(value).strip()
-    return v if v and v != "?" else None
-
-
 def main() -> None:
-    print(f"Fetching {URL} ...")
-    req = urllib.request.Request(URL, headers={"accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=90) as resp:
-        data = json.load(resp)
-
+    print("Fetching hunting places ...")
+    data = fetch_json("huntingplaces?expand=true", timeout=90)
     print(f"  got {len(data)} hunting places")
 
     places = []
@@ -40,7 +33,7 @@ def main() -> None:
         if isinstance(raw, str):
             name, city = raw.strip(), None
         else:
-            name, city = (raw.get("name") or "").strip(), _clean(raw.get("city"))
+            name, city = (raw.get("name") or "").strip(), clean_str(raw.get("city"))
         if name:
             places.append({"name": name, "city": city})
 

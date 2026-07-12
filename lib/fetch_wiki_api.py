@@ -21,8 +21,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-SPELLS_URL    = "https://tibiawiki.dev/api/spells?expand=true"
-CREATURES_URL = "https://tibiawiki.dev/api/creatures/"
+# Single source of truth for the TibiaWiki API host. Every fetcher in the repo
+# (lib + scripts/) goes through fetch_json() so the host and request headers
+# live in one place.
+API_BASE = "https://tibiawiki.dev/api/"
 
 # TibiaWiki API field names for each damage element
 ELEMENT_FIELD: dict[str, str] = {
@@ -36,6 +38,26 @@ ELEMENT_FIELD: dict[str, str] = {
 }
 
 
+def fetch_json(path: str, timeout: int = 60):
+    """GET https://tibiawiki.dev/api/<path> and return the parsed JSON.
+
+    `path` is everything after the API base, e.g. "spells?expand=true" or
+    "creatures/Dragon". Raises on network/HTTP errors (callers that want a
+    soft failure wrap this in try/except).
+    """
+    req = urllib.request.Request(API_BASE + path, headers={"accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.load(resp)
+
+
+def clean_str(value) -> str | None:
+    """Normalise a TibiaWiki string field: strip it, and map '' and '?' → None."""
+    if not value:
+        return None
+    v = str(value).strip()
+    return v if v and v != "?" else None
+
+
 def _parse_mod(value: str) -> float | None:
     """Parse '70%' or '100%?' → 0.70. Returns None on failure."""
     if not value:
@@ -47,10 +69,9 @@ def _parse_mod(value: str) -> float | None:
         return None
 
 
-def fetch_spells(url: str = SPELLS_URL) -> list[dict]:
+def fetch_spells() -> list[dict]:
     """Fetch spell list from TibiaWiki and return normalised records."""
-    with urllib.request.urlopen(url) as resp:
-        raw = json.loads(resp.read())
+    raw = fetch_json("spells?expand=true")
 
     spells = []
     for entry in raw:
@@ -78,10 +99,8 @@ def fetch_creature_resistance(name: str, timeout: int = 10) -> dict[str, float]:
     Returns {element: fraction} e.g. {"fire": 0.70, "ice": 1.10}.
     Returns an empty dict if the creature cannot be fetched.
     """
-    url = CREATURES_URL + urllib.parse.quote(name)
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
-            data = json.loads(resp.read())
+        data = fetch_json("creatures/" + urllib.parse.quote(name), timeout=timeout)
         return {
             elem: parsed
             for elem, field in ELEMENT_FIELD.items()
@@ -98,7 +117,7 @@ def main():
                         help="Spell lookup output path (default: spells.json)")
     args = parser.parse_args()
 
-    print(f"Fetching spells from {SPELLS_URL} ...")
+    print(f"Fetching spells from {API_BASE}spells ...")
     spells = fetch_spells()
 
     out_path = Path(args.output)

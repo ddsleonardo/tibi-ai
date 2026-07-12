@@ -14,19 +14,20 @@ Usage:
 """
 
 import json
-import urllib.request
+import sys
 from pathlib import Path
 
-URL = "https://tibiawiki.dev/api/items?expand=true"
-OUT = Path(__file__).resolve().parent.parent / "items.json"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from lib.fetch_wiki_api import clean_str, fetch_json  # noqa: E402
+
+OUT = REPO_ROOT / "items.json"
 
 
 def main() -> None:
-    print(f"Fetching {URL} ...")
-    req = urllib.request.Request(URL, headers={"accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = json.load(resp)
-
+    print("Fetching items ...")
+    data = fetch_json("items?expand=true")
     print(f"  got {len(data)} items")
 
     trimmed = []
@@ -34,11 +35,11 @@ def main() -> None:
         name = (it.get("name") or "").strip()
         if not name:
             continue
-        plural = it.get("plural")
-        if plural in ("", "?"):
-            plural = None
-        article = it.get("article") or None
-        trimmed.append({"name": name, "plural": plural, "article": article})
+        trimmed.append({
+            "name":    name,
+            "plural":  clean_str(it.get("plural")),
+            "article": clean_str(it.get("article")),
+        })
 
     OUT.write_text(json.dumps(trimmed, indent=2, ensure_ascii=False))
     print(f"Wrote {len(trimmed)} items → {OUT}")
