@@ -391,6 +391,36 @@ def _crit_card(crit_df: pd.DataFrame, by: str, kind: str, title: str, note: str,
             f'<div class="chart">{rows}</div></div>')
 
 
+def _charm_procs_card(df: pd.DataFrame) -> str | None:
+    """Bar chart of charm proc counts, one bar per charm.
+
+    Low/savage blow are per-cast modifiers that can tag several rows of a single
+    cast (all on the same creature), so they are counted once per damage index.
+    Every other charm (freeze/zap/overflux/…) is its own proc row, counted per
+    entry across all damage entries.
+    """
+    ch = df[df["charms"].notna()].copy()
+    if ch.empty:
+        return None
+    items = []
+    for charm, grp in ch.groupby("charms"):
+        base = grp.drop_duplicates("damage_id") if charm.strip().lower() in _MODIFIER_CHARMS else grp
+        per_cre = base.groupby("creature").size().sort_values(ascending=False)
+        items.append({"name": charm, "count": int(len(base)), "per_cre": per_cre})
+    items.sort(key=lambda x: -x["count"])
+    scale = max(i["count"] for i in items)
+    rows = ""
+    for i in items:
+        label = i["name"].replace(" charm", "").title()
+        by_cre = "<br>".join(f"{_esc(cre)}: {n}" for cre, n in i["per_cre"].items())
+        tip = f"<b>{_esc(label)}</b><br>{i['count']:,} procs<br>{by_cre}"
+        rows += _bar_row(label, "charm", i["count"] / scale * 100, f"{i['count']:,}", tip)
+    return (f'<div class="card"><h2>Charm procs</h2>'
+            f'<p class="cnote">Proc counts per charm. Low/savage blow are counted once per '
+            f'cast (damage index); other charms are counted per proc entry.</p>'
+            f'<div class="chart">{rows}</div></div>')
+
+
 def _tiles_html(df: pd.DataFrame) -> str:
     d = df.copy()
     d["critical"] = d["critical"].astype(bool)
@@ -413,7 +443,7 @@ def _tiles_html(df: pd.DataFrame) -> str:
 
 # Fixed slot order — one grid row per slot, so the same metric lines up
 # across every player column (top-aligned side by side).
-SLOT_ORDER = ["tiles", "attribution", "crit_source", "crit_creature",
+SLOT_ORDER = ["tiles", "attribution", "crit_source", "crit_creature", "charm_procs",
               "src_all", "cast_avg", "cast_total", "targets", "creature_all", "elem"]
 
 
@@ -433,6 +463,7 @@ def build_player_slots(name: str, df: pd.DataFrame) -> dict[str, str | None]:
                                     "Share of hits against each creature that critically hit. "
                                     "Includes low/savage-blow-modified crits; excludes kills and charm procs.",
                                     require_sourced=False),
+        "charm_procs": _charm_procs_card(df),
         "src_all": _plot_damage_per_source(df),
         "cast_avg": _plot_per_cast(df, "avg"),
         "cast_total": _plot_per_cast(df, "total"),
@@ -522,7 +553,7 @@ _PAGE_TEMPLATE = r"""<!DOCTYPE html>
   :root {{
     --paper:#f4f2ec; --surface:#fbfaf6; --ink:#17150f; --ink-soft:#57544a;
     --ink-faint:#8f8b7e; --rule:#e2dfd4; --track:#eae7dd;
-    --spell:#2a78d6; --rune:#eb6834; --unknown:#a9a496; --creature:#1baf7a;
+    --spell:#2a78d6; --rune:#eb6834; --unknown:#a9a496; --creature:#1baf7a; --charm:#4a3aa7;
     --shadow:0 1px 2px rgba(20,18,10,.05),0 4px 18px rgba(20,18,10,.05);
     --mono:ui-monospace,"SF Mono","SFMono-Regular","DejaVu Sans Mono",Menlo,Consolas,monospace;
     --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -530,19 +561,19 @@ _PAGE_TEMPLATE = r"""<!DOCTYPE html>
   @media (prefers-color-scheme:dark){{:root{{
     --paper:#14140f; --surface:#1d1c16; --ink:#f3f1e8; --ink-soft:#b3af9f;
     --ink-faint:#7c786b; --rule:#2c2b23; --track:#26251d;
-    --spell:#3987e5; --rune:#ef7a4b; --unknown:#6f6b5d; --creature:#199e70;
+    --spell:#3987e5; --rune:#ef7a4b; --unknown:#6f6b5d; --creature:#199e70; --charm:#9085e9;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 20px rgba(0,0,0,.35);
   }}}}
   :root[data-theme="light"]{{
     --paper:#f4f2ec; --surface:#fbfaf6; --ink:#17150f; --ink-soft:#57544a;
     --ink-faint:#8f8b7e; --rule:#e2dfd4; --track:#eae7dd;
-    --spell:#2a78d6; --rune:#eb6834; --unknown:#a9a496; --creature:#1baf7a;
+    --spell:#2a78d6; --rune:#eb6834; --unknown:#a9a496; --creature:#1baf7a; --charm:#4a3aa7;
     --shadow:0 1px 2px rgba(20,18,10,.05),0 4px 18px rgba(20,18,10,.05);
   }}
   :root[data-theme="dark"]{{
     --paper:#14140f; --surface:#1d1c16; --ink:#f3f1e8; --ink-soft:#b3af9f;
     --ink-faint:#7c786b; --rule:#2c2b23; --track:#26251d;
-    --spell:#3987e5; --rune:#ef7a4b; --unknown:#6f6b5d; --creature:#199e70;
+    --spell:#3987e5; --rune:#ef7a4b; --unknown:#6f6b5d; --creature:#199e70; --charm:#9085e9;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 20px rgba(0,0,0,.35);
   }}
   *{{box-sizing:border-box;}}
@@ -600,6 +631,7 @@ _PAGE_TEMPLATE = r"""<!DOCTYPE html>
   .fill{{position:absolute;left:0;top:0;bottom:0;border-radius:5px;min-width:3px;transition:filter .12s ease;}}
   .fill.spell{{background:var(--spell);}} .fill.rune{{background:var(--rune);}}
   .fill.unknown{{background:var(--unknown);}} .fill.creature{{background:var(--creature);}}
+  .fill.charm{{background:var(--charm);}}
   .track:hover .fill{{filter:brightness(1.08) saturate(1.05);}}
   .row-val{{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;
     color:var(--ink-soft);text-align:right;white-space:nowrap;}}
@@ -612,6 +644,7 @@ _PAGE_TEMPLATE = r"""<!DOCTYPE html>
   .sw{{width:11px;height:11px;border-radius:3px;}}
   .sw.spell{{background:var(--spell);}} .sw.rune{{background:var(--rune);}}
   .sw.unknown{{background:var(--unknown);}} .sw.creature{{background:var(--creature);}}
+  .sw.charm{{background:var(--charm);}}
 
   .section-title{{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
     color:var(--ink-faint);margin:52px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--rule);}}
