@@ -385,7 +385,7 @@ def _tiles_html(df: pd.DataFrame) -> str:
 
 # Fixed slot order — one grid row per slot, so the same metric lines up
 # across every player column (top-aligned side by side).
-SLOT_ORDER = ["header", "tiles", "attribution", "crit_source", "crit_creature",
+SLOT_ORDER = ["tiles", "attribution", "crit_source", "crit_creature",
               "src_all", "cast_avg", "cast_total", "targets", "creature_all", "elem"]
 
 
@@ -395,8 +395,6 @@ def build_player_slots(name: str, df: pd.DataFrame) -> dict[str, str | None]:
     df["critical"] = df["critical"].astype(bool)
     filt = _filter_damage(df)
     return {
-        "header": (f'<div class="col-head"><h2 class="pname">{_esc(name)}</h2>'
-                   f'<span class="phits">{len(df):,} hits</span></div>'),
         "tiles": _tiles_html(df),
         "attribution": _attribution_card(df),
         "crit_source": _crit_card(filt, "source", "source", "Crit rate per source",
@@ -410,6 +408,16 @@ def build_player_slots(name: str, df: pd.DataFrame) -> dict[str, str | None]:
         "creature_all": _plot_damage_per_creature(df),
         "elem": _plot_elem_corrected(df),
     }
+
+
+def build_headbar(players: list[str], hits: dict[str, int]) -> str:
+    """Sticky header row of player names, one cell per column (kept in sync with
+    the grid columns), so names stay visible while scrolling."""
+    cells = "".join(
+        f'<div class="hcell"><span class="pname">{_esc(p)}</span>'
+        f'<span class="phits">{hits[p]:,} hits</span></div>'
+        for p in players)
+    return f'<div class="headbar">{cells}</div>'
 
 
 def build_grid_cells(players: list[str], slots_by_player: dict[str, dict]) -> str:
@@ -460,13 +468,14 @@ def build_loot_html(loot_df: pd.DataFrame | None) -> str:
 # Page assembly
 # ---------------------------------------------------------------------------
 
-def build_dashboard(meta: dict, columns_html: str, loot_html: str, n_players: int) -> str:
+def build_dashboard(meta: dict, headbar_html: str, columns_html: str,
+                    loot_html: str, n_players: int) -> str:
     return _PAGE_TEMPLATE.format(
         plotly_cdn=PLOTLY_CDN,
         title=_esc(meta["title"]),
         video=_esc(meta["video"]),
         t_start=_esc(meta["t_start"]), t_end=_esc(meta["t_end"]), duration=_esc(meta["duration"]),
-        columns=columns_html, loot=loot_html, ncols=n_players,
+        headbar=headbar_html, columns=columns_html, loot=loot_html, ncols=n_players,
     )
 
 
@@ -519,17 +528,25 @@ _PAGE_TEMPLATE = r"""<!DOCTYPE html>
     border:1px solid var(--rule);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap;}}
   .theme-btn:hover{{color:var(--ink);}}
 
+  /* sticky player-name header: stays visible while scrolling, aligned to columns */
+  .headbar{{position:sticky;top:0;z-index:20;display:grid;
+    grid-template-columns:repeat({ncols},minmax(0,1fr));gap:0 22px;
+    margin-top:28px;padding:12px 0;background:var(--paper);
+    border-bottom:2px solid var(--rule);box-shadow:0 8px 12px -8px rgba(0,0,0,.18);}}
+  @media (max-width:900px){{.headbar{{grid-template-columns:repeat({ncols},minmax(0,1fr));
+    gap:0 12px;padding:9px 0;}}}}
+  .hcell{{display:flex;align-items:baseline;gap:10px;min-width:0;}}
+  .pname{{font-size:19px;margin:0;letter-spacing:-.01em;font-weight:660;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;}}
+  .phits{{font-family:var(--mono);font-size:12px;color:var(--ink-faint);white-space:nowrap;}}
+
   /* slot-major grid: one row per metric, one cell per player, top-aligned */
   .columns{{display:grid;grid-template-columns:repeat({ncols},minmax(0,1fr));
-    gap:18px 22px;margin-top:28px;align-items:start;}}
+    gap:18px 22px;margin-top:18px;align-items:start;}}
   @media (max-width:900px){{.columns{{grid-template-columns:1fr;}}}}
   .columns > *{{min-width:0;}}
   .empty-cell{{display:none;}}
   @media (min-width:901px){{.empty-cell{{display:block;}}}}
-  .col-head{{display:flex;align-items:baseline;gap:12px;padding-bottom:6px;
-    border-bottom:2px solid var(--rule);}}
-  .pname{{font-size:20px;margin:0;letter-spacing:-.01em;font-weight:660;}}
-  .phits{{font-family:var(--mono);font-size:12.5px;color:var(--ink-faint);}}
 
   .tiles{{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;}}
   .tile{{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;
@@ -591,6 +608,7 @@ _PAGE_TEMPLATE = r"""<!DOCTYPE html>
     <button class="theme-btn" id="themeBtn" type="button">theme: auto</button>
   </div>
 
+  {headbar}
   <div class="columns">{columns}</div>
   {loot}
 </div>
@@ -672,13 +690,16 @@ def main():
     raw_order.sort(key=lambda p: (p != "you", p))  # 'you' first, then alphabetical
 
     players = []
+    hits = {}
     slots_by_player = {}
     for raw in raw_order:
         name = disp.get(raw, raw)
         sub = df[df["player"] == raw].copy()
         print(f"  {name}: {len(sub)} hits")
         players.append(name)
+        hits[name] = len(sub)
         slots_by_player[name] = build_player_slots(name, sub)
+    headbar = build_headbar(players, hits)
     grid_cells = build_grid_cells(players, slots_by_player)
 
     loot_csv_path = output_dir / "loot.csv"
@@ -697,7 +718,7 @@ def main():
             "t_start": t_start, "t_end": t_end, "duration": duration}
 
     print("Building dashboard...")
-    html = build_dashboard(meta, grid_cells, build_loot_html(loot_df), len(players))
+    html = build_dashboard(meta, headbar, grid_cells, build_loot_html(loot_df), len(players))
     out_path = analysis_dir / "summary.html"
     out_path.write_text(html)
     print(f"Done → {out_path}  ({len(html) // 1024} KB)")
