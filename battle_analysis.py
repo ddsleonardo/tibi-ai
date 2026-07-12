@@ -392,53 +392,54 @@ def _crit_card(crit_df: pd.DataFrame, by: str, kind: str, title: str, note: str,
 
 
 def _charm_procs_card(df: pd.DataFrame) -> str | None:
-    """Bar chart of charm proc RATE, one bar per charm.
+    """Bar chart of charm proc RATE, computed per charm+creature pair.
 
-    A proc rate is procs ÷ the opportunities that could trigger it, matching the
-    unit each charm is counted in:
-      * low/savage blow — per-cast modifiers, counted once per damage index:
-        distinct damage_id with the charm ÷ total casts.
-      * every other charm (freeze/zap/overflux/…) — its own proc row, one per
-        base hit: proc rows ÷ base attack hits.
-    Base attack hits = non-kill hits excluding separate charm-proc rows
-    (see _crit_hits); casts = their distinct damage_id.
+    Each charm is bestiary-tied to one creature, so its rate must be taken over
+    that creature's attacks only, not all damage instances.
+
+    Hit-proc charms (overflux/zap/freeze/…) fire their own hit before the real
+    attack, so a proc that lands the kill hides the real hit from the log:
+        rate = charm hits / (base hits + charm hits that killed)
+    where base hits = the player's non-proc-charm hits on that creature
+    (untagged or low/savage-modified, kills included).
+
+    Low/savage blow are per-cast crit modifiers (no separate hit, no hidden
+    hit), so:  rate = distinct damage index with the charm / casts on that
+    creature.
     """
-    base = _crit_hits(df)
-    n_hits = len(base)
-    n_casts = int(base["damage_id"].nunique())
-    charms = df.loc[df["charms"].notna(), "charms"].unique()
-    if not len(charms) or not n_hits:
-        return None
-
     items = []
-    for charm in charms:
-        if charm.strip().lower() in _MODIFIER_CHARMS:
-            rows_c = base[base["charms"] == charm]
-            count, denom, unit = int(rows_c["damage_id"].nunique()), n_casts, "casts"
-            per_cre = rows_c.drop_duplicates(["damage_id", "creature"]).groupby("creature").size()
-        else:
-            rows_c = df[df["charms"] == charm]
-            count, denom, unit = int(len(rows_c)), n_hits, "hits"
-            per_cre = rows_c.groupby("creature").size()
-        rate = count / denom if denom else 0.0
-        per_cre = per_cre.sort_values(ascending=False)
-        items.append({"name": charm, "rate": rate, "count": count, "denom": denom,
-                      "unit": unit, "per_cre": per_cre})
+    for charm in df.loc[df["charms"].notna(), "charms"].unique():
+        proc = _has_proc_charm(charm)
+        for creature in df.loc[df["charms"] == charm, "creature"].dropna().unique():
+            d = df[df["creature"] == creature]
+            base = d[~d["charms"].apply(_has_proc_charm)]          # untagged + low/savage, incl kills
+            if proc:
+                num = int((d["charms"] == charm).sum())
+                kills = int((d["charms"].apply(_has_proc_charm) & d["kill"].astype(bool)).sum())
+                denom, unit = len(base) + kills, "hits"
+            else:
+                num = int(d.loc[d["charms"] == charm, "damage_id"].nunique())
+                denom, unit = int(base["damage_id"].nunique()), "casts"
+            if num and denom:
+                items.append({"charm": charm, "creature": creature, "num": num,
+                              "denom": denom, "unit": unit, "rate": num / denom})
+    if not items:
+        return None
     items.sort(key=lambda x: -x["rate"])
-    scale = max((i["rate"] for i in items), default=0.0) or 1.0
+    scale = max(i["rate"] for i in items) or 1.0
 
     rows = ""
     for i in items:
-        label = i["name"].replace(" charm", "").title()
-        by_cre = "<br>".join(f"{_esc(cre)}: {n}" for cre, n in i["per_cre"].items())
-        tip = (f"<b>{_esc(label)}</b><br>{i['rate'] * 100:.1f}% "
-               f"<span class='muted'>· {i['count']:,} / {i['denom']:,} {i['unit']}</span><br>{by_cre}")
+        label = i["charm"].replace(" charm", "").title()
+        tip = (f"<b>{_esc(label)}</b> <span class='muted'>on {_esc(i['creature'])}</span><br>"
+               f"{i['rate'] * 100:.1f}% <span class='muted'>· {i['num']:,} / {i['denom']:,} {i['unit']}</span>")
         rows += _bar_row(label, "charm", i["rate"] / scale * 100,
-                         f"{i['rate'] * 100:.1f}%<span class='sub'>{i['count']:,}/{i['denom']:,}</span>", tip)
+                         f"{i['rate'] * 100:.1f}%<span class='sub'>{i['num']:,}/{i['denom']:,}</span>", tip)
     return (f'<div class="card"><h2>Charm proc rate</h2>'
-            f'<p class="cnote">Procs ÷ opportunities. Low/savage blow: distinct damage index '
-            f'÷ casts; other charms: proc rows ÷ base hits (non-kill attack hits, excluding '
-            f'charm-proc rows).</p><div class="chart">{rows}</div></div>')
+            f'<p class="cnote">Per charm+creature (each charm is tied to one creature). '
+            f'Hit-proc charms: charm hits ÷ (base hits + charm kills, adding back the real hits '
+            f'hidden when the charm lands the kill). Low/savage blow: procs ÷ casts.</p>'
+            f'<div class="chart">{rows}</div></div>')
 
 
 def _tiles_html(df: pd.DataFrame) -> str:
