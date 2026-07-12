@@ -4,33 +4,43 @@ Generate a character-specific battle-analysis dashboard from damage.csv.
 Usage:
     python battle_analysis.py <video_path> [--output-dir output/<video>/]
 
-Writes a single self-contained (no-CDN) dashboard to
-output/<video>/battle_analysis/summary.html:
+Writes output/<video>/battle_analysis/summary.html:
 
-  * a character selector (one view per player)
-  * per-character stat tiles, damage attribution, and critical-hit rates
-  * per-character distribution boxplots (box + Tukey whiskers + every
-    individual hit, rendered as SVG) for damage per source, damage per
-    cast (average/total), targets per cast, damage per creature, and
-    elemental-corrected damage per creature
+  * one column per player, shown side by side
+  * per-player stat tiles, damage attribution, and critical-hit rates
+    (styled CSS bars with hover tooltips)
+  * per-player detailed distribution plots rendered with Plotly (box +
+    all points, full per-point hover: damage, creature, frame, modifiers)
+    for damage per source, damage per cast (average/total), targets per
+    cast, damage per creature, and elemental-corrected damage per creature
   * a global loot section
 
-All data is embedded as JSON and rendered client-side with vanilla JS,
-styled to match the tibi-ai combat-log look (warm paper/ink, monospace
+Styled to match the tibi-ai combat-log look (warm paper/ink, monospace
 data, spell=blue / rune=amber / unknown=gray, light + dark themes).
+Plotly is loaded from its CDN (needs network to view).
 """
 
 import argparse
+import html as _html
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 
 DAMAGE_RUNES = {
     "great fireball", "avalanche", "stone shower",
     "thunderstorm", "sudden death",
 }
+
+PLOTLY_CDN = "https://cdn.plot.ly/plotly-2.35.2.min.js"
+
+# Categorical colours (dataviz palette) — distinct hues per box trace,
+# harmonised with the spell/rune/creature accents used elsewhere.
+COLORWAY = ["#2a78d6", "#1baf7a", "#eda100", "#008300",
+            "#4a3aa7", "#e34948", "#e87ba4", "#eb6834", "#6da7ec", "#c98500"]
+
+TYPE_LABEL = {"spell": "Spell", "rune": "Rune", "unknown": "Unknown", "creature": "Creature"}
 
 
 # ---------------------------------------------------------------------------
@@ -70,7 +80,6 @@ def _apply_spell_names(df: pd.DataFrame, spell_name_map: dict[str, str]) -> pd.D
 # ---------------------------------------------------------------------------
 
 def _duration_str(start: str, end: str) -> str:
-    """Convert two HH:MM:SS game_time strings to a duration string."""
     def to_sec(t: str) -> int:
         parts = t.split(":")
         if len(parts) == 3:
@@ -81,13 +90,10 @@ def _duration_str(start: str, end: str) -> str:
         delta += 86400
     h, rem = divmod(delta, 3600)
     m, s = divmod(rem, 60)
-    if h:
-        return f"{h}h {m}m {s}s"
-    return f"{m}m {s}s"
+    return f"{h}h {m}m {s}s" if h else f"{m}m {s}s"
 
 
 def _is_unknown(name) -> bool:
-    """True for the unattributed bucket (NaN, empty, or the '(unknown)' literal)."""
     if not isinstance(name, str):
         return True
     n = name.strip()
@@ -95,7 +101,6 @@ def _is_unknown(name) -> bool:
 
 
 def _source_type(name, words) -> str:
-    """Classify a source as 'rune' or 'spell' (runes named in DAMAGE_RUNES)."""
     for v in (words, name):
         if isinstance(v, str) and v.strip().lower() in DAMAGE_RUNES:
             return "rune"
@@ -103,8 +108,6 @@ def _source_type(name, words) -> str:
 
 
 def _filter_damage(df: pd.DataFrame) -> pd.DataFrame:
-    """Rows suitable for damage-distribution analysis: sourced (known spell/rune),
-    non-kill, no charm procs."""
     mask = (
         ~df["source"].apply(_is_unknown) &
         ~df["kill"].astype(bool) &
@@ -113,182 +116,304 @@ def _filter_damage(df: pd.DataFrame) -> pd.DataFrame:
     return df[mask].copy()
 
 
-# ---------------------------------------------------------------------------
-# Boxplot payloads (box + Tukey whiskers + raw points)
-# ---------------------------------------------------------------------------
-
-def _num(x: float):
-    """Compact JSON number: int when whole, else 1-dp float."""
-    xf = float(x)
-    return int(round(xf)) if xf == int(xf) else round(xf, 1)
+def _words_map(data: pd.DataFrame) -> dict:
+    if "source_words" not in data.columns:
+        return {}
+    return (data.drop_duplicates("source").set_index("source")["source_words"].to_dict())
 
 
-def _box_group(name: str, type_: str, values: list[float]) -> dict:
-    """Compute box statistics (Tukey 1.5·IQR whiskers) plus the raw points."""
-    v = np.asarray(values, dtype=float)
-    q1, med, q3 = (float(x) for x in np.percentile(v, [25, 50, 75]))
-    iqr = q3 - q1
-    lo_fence, hi_fence = q1 - 1.5 * iqr, q3 + 1.5 * iqr
-    in_lo = v[v >= lo_fence]
-    in_hi = v[v <= hi_fence]
-    whislo = float(in_lo.min()) if in_lo.size else float(v.min())
-    whishi = float(in_hi.max()) if in_hi.size else float(v.max())
-    return {
-        "name": name, "type": type_,
-        "q1": _num(q1), "med": _num(med), "q3": _num(q3),
-        "whislo": _num(whislo), "whishi": _num(whishi),
-        "min": _num(v.min()), "max": _num(v.max()),
-        "mean": _num(v.mean()), "std": _num(v.std(ddof=1) if v.size > 1 else 0.0),
-        "n": int(v.size),
-        "points": [_num(x) for x in v],
-    }
+def _spell_label(name: str, words: str, mean: float, std: float) -> str:
+    stats = f"({mean:.0f} ± {std:.0f})"
+    if words and words != name:
+        return f"{name} ({words})<br>{stats}"
+    return f"{name}<br>{stats}"
 
 
-def _make_groups(frame: pd.DataFrame, cat_col: str, val_col: str, kind: str,
-                 words_lookup: dict | None = None) -> list[dict]:
-    """Group `frame` by cat_col and build one box_group per category, sorted by
-    mean desc. kind='creature' colours groups as creatures; otherwise spell/rune."""
-    groups = []
-    for cat, g in frame.groupby(cat_col):
-        vals = g[val_col].dropna().tolist()
-        if not vals:
-            continue
-        t = "creature" if kind == "creature" else _source_type(cat, (words_lookup or {}).get(cat))
-        groups.append(_box_group(str(cat), t, vals))
-    groups.sort(key=lambda x: -x["mean"])
-    return groups
-
-
-def _per_cast(filt: pd.DataFrame) -> pd.DataFrame:
-    """One row per cast (damage_id): mean/total/target-count + its source."""
-    return (filt.groupby("damage_id")
-            .agg(avg=("amount", "mean"), total=("amount", "sum"),
-                 targets=("amount", "count"), source=("source", "first"))
-            .reset_index())
+def _mods(r: pd.Series) -> str:
+    parts = []
+    if r.get("critical"):   parts.append("crit")
+    if r.get("is_bounty"):  parts.append("bounty")
+    if r.get("is_prey"):    parts.append("prey")
+    if r.get("is_exposed"): parts.append("exposed")
+    return ", ".join(parts) or "—"
 
 
 # ---------------------------------------------------------------------------
-# Rate bars (crit)
+# Plotly figures (detailed distributions)
 # ---------------------------------------------------------------------------
 
-def _rate_items(data: pd.DataFrame, by: str, kind: str,
-                words_lookup: dict | None = None) -> list[dict]:
-    grp = data.groupby(by)["critical"].agg(rate="mean", count="count").reset_index()
-    grp = grp.sort_values("rate", ascending=False)
-    items = []
-    for _, r in grp.iterrows():
-        name = r[by]
-        t = "creature" if kind == "creature" else _source_type(name, (words_lookup or {}).get(name))
-        items.append({"name": str(name), "type": t,
-                      "rate": round(float(r["rate"]), 4), "count": int(r["count"])})
-    return items
+def _theme_fig(fig: go.Figure, yaxis_title: str, height: int) -> go.Figure:
+    """Theme a figure neutrally so it reads on both light and dark surfaces."""
+    fig.update_layout(
+        showlegend=False, colorway=COLORWAY,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#8a8a8a", family="ui-monospace, SFMono-Regular, Menlo, monospace", size=11),
+        margin=dict(l=52, r=14, t=8, b=118), height=height,
+        hoverlabel=dict(font_family="ui-monospace, monospace", font_size=12),
+        xaxis=dict(tickangle=-35, gridcolor="rgba(128,128,128,0.14)", zeroline=False,
+                   linecolor="rgba(128,128,128,0.30)"),
+        yaxis=dict(title=yaxis_title, gridcolor="rgba(128,128,128,0.14)", zeroline=False,
+                   linecolor="rgba(128,128,128,0.30)"),
+    )
+    return fig
 
 
-def _attribution_items(df: pd.DataFrame) -> list[dict]:
-    """# of damage instances per source (all hits), unattributed as 'unknown'."""
+def _box_fig(series: list[tuple], yaxis_title: str, height: int = 380) -> go.Figure:
+    fig = go.Figure()
+    for label, values, customdata, ht in series:
+        fig.add_trace(go.Box(
+            y=values, name=label, boxpoints="all", jitter=0.5, pointpos=0, width=0.5,
+            customdata=customdata, hovertemplate=ht,
+            marker=dict(size=3, opacity=0.4), line=dict(width=1.3),
+        ))
+    return _theme_fig(fig, yaxis_title, height)
+
+
+def _fig_html(fig: go.Figure) -> str:
+    return fig.to_html(full_html=False, include_plotlyjs=False, default_width="100%",
+                       config={"responsive": True, "displayModeBar": False})
+
+
+def _plot_card(title: str, note: str, fig: go.Figure) -> str:
+    return (f'<div class="card"><h2>{_html.escape(title)}</h2>'
+            f'<p class="cnote">{_html.escape(note)}</p>{_fig_html(fig)}</div>')
+
+
+def _agg_stats(data: pd.DataFrame, by: str, col: str) -> pd.DataFrame:
+    stats = (data.groupby(by)[col]
+             .agg(count="count", mean="mean", median="median", std="std", min="min", max="max")
+             .reset_index()
+             .sort_values("mean", ascending=False))
+    stats["std"] = stats["std"].fillna(0)
+    return stats
+
+
+def _plot_damage_per_creature(pdf: pd.DataFrame) -> str | None:
+    data = _filter_damage(pdf)
+    if data.empty:
+        return None
+    stats = _agg_stats(data, "creature", "amount")
+    ht = ("Damage: <b>%{y}</b><br>Creature: %{customdata[0]}<br>"
+          "Frame: %{customdata[1]}<br>Modifiers: %{customdata[2]}<extra></extra>")
+    series = []
+    for creature in stats["creature"]:
+        s = stats[stats["creature"] == creature].iloc[0]
+        rows = data[data["creature"] == creature]
+        cd = [[creature, int(r["frame"]), _mods(r)] for _, r in rows.iterrows()]
+        series.append((f"{creature}<br>({s['mean']:.0f} ± {s['std']:.0f})",
+                       rows["amount"].tolist(), cd, ht))
+    return _plot_card("Damage per creature · all instances",
+                      "Every individual hit. Box = quartiles, whiskers = 1.5·IQR, points = each hit.",
+                      _box_fig(series, "Damage"))
+
+
+def _plot_damage_per_source(pdf: pd.DataFrame) -> str | None:
+    data = _filter_damage(pdf)
+    if data.empty:
+        return None
+    wm = _words_map(data)
+    stats = _agg_stats(data, "source", "amount")
+    ht = ("Damage: <b>%{y}</b><br>Creature: %{customdata[0]}<br>"
+          "Frame: %{customdata[1]}<extra></extra>")
+    series = []
+    for source in stats["source"]:
+        s = stats[stats["source"] == source].iloc[0]
+        rows = data[data["source"] == source]
+        cd = [[r["creature"], int(r["frame"])] for _, r in rows.iterrows()]
+        series.append((_spell_label(source, wm.get(source, source), s["mean"], s["std"]),
+                       rows["amount"].tolist(), cd, ht))
+    return _plot_card("Damage per source · all instances",
+                      "Every individual hit, per spell/rune.", _box_fig(series, "Damage"))
+
+
+def _plot_per_cast(pdf: pd.DataFrame, mode: str) -> str | None:
+    """mode: 'avg' (mean dmg/cast), 'total' (sum dmg/cast), 'targets' (hits/cast)."""
+    data = _filter_damage(pdf)
+    if data.empty:
+        return None
+    wm = _words_map(data)
+    aggfn = {"avg": "mean", "total": "sum", "targets": "count"}[mode]
+    per_cast = (data.groupby("damage_id")
+                .agg(value=("amount", aggfn), source=("source", "first"), frame=("frame", "first"))
+                .reset_index())
+    stats = _agg_stats(per_cast, "source", "value")
+    if mode == "targets":
+        # Histogram of integer target counts (% of casts), like the old report.
+        max_t = int(per_cast["value"].max()) if not per_cast.empty else 1
+        fig = go.Figure()
+        for source in stats["source"]:
+            vals = per_cast[per_cast["source"] == source]["value"].tolist()
+            fig.add_trace(go.Histogram(x=vals, name=source, opacity=0.75, histnorm="percent",
+                                       xbins=dict(start=0.5, end=max_t + 0.5, size=1)))
+        fig.update_layout(barmode="group")
+        _theme_fig(fig, "% of casts", 340)
+        fig.update_xaxes(title="Targets hit", dtick=1, tick0=1, tickangle=0)
+        fig.update_layout(showlegend=True,
+                          legend=dict(font=dict(size=10), bgcolor="rgba(0,0,0,0)"))
+        return _plot_card("Targets hit per cast",
+                          "Distribution of how many creatures each cast hit.", fig)
+
+    label = {"avg": "average", "total": "total"}[mode]
+    ht = (f"{label.title()} damage: <b>%{{y:.0f}}</b><br>Cast ID: %{{customdata[0]}}<br>"
+          "Frame: %{customdata[1]}<extra></extra>")
+    series = []
+    for source in stats["source"]:
+        s = stats[stats["source"] == source].iloc[0]
+        rows = per_cast[per_cast["source"] == source]
+        cd = [[int(r["damage_id"]), int(r["frame"])] for _, r in rows.iterrows()]
+        series.append((_spell_label(source, wm.get(source, source), s["mean"], s["std"]),
+                       rows["value"].tolist(), cd, ht))
+    return _plot_card(f"Damage per source · per cast ({label})",
+                      f"Each point is one cast, valued at its {label} damage across all targets hit.",
+                      _box_fig(series, f"{label.title()} damage / cast"))
+
+
+def _plot_elem_corrected(pdf: pd.DataFrame) -> str | None:
+    if "amount_elem_corrected" not in pdf.columns:
+        return None
+    data = _filter_damage(pdf)
+    data = data[data["amount_elem_corrected"].notna()].copy()
+    if data.empty:
+        return None
+    stats = _agg_stats(data, "creature", "amount_elem_corrected")
+    ht = ("Corrected: <b>%{y:.0f}</b><br>Raw: %{customdata[3]}<br>Creature: %{customdata[0]}<br>"
+          "Frame: %{customdata[1]}<br>Modifiers: %{customdata[2]}<extra></extra>")
+    series = []
+    for creature in stats["creature"]:
+        s = stats[stats["creature"] == creature].iloc[0]
+        rows = data[data["creature"] == creature]
+        cd = [[creature, int(r["frame"]), _mods(r), int(r["amount"])] for _, r in rows.iterrows()]
+        series.append((f"{creature}<br>({s['mean']:.0f} ± {s['std']:.0f})",
+                       rows["amount_elem_corrected"].tolist(), cd, ht))
+    return _plot_card("Elemental-corrected damage per creature",
+                      "Each hit divided by the creature's resistance to the spell's element, so "
+                      "creatures are comparable regardless of resistance. Unknown element/resistance excluded.",
+                      _box_fig(series, "Corrected damage"))
+
+
+# ---------------------------------------------------------------------------
+# CSS-bar widgets (tiles / attribution / crit) rendered server-side
+# ---------------------------------------------------------------------------
+
+def _esc(s) -> str:
+    return _html.escape(str(s))
+
+
+def _bar_row(label, fill_type, width_pct, val_html, tip) -> str:
+    from urllib.parse import quote
+    return (f'<div class="row" data-tip="{quote(tip)}">'
+            f'<div class="row-label" title="{_esc(label)}">{_esc(label)}</div>'
+            f'<div class="track"><div class="fill {fill_type}" style="width:{width_pct:.2f}%"></div></div>'
+            f'<div class="row-val">{val_html}</div></div>')
+
+
+def _legend(types) -> str:
+    if len(set(types)) <= 1:
+        return ""
+    seen = []
+    for t in types:
+        if t not in seen:
+            seen.append(t)
+    spans = "".join(f'<span><i class="sw {t}"></i>{TYPE_LABEL[t]}</span>' for t in seen)
+    return f'<div class="legend">{spans}</div>'
+
+
+def _attribution_card(df: pd.DataFrame) -> str:
     tmp = df.copy()
     tmp["src"] = tmp["source"].where(~tmp["source"].apply(_is_unknown), other="unknown")
-    words_map = tmp.drop_duplicates("src").set_index("src")["source_words"].to_dict()
+    wm = tmp.drop_duplicates("src").set_index("src")["source_words"].to_dict()
     items = []
     for src, grp in tmp.groupby("src"):
-        t = "unknown" if src == "unknown" else _source_type(src, words_map.get(src))
+        t = "unknown" if src == "unknown" else _source_type(src, wm.get(src))
         items.append({"name": src, "type": t, "count": int(len(grp))})
-    return sorted(items, key=lambda x: -x["count"])
+    items.sort(key=lambda x: -x["count"])
+    total = sum(i["count"] for i in items)
+    scale = max(i["count"] for i in items)
+    rows = ""
+    for i in items:
+        pct = i["count"] / total * 100 if total else 0
+        tip = (f"<b>{_esc(i['name'])}</b> · {TYPE_LABEL[i['type']]}<br>"
+               f"{i['count']:,} hits · {pct:.1f}% of total")
+        rows += _bar_row(i["name"], i["type"], i["count"] / scale * 100,
+                         f"{i['count']:,}<span class='sub'>{pct:.1f}%</span>", tip)
+    return (f'<div class="card"><h2>Damage attribution</h2>'
+            f'<p class="cnote">Every damage instance tagged with its most likely source. '
+            f'Runes are only attributable for the main character.</p>'
+            f'<div class="chart">{rows}</div>{_legend([i["type"] for i in items])}</div>')
 
 
-# ---------------------------------------------------------------------------
-# Per-player payload
-# ---------------------------------------------------------------------------
+def _crit_card(filt: pd.DataFrame, by: str, kind: str, title: str, note: str) -> str | None:
+    if filt.empty:
+        return None
+    wm = _words_map(filt)
+    grp = filt.groupby(by)["critical"].agg(rate="mean", count="count").reset_index()
+    grp = grp.sort_values("rate", ascending=False)
+    if grp.empty:
+        return None
+    scale = max(grp["rate"].max(), 0.0001)
+    rows = ""
+    types = []
+    for _, r in grp.iterrows():
+        name = r[by]
+        t = "creature" if kind == "creature" else _source_type(name, wm.get(name))
+        types.append(t)
+        tip = f"<b>{_esc(name)}</b><br>{r['rate'] * 100:.1f}% crit · n={int(r['count']):,}"
+        rows += _bar_row(name, t, r["rate"] / scale * 100,
+                         f"{r['rate'] * 100:.1f}%<span class='sub'>n={int(r['count']):,}</span>", tip)
+    return (f'<div class="card"><h2>{_esc(title)}</h2><p class="cnote">{_esc(note)}</p>'
+            f'<div class="chart">{rows}</div></div>')
 
-def build_player_payload(df: pd.DataFrame) -> dict:
-    """Build tiles + bar widgets + boxplot widgets for one player's damage rows."""
+
+def _tiles_html(df: pd.DataFrame) -> str:
+    d = df.copy()
+    d["critical"] = d["critical"].astype(bool)
+    hits = len(d)
+    known = d[~d["source"].apply(_is_unknown)]
+    filt = _filter_damage(d)
+    tiles = [
+        ("damage instances", f"{hits:,}"),
+        ("total damage", f"{int(d['amount'].sum()):,}"),
+        ("attributed", f"{len(known) / hits * 100:.1f}%" if hits else "—"),
+        ("casts", f"{int(d['damage_id'].nunique()):,}"),
+        ("crit rate", f"{filt['critical'].mean() * 100:.1f}%" if len(filt) else "—"),
+        ("sources used", f"{filt['source'].nunique()}"),
+    ]
+    cells = "".join(f'<div class="tile"><div class="n">{v}</div><div class="k">{k}</div></div>'
+                    for k, v in tiles)
+    return f'<div class="tiles">{cells}</div>'
+
+
+def build_player_column(name: str, df: pd.DataFrame) -> str:
     df = df.copy()
     df["critical"] = df["critical"].astype(bool)
-    words_lookup = df.drop_duplicates("source").set_index("source")["source_words"].to_dict()
-
-    hits = len(df)
-    known = df[~df["source"].apply(_is_unknown)]
-    total_damage = int(df["amount"].sum())
-    casts = int(df["damage_id"].nunique())
-    attributed_pct = (len(known) / hits) if hits else 0.0
-
     filt = _filter_damage(df)
-    crit_rate = float(filt["critical"].mean()) if len(filt) else 0.0
-    cast = _per_cast(filt) if len(filt) else filt.assign(avg=[], total=[], targets=[])
-
-    tiles = [
-        {"k": "damage instances", "v": f"{hits:,}"},
-        {"k": "total damage",     "v": f"{total_damage:,}"},
-        {"k": "attributed",       "v": f"{attributed_pct * 100:.1f}%"},
-        {"k": "casts",            "v": f"{casts:,}"},
-        {"k": "crit rate",        "v": f"{crit_rate * 100:.1f}%"},
-        {"k": "sources used",     "v": f"{filt['source'].nunique()}"},
+    cards = [
+        _attribution_card(df),
+        _crit_card(filt, "source", "source", "Crit rate per source",
+                   "Share of sourced hits that critically hit."),
+        _crit_card(filt, "creature", "creature", "Crit rate per creature",
+                   "Share of sourced hits against each creature that critically hit."),
+        _plot_damage_per_source(df),
+        _plot_per_cast(df, "avg"),
+        _plot_per_cast(df, "total"),
+        _plot_per_cast(df, "targets"),
+        _plot_damage_per_creature(df),
+        _plot_elem_corrected(df),
     ]
-
-    # Compact bar widgets (rates / counts)
-    bar_widgets = [
-        {
-            "kind": "count", "title": "Damage attribution",
-            "note": "Every damage instance tagged with its most likely source. "
-                    "Runes are only attributable for the main character.",
-            "items": _attribution_items(df),
-        },
-        {
-            "kind": "rate", "title": "Crit rate per source",
-            "note": "Share of sourced hits that critically hit.",
-            "items": _rate_items(filt, "source", "source", words_lookup),
-        },
-        {
-            "kind": "rate", "title": "Crit rate per creature",
-            "note": "Share of sourced hits against each creature that critically hit.",
-            "items": _rate_items(filt, "creature", "creature"),
-        },
-    ]
-
-    # Distribution boxplots (box + Tukey whiskers + all points)
-    box_widgets = []
-    if len(filt):
-        elem = filt[filt.get("amount_elem_corrected").notna()] if "amount_elem_corrected" in filt else filt.iloc[0:0]
-        specs = [
-            ("Damage per source · all instances", "damage",
-             "Distribution of every individual hit, per spell/rune. "
-             "Box = quartiles, whiskers = 1.5·IQR, dots = each hit.",
-             _make_groups(filt, "source", "amount", "source", words_lookup)),
-            ("Damage per source · per cast (average)", "avg damage / cast",
-             "Each dot is one cast, valued at its mean damage across all targets hit.",
-             _make_groups(cast, "source", "avg", "source", words_lookup)),
-            ("Damage per source · per cast (total)", "total damage / cast",
-             "Each dot is one cast, valued at its total damage across all targets hit.",
-             _make_groups(cast, "source", "total", "source", words_lookup)),
-            ("Targets hit per cast", "targets / cast",
-             "Each dot is one cast, valued at the number of creatures it hit.",
-             _make_groups(cast, "source", "targets", "source", words_lookup)),
-            ("Damage per creature · all instances", "damage",
-             "Distribution of every individual hit, per target creature.",
-             _make_groups(filt, "creature", "amount", "creature")),
-            ("Elemental-corrected damage per creature", "corrected damage",
-             "Each hit divided by the creature's resistance to the spell's element, "
-             "so creatures are comparable regardless of resistance. Hits with unknown "
-             "element/resistance are excluded.",
-             _make_groups(elem, "creature", "amount_elem_corrected", "creature") if len(elem) else []),
-        ]
-        for title, unit, note, groups in specs:
-            if groups:
-                box_widgets.append({"kind": "box", "title": title, "unit": unit,
-                                    "note": note, "groups": groups})
-
-    return {"tiles": tiles, "barWidgets": bar_widgets, "boxWidgets": box_widgets}
+    body = _tiles_html(df) + "".join(c for c in cards if c)
+    return (f'<div class="player-col"><div class="col-head"><h2 class="pname">{_esc(name)}</h2>'
+            f'<span class="phits">{len(df):,} hits</span></div>{body}</div>')
 
 
 # ---------------------------------------------------------------------------
 # Loot (global)
 # ---------------------------------------------------------------------------
 
-def build_loot_payload(loot_df: pd.DataFrame | None) -> list[dict]:
+def build_loot_html(loot_df: pd.DataFrame | None) -> str:
     if loot_df is None or loot_df.empty:
-        return []
-    out = []
+        return ""
     kills_per_creature = loot_df.drop_duplicates("loot_id")["creature"].value_counts()
+    cards = []
     for creature, kills in kills_per_creature.items():
         rows = loot_df[loot_df["creature"] == creature]
         agg = (rows.groupby("item")
@@ -297,381 +422,181 @@ def build_loot_payload(loot_df: pd.DataFrame | None) -> list[dict]:
                .reset_index())
         agg["drop_rate"] = agg["drops"] / kills
         agg = agg.sort_values(["drop_rate", "total"], ascending=False)
-        items = [{
-            "item": r["item"], "drops": int(r["drops"]),
-            "drop_rate": round(float(r["drop_rate"]) * 100, 1),
-            "avg_count": round(float(r["avg_count"]), 2),
-            "total": int(r["total"]),
-        } for _, r in agg.iterrows()]
-        out.append({"creature": creature, "kills": int(kills), "items": items})
-    return out
+        trs = "".join(
+            f'<tr><td>{_esc(r["item"])}</td><td>{int(r["drops"])}</td>'
+            f'<td>{r["drop_rate"] * 100:.1f}%</td><td>{r["avg_count"]:.2f}</td>'
+            f'<td>{int(r["total"]):,}</td></tr>'
+            for _, r in agg.iterrows())
+        cards.append(
+            f'<div class="card loot-card"><h2>{_esc(creature)} '
+            f'<span class="kills">{int(kills)} kills</span></h2>'
+            f'<div class="tbl-scroll"><table><thead><tr><th>item</th><th>drops</th>'
+            f'<th>rate</th><th>avg</th><th>total</th></tr></thead><tbody>{trs}</tbody></table></div></div>')
+    return (f'<div class="section-title">Loot · all kills</div>'
+            f'<div class="loot-grid">{"".join(cards)}</div>')
 
 
 # ---------------------------------------------------------------------------
-# Dashboard assembly
+# Page assembly
 # ---------------------------------------------------------------------------
 
-def build_dashboard(payload: dict) -> str:
-    data_json = json.dumps(payload, ensure_ascii=False)
-    return _DASHBOARD_TEMPLATE.replace("/*__DATA__*/null", data_json)
+def build_dashboard(meta: dict, columns_html: str, loot_html: str, n_players: int) -> str:
+    return _PAGE_TEMPLATE.format(
+        plotly_cdn=PLOTLY_CDN,
+        title=_esc(meta["title"]),
+        video=_esc(meta["video"]),
+        t_start=_esc(meta["t_start"]), t_end=_esc(meta["t_end"]), duration=_esc(meta["duration"]),
+        columns=columns_html, loot=loot_html, ncols=n_players,
+    )
 
 
-_DASHBOARD_TEMPLATE = r"""<!DOCTYPE html>
+_PAGE_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Battle Analysis</title>
+<title>{title}</title>
+<script src="{plotly_cdn}" charset="utf-8"></script>
 <style>
-  :root {
+  :root {{
     --paper:#f4f2ec; --surface:#fbfaf6; --ink:#17150f; --ink-soft:#57544a;
     --ink-faint:#8f8b7e; --rule:#e2dfd4; --track:#eae7dd;
     --spell:#2a78d6; --rune:#eb6834; --unknown:#a9a496; --creature:#1baf7a;
     --shadow:0 1px 2px rgba(20,18,10,.05),0 4px 18px rgba(20,18,10,.05);
     --mono:ui-monospace,"SF Mono","SFMono-Regular","DejaVu Sans Mono",Menlo,Consolas,monospace;
     --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  }
-  @media (prefers-color-scheme:dark){:root{
+  }}
+  @media (prefers-color-scheme:dark){{:root{{
+    --paper:#14140f; --surface:#1d1c16; --ink:#f3f1e8; --ink-soft:#b3af9f;
+    --ink-faint:#7c786b; --rule:#2c2b23; --track:#26251d;
+    --spell:#3987e5; --rune:#ef7a4b; --unknown:#6f6b5d; --creature:#199e70;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 20px rgba(0,0,0,.35);
+  }}}}
+  :root[data-theme="light"]{{
+    --paper:#f4f2ec; --surface:#fbfaf6; --ink:#17150f; --ink-soft:#57544a;
+    --ink-faint:#8f8b7e; --rule:#e2dfd4; --track:#eae7dd;
+    --spell:#2a78d6; --rune:#eb6834; --unknown:#a9a496; --creature:#1baf7a;
+    --shadow:0 1px 2px rgba(20,18,10,.05),0 4px 18px rgba(20,18,10,.05);
+  }}
+  :root[data-theme="dark"]{{
     --paper:#14140f; --surface:#1d1c16; --ink:#f3f1e8; --ink-soft:#b3af9f;
     --ink-faint:#7c786b; --rule:#2c2b23; --track:#26251d;
     --spell:#3987e5; --rune:#ef7a4b; --unknown:#6f6b5d; --creature:#199e70;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 20px rgba(0,0,0,.35);
   }}
-  :root[data-theme="light"]{
-    --paper:#f4f2ec; --surface:#fbfaf6; --ink:#17150f; --ink-soft:#57544a;
-    --ink-faint:#8f8b7e; --rule:#e2dfd4; --track:#eae7dd;
-    --spell:#2a78d6; --rune:#eb6834; --unknown:#a9a496; --creature:#1baf7a;
-    --shadow:0 1px 2px rgba(20,18,10,.05),0 4px 18px rgba(20,18,10,.05);
-  }
-  :root[data-theme="dark"]{
-    --paper:#14140f; --surface:#1d1c16; --ink:#f3f1e8; --ink-soft:#b3af9f;
-    --ink-faint:#7c786b; --rule:#2c2b23; --track:#26251d;
-    --spell:#3987e5; --rune:#ef7a4b; --unknown:#6f6b5d; --creature:#199e70;
-    --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 20px rgba(0,0,0,.35);
-  }
-  *{box-sizing:border-box;}
-  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
-    line-height:1.5;-webkit-font-smoothing:antialiased;}
-  .wrap{max-width:1080px;margin:0 auto;padding:40px 24px 80px;}
+  *{{box-sizing:border-box;}}
+  body{{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
+    line-height:1.5;-webkit-font-smoothing:antialiased;}}
+  .wrap{{max-width:1600px;margin:0 auto;padding:40px 24px 80px;}}
 
-  .topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;}
-  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
-    color:var(--ink-faint);margin:0 0 10px;}
-  h1{font-size:clamp(24px,3.4vw,34px);line-height:1.1;margin:0 0 8px;letter-spacing:-.02em;
-    font-weight:650;text-wrap:balance;}
-  .meta{font-family:var(--mono);font-size:13px;color:var(--ink-soft);margin:0;}
-  .theme-btn{font-family:var(--mono);font-size:12px;color:var(--ink-soft);background:var(--surface);
-    border:1px solid var(--rule);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap;}
-  .theme-btn:hover{color:var(--ink);}
+  .topbar{{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;}}
+  .eyebrow{{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-faint);margin:0 0 10px;}}
+  h1{{font-size:clamp(24px,3.4vw,34px);line-height:1.1;margin:0 0 8px;letter-spacing:-.02em;
+    font-weight:650;text-wrap:balance;}}
+  .meta{{font-family:var(--mono);font-size:13px;color:var(--ink-soft);margin:0;}}
+  .theme-btn{{font-family:var(--mono);font-size:12px;color:var(--ink-soft);background:var(--surface);
+    border:1px solid var(--rule);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap;}}
+  .theme-btn:hover{{color:var(--ink);}}
 
-  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:28px 0 24px;padding:5px;background:var(--track);
-    border-radius:12px;width:fit-content;max-width:100%;}
-  .tab{font-family:var(--sans);font-size:14.5px;font-weight:550;color:var(--ink-soft);
-    background:transparent;border:0;border-radius:8px;padding:9px 18px;cursor:pointer;white-space:nowrap;}
-  .tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow);}
+  .columns{{display:grid;grid-template-columns:repeat({ncols},minmax(0,1fr));gap:22px;margin-top:28px;}}
+  @media (max-width:900px){{.columns{{grid-template-columns:1fr;}}}}
+  .player-col{{display:flex;flex-direction:column;gap:18px;min-width:0;}}
+  .col-head{{display:flex;align-items:baseline;gap:12px;position:sticky;top:0;z-index:5;
+    background:var(--paper);padding:8px 0;border-bottom:2px solid var(--rule);}}
+  .pname{{font-size:20px;margin:0;letter-spacing:-.01em;font-weight:660;}}
+  .phits{{font-family:var(--mono);font-size:12.5px;color:var(--ink-faint);}}
 
-  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:26px;}
-  .tile{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;
-    box-shadow:var(--shadow);}
-  .tile .n{font-family:var(--mono);font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;
-    letter-spacing:-.01em;line-height:1.1;}
-  .tile .k{font-size:11.5px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.06em;margin-top:6px;}
+  .tiles{{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;}}
+  .tile{{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;
+    box-shadow:var(--shadow);}}
+  .tile .n{{font-family:var(--mono);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;
+    letter-spacing:-.01em;line-height:1.1;}}
+  .tile .k{{font-size:11px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;margin-top:5px;}}
 
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:20px;}
-  @media (max-width:520px){.grid{grid-template-columns:1fr;}}
-  .card{background:var(--surface);border:1px solid var(--rule);border-radius:14px;
-    padding:20px 22px 22px;box-shadow:var(--shadow);}
-  .card h2{font-size:16.5px;margin:0 0 3px;letter-spacing:-.01em;font-weight:640;}
-  .card .cnote{font-size:12.5px;color:var(--ink-faint);margin:0 0 16px;max-width:60ch;}
-  .box-stack{display:flex;flex-direction:column;gap:20px;margin-top:20px;}
+  .card{{background:var(--surface);border:1px solid var(--rule);border-radius:14px;
+    padding:18px 20px 20px;box-shadow:var(--shadow);}}
+  .card h2{{font-size:16px;margin:0 0 3px;letter-spacing:-.01em;font-weight:640;}}
+  .card .cnote{{font-size:12px;color:var(--ink-faint);margin:0 0 14px;}}
+  .js-plotly-plot{{width:100%!important;}}
 
-  .chart{display:grid;grid-template-columns:max-content 1fr max-content;gap:7px 12px;align-items:center;}
-  .row-label{font-family:var(--mono);font-size:12.5px;text-align:right;color:var(--ink);
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;}
-  .track{position:relative;height:18px;background:var(--track);border-radius:5px;}
-  .fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;min-width:3px;transition:filter .12s ease;}
-  .fill.spell{background:var(--spell);} .fill.rune{background:var(--rune);}
-  .fill.unknown{background:var(--unknown);} .fill.creature{background:var(--creature);}
-  .track:hover .fill{filter:brightness(1.08) saturate(1.05);}
-  .row-val{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;
-    color:var(--ink-soft);text-align:right;white-space:nowrap;}
-  .row-val .sub{color:var(--ink-faint);font-size:10.5px;margin-left:6px;}
-  .row{display:contents;}
+  .chart{{display:grid;grid-template-columns:max-content 1fr max-content;gap:6px 10px;align-items:center;}}
+  .row-label{{font-family:var(--mono);font-size:12px;text-align:right;color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;}}
+  .track{{position:relative;height:17px;background:var(--track);border-radius:5px;}}
+  .fill{{position:absolute;left:0;top:0;bottom:0;border-radius:5px;min-width:3px;transition:filter .12s ease;}}
+  .fill.spell{{background:var(--spell);}} .fill.rune{{background:var(--rune);}}
+  .fill.unknown{{background:var(--unknown);}} .fill.creature{{background:var(--creature);}}
+  .track:hover .fill{{filter:brightness(1.08) saturate(1.05);}}
+  .row-val{{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums;
+    color:var(--ink-soft);text-align:right;white-space:nowrap;}}
+  .row-val .sub{{color:var(--ink-faint);font-size:10px;margin-left:5px;}}
+  .row{{display:contents;}}
 
-  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px;padding-top:14px;
-    border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-soft);}
-  .legend span{display:inline-flex;align-items:center;gap:6px;}
-  .sw{width:11px;height:11px;border-radius:3px;}
-  .sw.spell{background:var(--spell);} .sw.rune{background:var(--rune);}
-  .sw.unknown{background:var(--unknown);} .sw.creature{background:var(--creature);}
+  .legend{{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:12px;
+    border-top:1px solid var(--rule);font-size:12px;color:var(--ink-soft);}}
+  .legend span{{display:inline-flex;align-items:center;gap:6px;}}
+  .sw{{width:11px;height:11px;border-radius:3px;}}
+  .sw.spell{{background:var(--spell);}} .sw.rune{{background:var(--rune);}}
+  .sw.unknown{{background:var(--unknown);}} .sw.creature{{background:var(--creature);}}
 
-  /* boxplot svg */
-  .boxscroll{overflow-x:auto;margin-top:4px;}
-  svg.box{display:block;}
-  svg.box text{font-family:var(--mono);fill:var(--ink-faint);}
-  .gridline{stroke:var(--rule);stroke-width:1;}
-  .axis-title{fill:var(--ink-soft);}
-  .wh{stroke:var(--ink-soft);stroke-width:1.5;opacity:.7;}
-  .bx{stroke-width:1.5;fill-opacity:.14;}
-  .bx.spell{stroke:var(--spell);fill:var(--spell);}
-  .bx.rune{stroke:var(--rune);fill:var(--rune);}
-  .bx.creature{stroke:var(--creature);fill:var(--creature);}
-  .med{stroke:var(--ink);stroke-width:2;}
-  .pt{fill-opacity:.30;pointer-events:none;}
-  .pt.spell{fill:var(--spell);} .pt.rune{fill:var(--rune);} .pt.creature{fill:var(--creature);}
-  .hovbox{fill:transparent;}
-  .hovbox:hover{fill:var(--ink);fill-opacity:.04;}
-  .xlab{fill:var(--ink);}
+  .section-title{{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-faint);margin:52px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--rule);}}
+  .loot-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;}}
+  table{{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:12px;}}
+  th,td{{text-align:left;padding:5px 8px;border-bottom:1px solid var(--rule);white-space:nowrap;}}
+  th{{color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;font-size:10.5px;font-weight:600;}}
+  td{{color:var(--ink-soft);font-variant-numeric:tabular-nums;}}
+  td:first-child{{color:var(--ink);}}
+  .loot-card .kills{{color:var(--ink-faint);font-weight:400;font-size:12px;font-family:var(--mono);}}
+  .tbl-scroll{{overflow-x:auto;}}
 
-  .section-title{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;
-    color:var(--ink-faint);margin:44px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--rule);}
-  .loot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;}
-  table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:12px;}
-  th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--rule);white-space:nowrap;}
-  th{color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;font-size:10.5px;font-weight:600;}
-  td{color:var(--ink-soft);font-variant-numeric:tabular-nums;}
-  td:first-child{color:var(--ink);}
-  .loot-card .kills{color:var(--ink-faint);font-weight:400;font-size:12px;font-family:var(--mono);}
-  .tbl-scroll{overflow-x:auto;}
-
-  #tt{position:fixed;z-index:50;pointer-events:none;opacity:0;background:var(--ink);color:var(--paper);
-    font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:8px;max-width:280px;
-    box-shadow:0 6px 22px rgba(0,0,0,.28);transition:opacity .1s ease;line-height:1.5;}
-  #tt .muted{opacity:.7;}
-  #tt table{font-size:11.5px;margin-top:4px;}
-  #tt td{border:0;padding:1px 0;color:var(--paper);white-space:nowrap;}
-  #tt td:last-child{text-align:right;padding-left:14px;}
+  #tt{{position:fixed;z-index:50;pointer-events:none;opacity:0;background:var(--ink);color:var(--paper);
+    font-family:var(--mono);font-size:12px;padding:8px 10px;border-radius:8px;max-width:260px;
+    box-shadow:0 6px 22px rgba(0,0,0,.28);transition:opacity .1s ease;line-height:1.5;}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
     <div>
-      <p class="eyebrow" id="eyebrow">tibi-ai · battle analysis</p>
-      <h1 id="title">Battle Analysis</h1>
-      <p class="meta" id="meta"></p>
+      <p class="eyebrow">tibi-ai · battle analysis · {video}</p>
+      <h1>{title}</h1>
+      <p class="meta">{t_start} → {t_end}  ({duration})</p>
     </div>
-    <button class="theme-btn" id="themeBtn" type="button">theme</button>
+    <button class="theme-btn" id="themeBtn" type="button">theme: auto</button>
   </div>
 
-  <div class="tabs" id="tabs" role="tablist"></div>
-  <div class="tiles" id="tiles"></div>
-  <div class="grid" id="barWidgets"></div>
-
-  <div id="boxTitle"></div>
-  <div class="box-stack" id="boxWidgets"></div>
-
-  <div id="loot"></div>
+  <div class="columns">{columns}</div>
+  {loot}
 </div>
 <div id="tt"></div>
 
 <script>
-const DATA = /*__DATA__*/null;
-
-const TYPE_LABEL = {spell:"Spell", rune:"Rune", unknown:"Unknown", creature:"Creature"};
-const tt = document.getElementById("tt");
-function showTip(html, e){
-  tt.innerHTML = html; tt.style.opacity = "1";
-  const w = tt.offsetWidth || 240;
-  tt.style.left = Math.min(e.clientX + 14, window.innerWidth - w - 12) + "px";
-  tt.style.top = Math.min(e.clientY + 16, window.innerHeight - tt.offsetHeight - 8) + "px";
-}
-function hideTip(){ tt.style.opacity = "0"; }
-const fmt = n => n.toLocaleString();
-const round = n => Math.round(n).toLocaleString();
-
-// ---- compact bar widgets ---------------------------------------------------
-function bar(fillType, widthPct){
-  return `<div class="track"><div class="fill ${fillType}" style="width:${widthPct}%"></div></div>`;
-}
-function barRow(label, barHTML, valHTML, tip){
-  return `<div class="row" data-tip="${encodeURIComponent(tip)}">`
-    + `<div class="row-label" title="${label}">${label}</div>${barHTML}`
-    + `<div class="row-val">${valHTML}</div></div>`;
-}
-function renderBarWidget(w){
-  const items = w.items;
-  let rowsHTML;
-  if (w.kind === "count"){
-    const total = items.reduce((s,i)=>s+i.count,0);
-    const scale = Math.max(...items.map(i=>i.count));
-    rowsHTML = items.map(i=>{
-      const pct = total ? (i.count/total*100) : 0;
-      const tip = `<b>${i.name}</b> <span class="muted">· ${TYPE_LABEL[i.type]}</span><br>`
-        + `${fmt(i.count)} hits <span class="muted">· ${pct.toFixed(1)}% of total</span>`;
-      return barRow(i.name, bar(i.type, i.count/scale*100),
-        `${fmt(i.count)}<span class="sub">${pct.toFixed(1)}%</span>`, tip);
-    }).join("");
-  } else { // rate
-    const scale = Math.max(...items.map(i=>i.rate), 0.0001);
-    rowsHTML = items.map(i=>{
-      const tip = `<b>${i.name}</b><br>${(i.rate*100).toFixed(1)}% crit `
-        + `<span class="muted">· n=${fmt(i.count)}</span>`;
-      return barRow(i.name, bar(i.type, i.rate/scale*100),
-        `${(i.rate*100).toFixed(1)}%<span class="sub">n=${fmt(i.count)}</span>`, tip);
-    }).join("");
-  }
-  const types = [...new Set(items.map(i=>i.type))];
-  const legend = types.length > 1
-    ? `<div class="legend">${types.map(t=>`<span><i class="sw ${t}"></i>${TYPE_LABEL[t]}</span>`).join("")}</div>`
-    : "";
-  const card = document.createElement("div");
-  card.className = "card";
-  card.innerHTML = `<h2>${w.title}</h2><p class="cnote">${w.note}</p>`
-    + `<div class="chart">${rowsHTML}</div>${legend}`;
-  card.querySelectorAll(".row").forEach(r=>{
+  const tt = document.getElementById("tt");
+  document.querySelectorAll(".row[data-tip]").forEach(r=>{{
     const tip = decodeURIComponent(r.dataset.tip);
-    r.querySelectorAll(".row-label,.track,.row-val").forEach(el=>{
-      el.addEventListener("mousemove", e=>showTip(tip, e));
-      el.addEventListener("mouseleave", hideTip);
-    });
-  });
-  return card;
-}
+    const move = e=>{{
+      tt.innerHTML = tip; tt.style.opacity = "1";
+      const w = tt.offsetWidth || 240;
+      tt.style.left = Math.min(e.clientX + 14, window.innerWidth - w - 12) + "px";
+      tt.style.top  = Math.min(e.clientY + 16, window.innerHeight - tt.offsetHeight - 8) + "px";
+    }};
+    r.querySelectorAll(".row-label,.track,.row-val").forEach(el=>{{
+      el.addEventListener("mousemove", move);
+      el.addEventListener("mouseleave", ()=>tt.style.opacity="0");
+    }});
+  }});
 
-// ---- boxplot widgets (SVG) -------------------------------------------------
-function niceMax(m){
-  if (m <= 0) return 1;
-  const p = Math.pow(10, Math.floor(Math.log10(m)));
-  const n = m / p;
-  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
-  return step * p;
-}
-function jitter(i){ const x = Math.sin((i + 1) * 12.9898) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }
-
-function renderBoxWidget(w){
-  const g = w.groups;
-  const mL = 56, mR = 14, mT = 14, mB = 104, plotH = 300, catW = 92, bw = 40, jitW = 15;
-  const width = mL + g.length * catW + mR;
-  const height = mT + plotH + mB;
-  const yMax = niceMax(Math.max(...g.map(x => x.max), 1));
-  const Y = v => mT + plotH - (v / yMax) * plotH;
-
-  let svg = `<svg class="box" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
-  // gridlines + y ticks
-  const nT = 4;
-  for (let k = 0; k <= nT; k++){
-    const val = yMax * k / nT, y = Y(val);
-    svg += `<line class="gridline" x1="${mL}" y1="${y}" x2="${width - mR}" y2="${y}"/>`;
-    svg += `<text x="${mL - 8}" y="${y + 3}" text-anchor="end" font-size="10">${round(val)}</text>`;
-  }
-  svg += `<text class="axis-title" transform="translate(15 ${mT + plotH / 2}) rotate(-90)" `
-    + `text-anchor="middle" font-size="10.5">${w.unit}</text>`;
-
-  const tips = [];
-  g.forEach((grp, gi) => {
-    const cx = mL + catW * gi + catW / 2;
-    // points
-    let idx = 0;
-    for (const v of grp.points){
-      const px = cx + jitter(gi * 7919 + idx) * jitW;
-      svg += `<circle class="pt ${grp.type}" cx="${px.toFixed(1)}" cy="${Y(v).toFixed(1)}" r="1.7"/>`;
-      idx++;
-    }
-    // whiskers
-    svg += `<line class="wh" x1="${cx}" y1="${Y(grp.q3)}" x2="${cx}" y2="${Y(grp.whishi)}"/>`;
-    svg += `<line class="wh" x1="${cx}" y1="${Y(grp.q1)}" x2="${cx}" y2="${Y(grp.whislo)}"/>`;
-    svg += `<line class="wh" x1="${cx - 10}" y1="${Y(grp.whishi)}" x2="${cx + 10}" y2="${Y(grp.whishi)}"/>`;
-    svg += `<line class="wh" x1="${cx - 10}" y1="${Y(grp.whislo)}" x2="${cx + 10}" y2="${Y(grp.whislo)}"/>`;
-    // box + median
-    const yTop = Y(grp.q3), h = Math.max(Y(grp.q1) - Y(grp.q3), 1);
-    svg += `<rect class="bx ${grp.type}" x="${cx - bw / 2}" y="${yTop}" width="${bw}" height="${h}" rx="2"/>`;
-    svg += `<line class="med" x1="${cx - bw / 2}" y1="${Y(grp.med)}" x2="${cx + bw / 2}" y2="${Y(grp.med)}"/>`;
-    // x label
-    svg += `<text class="xlab" transform="translate(${cx} ${mT + plotH + 14}) rotate(-32)" `
-      + `text-anchor="end" font-size="11">${grp.name}</text>`;
-    // hover column
-    const tip = `<b>${grp.name}</b> <span class="muted">· ${TYPE_LABEL[grp.type]} · n=${fmt(grp.n)}</span>`
-      + `<table><tr><td>max</td><td>${fmt(grp.max)}</td></tr>`
-      + `<tr><td>upper whisker</td><td>${fmt(grp.whishi)}</td></tr>`
-      + `<tr><td>Q3</td><td>${fmt(grp.q3)}</td></tr>`
-      + `<tr><td>median</td><td>${fmt(grp.med)}</td></tr>`
-      + `<tr><td>Q1</td><td>${fmt(grp.q1)}</td></tr>`
-      + `<tr><td>lower whisker</td><td>${fmt(grp.whislo)}</td></tr>`
-      + `<tr><td>min</td><td>${fmt(grp.min)}</td></tr>`
-      + `<tr><td>mean ± std</td><td>${fmt(grp.mean)} ± ${fmt(grp.std)}</td></tr></table>`;
-    tips.push(tip);
-    svg += `<rect class="hovbox" data-gi="${gi}" x="${cx - catW / 2}" y="${mT}" width="${catW}" height="${plotH}"/>`;
-  });
-  svg += `</svg>`;
-
-  const card = document.createElement("div");
-  card.className = "card";
-  card.innerHTML = `<h2>${w.title}</h2><p class="cnote">${w.note}</p>`
-    + `<div class="boxscroll">${svg}</div>`;
-  card.querySelectorAll(".hovbox").forEach(rect=>{
-    const tip = tips[+rect.dataset.gi];
-    rect.addEventListener("mousemove", e=>showTip(tip, e));
-    rect.addEventListener("mouseleave", hideTip);
-  });
-  return card;
-}
-
-// ---- player + loot ---------------------------------------------------------
-function renderPlayer(name){
-  const p = DATA.perPlayer[name];
-  document.getElementById("tiles").innerHTML =
-    p.tiles.map(t=>`<div class="tile"><div class="n">${t.v}</div><div class="k">${t.k}</div></div>`).join("");
-
-  const barHost = document.getElementById("barWidgets");
-  barHost.innerHTML = "";
-  p.barWidgets.forEach(w => barHost.appendChild(renderBarWidget(w)));
-
-  const boxHost = document.getElementById("boxWidgets");
-  boxHost.innerHTML = "";
-  document.getElementById("boxTitle").innerHTML =
-    p.boxWidgets.length ? `<div class="section-title">Distributions · box + every hit</div>` : "";
-  p.boxWidgets.forEach(w => boxHost.appendChild(renderBoxWidget(w)));
-
-  document.querySelectorAll(".tab").forEach(b =>
-    b.setAttribute("aria-selected", String(b.dataset.player === name)));
-}
-
-function renderLoot(){
-  if (!DATA.loot || !DATA.loot.length) return;
-  const cards = DATA.loot.map(c=>{
-    const rows = c.items.map(it=>`<tr><td>${it.item}</td><td>${it.drops}</td>`
-      + `<td>${it.drop_rate}%</td><td>${it.avg_count}</td><td>${fmt(it.total)}</td></tr>`).join("");
-    return `<div class="card loot-card"><h2>${c.creature} <span class="kills">${c.kills} kills</span></h2>`
-      + `<div class="tbl-scroll"><table><thead><tr><th>item</th><th>drops</th><th>rate</th>`
-      + `<th>avg</th><th>total</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
-  }).join("");
-  document.getElementById("loot").innerHTML =
-    `<div class="section-title">Loot · all kills</div><div class="loot-grid">${cards}</div>`;
-}
-
-// ---- theme + init ----------------------------------------------------------
-const themeBtn = document.getElementById("themeBtn");
-function applyTheme(mode){
-  if (mode === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", mode);
-  themeBtn.textContent = "theme: " + mode;
-}
-let themeMode = "auto";
-themeBtn.addEventListener("click", ()=>{
-  themeMode = themeMode === "auto" ? "light" : themeMode === "light" ? "dark" : "auto";
-  applyTheme(themeMode);
-});
-
-function init(){
-  document.getElementById("title").textContent = DATA.meta.title;
-  document.getElementById("eyebrow").textContent = "tibi-ai · battle analysis · " + DATA.meta.video;
-  document.getElementById("meta").textContent =
-    `${DATA.meta.t_start} → ${DATA.meta.t_end}  (${DATA.meta.duration})`;
-  applyTheme("auto");
-
-  const tabs = document.getElementById("tabs");
-  DATA.players.forEach(name=>{
-    const b = document.createElement("button");
-    b.className = "tab"; b.dataset.player = name; b.textContent = name;
-    b.setAttribute("role", "tab");
-    b.addEventListener("click", ()=>renderPlayer(name));
-    tabs.appendChild(b);
-  });
-  renderPlayer(DATA.players[0]);
-  renderLoot();
-}
-init();
+  const btn = document.getElementById("themeBtn");
+  let mode = "auto";
+  btn.addEventListener("click", ()=>{{
+    mode = mode === "auto" ? "light" : mode === "light" ? "dark" : "auto";
+    if (mode === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", mode);
+    btn.textContent = "theme: " + mode;
+    window.dispatchEvent(new Event("resize"));  // let Plotly re-fit
+  }});
 </script>
 </body>
 </html>"""
@@ -682,7 +607,6 @@ init();
 # ---------------------------------------------------------------------------
 
 def _player_display_map(output_dir: Path) -> dict[str, str]:
-    """Map raw damage.csv player values to display names ('you' -> real name)."""
     mapping: dict[str, str] = {}
     em_path = output_dir / "entity_map.json"
     if em_path.exists():
@@ -719,18 +643,16 @@ def main():
     if spell_name_map:
         print("Applied spell names from spells.json")
 
-    # Display names + player ordering (main character first).
     disp = _player_display_map(output_dir)
     raw_order = list(df["player"].dropna().unique())
     raw_order.sort(key=lambda p: (p != "you", p))  # 'you' first, then alphabetical
-    players = [disp.get(p, p) for p in raw_order]
 
-    per_player = {}
+    columns = []
     for raw in raw_order:
         name = disp.get(raw, raw)
         sub = df[df["player"] == raw].copy()
-        per_player[name] = build_player_payload(sub)
         print(f"  {name}: {len(sub)} hits")
+        columns.append(build_player_column(name, sub))
 
     loot_csv_path = output_dir / "loot.csv"
     loot_df = pd.read_csv(loot_csv_path) if loot_csv_path.exists() else None
@@ -744,19 +666,11 @@ def main():
     t_end = str(game_times.iloc[-1]) if not game_times.empty else "?"
     duration = _duration_str(t_start, t_end) if t_start != "?" else "?"
 
-    payload = {
-        "meta": {
-            "title": f"Hunt Analysis — {video_name}",
-            "video": video_name,
-            "t_start": t_start, "t_end": t_end, "duration": duration,
-        },
-        "players": players,
-        "perPlayer": per_player,
-        "loot": build_loot_payload(loot_df),
-    }
+    meta = {"title": f"Hunt Analysis — {video_name}", "video": video_name,
+            "t_start": t_start, "t_end": t_end, "duration": duration}
 
     print("Building dashboard...")
-    html = build_dashboard(payload)
+    html = build_dashboard(meta, "".join(columns), build_loot_html(loot_df), len(columns))
     out_path = analysis_dir / "summary.html"
     out_path.write_text(html)
     print(f"Done → {out_path}  ({len(html) // 1024} KB)")
