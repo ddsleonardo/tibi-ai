@@ -86,6 +86,7 @@ MIN_SPACE_GAP = 4   # pixel gap between two tokens that counts as a word space
 _MERGED_WORD_FIXES: dict[str, str] = {
     "yourselffor": "yourself for",
     "himselffor": "himself for",
+    "itselffor": "itself for",
 }
 
 # Characters that can appear in the timestamp zone (first LINE_END_START pixels).
