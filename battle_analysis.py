@@ -116,6 +116,31 @@ def _filter_damage(df: pd.DataFrame) -> pd.DataFrame:
     return df[mask].copy()
 
 
+# Charms that are per-cast modifiers on the base hit — low/savage blow mark the
+# base crit hit itself, they are not separate proc-damage rows. Rows carrying
+# only these are still normal attack hits and must count toward crit rate.
+_MODIFIER_CHARMS = frozenset({"low blow charm", "savage blow charm"})
+
+
+def _has_proc_charm(charm_field) -> bool:
+    """True if the row is a separate charm-proc hit (e.g. zap/freeze) — not a
+    normal attack hit, so excluded from crit rate. Rows with no charm, or only
+    per-cast-modifier charms (low/savage blow), return False."""
+    if not isinstance(charm_field, str):
+        return False
+    return any(c.strip().lower() not in _MODIFIER_CHARMS for c in charm_field.split(","))
+
+
+def _crit_hits(df: pd.DataFrame) -> pd.DataFrame:
+    """Base attack hits eligible for crit rate: non-kill, excluding separate
+    charm-proc rows but KEEPING low/savage-blow-modified crits (which are the
+    crit hits themselves — filtering them out would zero the crit rate)."""
+    mask = ~df["kill"].astype(bool) & ~df["charms"].apply(_has_proc_charm)
+    out = df[mask].copy()
+    out["critical"] = out["critical"].astype(bool)
+    return out
+
+
 def _words_map(data: pd.DataFrame) -> dict:
     if "source_words" not in data.columns:
         return {}
@@ -342,11 +367,13 @@ def _attribution_card(df: pd.DataFrame) -> str:
             f'<div class="chart">{rows}</div>{_legend([i["type"] for i in items])}</div>')
 
 
-def _crit_card(filt: pd.DataFrame, by: str, kind: str, title: str, note: str) -> str | None:
-    if filt.empty:
+def _crit_card(crit_df: pd.DataFrame, by: str, kind: str, title: str, note: str,
+               require_sourced: bool) -> str | None:
+    data = crit_df[~crit_df["source"].apply(_is_unknown)] if require_sourced else crit_df
+    if data.empty:
         return None
-    wm = _words_map(filt)
-    grp = filt.groupby(by)["critical"].agg(rate="mean", count="count").reset_index()
+    wm = _words_map(data)
+    grp = data.groupby(by)["critical"].agg(rate="mean", count="count").reset_index()
     grp = grp.sort_values("rate", ascending=False)
     if grp.empty:
         return None
@@ -370,12 +397,13 @@ def _tiles_html(df: pd.DataFrame) -> str:
     hits = len(d)
     known = d[~d["source"].apply(_is_unknown)]
     filt = _filter_damage(d)
+    crit_df = _crit_hits(d)
     tiles = [
         ("damage instances", f"{hits:,}"),
         ("total damage", f"{int(d['amount'].sum()):,}"),
         ("attributed", f"{len(known) / hits * 100:.1f}%" if hits else "—"),
         ("casts", f"{int(d['damage_id'].nunique()):,}"),
-        ("crit rate", f"{filt['critical'].mean() * 100:.1f}%" if len(filt) else "—"),
+        ("crit rate", f"{crit_df['critical'].mean() * 100:.1f}%" if len(crit_df) else "—"),
         ("sources used", f"{filt['source'].nunique()}"),
     ]
     cells = "".join(f'<div class="tile"><div class="n">{v}</div><div class="k">{k}</div></div>'
@@ -393,14 +421,18 @@ def build_player_slots(name: str, df: pd.DataFrame) -> dict[str, str | None]:
     """Return {slot: html_or_None} for one player, keyed by SLOT_ORDER."""
     df = df.copy()
     df["critical"] = df["critical"].astype(bool)
-    filt = _filter_damage(df)
+    crit_df = _crit_hits(df)
     return {
         "tiles": _tiles_html(df),
         "attribution": _attribution_card(df),
-        "crit_source": _crit_card(filt, "source", "source", "Crit rate per source",
-                                  "Share of sourced hits that critically hit."),
-        "crit_creature": _crit_card(filt, "creature", "creature", "Crit rate per creature",
-                                    "Share of sourced hits against each creature that critically hit."),
+        "crit_source": _crit_card(crit_df, "source", "source", "Crit rate per source",
+                                  "Share of hits that critically hit, per spell/rune. "
+                                  "Includes low/savage-blow-modified crits; excludes kills and charm procs.",
+                                  require_sourced=True),
+        "crit_creature": _crit_card(crit_df, "creature", "creature", "Crit rate per creature",
+                                    "Share of hits against each creature that critically hit. "
+                                    "Includes low/savage-blow-modified crits; excludes kills and charm procs.",
+                                    require_sourced=False),
         "src_all": _plot_damage_per_source(df),
         "cast_avg": _plot_per_cast(df, "avg"),
         "cast_total": _plot_per_cast(df, "total"),
