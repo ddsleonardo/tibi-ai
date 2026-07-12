@@ -69,12 +69,26 @@ def _parse_mod(value: str) -> float | None:
         return None
 
 
+# TibiaWiki 'status' values for spells that are not on the live game and should
+# be dropped: 'deprecated' (removed from the game) and 'ts-only' (test server
+# only). Compared case-insensitively — the wiki mixes 'deprecated'/'Deprecated'.
+DROP_SPELL_STATUS = frozenset({"deprecated", "ts-only"})
+
+
 def fetch_spells() -> list[dict]:
-    """Fetch spell list from TibiaWiki and return normalised records."""
+    """Fetch spell list from TibiaWiki and return normalised records.
+
+    Deprecated and test-server-only spells are dropped, so live cast words map
+    unambiguously (several deprecated spells reuse the words of a live spell).
+    """
     raw = fetch_json("spells?expand=true")
 
     spells = []
     for entry in raw:
+        status = (entry.get("status") or "").strip().lower()
+        if status in DROP_SPELL_STATUS:
+            continue
+
         words = entry.get("words") or ""
         basepower_raw = entry.get("basepower")
         try:
