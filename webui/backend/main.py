@@ -863,4 +863,18 @@ async def calibrate_confirm(name: str, body: CalibrateConfirmBody) -> dict:
 
 # Serve pipeline output files (e.g. battle analysis HTML reports).
 # Mounted last so all API routes above take priority.
-app.mount("/api/output", StaticFiles(directory=str(OUTPUT_ROOT)), name="output_files")
+class RevalidateStaticFiles(StaticFiles):
+    """StaticFiles that forces browser revalidation.
+
+    Output files are regenerated on pipeline re-runs, so we must not let the
+    browser serve a stale cached copy. 'no-cache' still allows caching but
+    requires the browser to revalidate via ETag/If-None-Match on every load,
+    yielding a cheap 304 when unchanged and fresh content when regenerated.
+    """
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/api/output", RevalidateStaticFiles(directory=str(OUTPUT_ROOT)), name="output_files")
