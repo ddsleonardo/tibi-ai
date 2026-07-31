@@ -14,6 +14,7 @@
     perks: [],
     bounty_bonus: 0,
     prey_bonus: 0,
+    proficiency_locked: false,
   }
 
   const VOCATIONS = ['knight', 'paladin', 'sorcerer', 'druid', 'monk']

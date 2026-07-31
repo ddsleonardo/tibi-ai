@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type WeaponEntry } from './api'
+  import { api, type WeaponEntry, type ProficiencyDetection } from './api'
 
   export let name: string = ''
 
@@ -14,6 +14,10 @@
   let loading  = true
   let locked   = false
 
+  // Weapon Proficiency window auto-detected from the video (extract_proficiency.py)
+  let detection: ProficiencyDetection | null = null
+  let autoApplied = false   // true when we pre-filled an empty build from detection
+
   // tierIdx → perkIdx within that tier; at most one selection per column
   let selection: Record<number, number> = {}
 
@@ -21,16 +25,54 @@
     ? weapons.filter(w => w.name.toLowerCase().includes(query.toLowerCase()))
     : weapons
 
+  // The detection is "applied" once the selected weapon matches what was detected.
+  $: applied = !!(detection?.detected && selected && selected.name === detection.weapon)
+
   onMount(async () => {
     try {
       weapons = await api.weapons()
-      if (name) await restoreFromBuild()
+      if (name) {
+        await restoreFromBuild()
+        try { detection = await api.proficiency(name) } catch { detection = null }
+        // Pre-fill an untouched build straight from the detection.
+        if (detection?.detected && detection.weapon && !selected) {
+          await applyDetection()
+          autoApplied = true
+        }
+      }
     } catch (e) {
       console.error('Failed to load weapons', e)
     } finally {
       loading = false
     }
   })
+
+  // Fill weapon + perks from the video detection and persist to the build.
+  async function applyDetection() {
+    if (!detection?.detected || !detection.weapon) return
+    const w = weapons.find(x => x.name === detection!.weapon)
+    if (!w) return
+    selected = w
+    query    = w.name
+    open     = false
+    const newSel: Record<number, number> = {}
+    for (const entry of (detection.perks ?? [])) {
+      const m = entry.match(/^T(\d+):(.+)$/)
+      if (!m) continue
+      const t = +m[1]
+      const idx = w.proficiency[t]?.findIndex(p => p.text === m[2]) ?? -1
+      if (idx >= 0) newSel[t] = idx
+    }
+    selection = newSel
+    if (name) {
+      try {
+        const build = await api.build(name)
+        await api.putBuild(name, { ...build, weapon: w.name, perks: detection.perks ?? [] })
+      } catch (e) {
+        console.error('Failed to apply detected proficiency', e)
+      }
+    }
+  }
 
   async function restoreFromBuild() {
     try {
@@ -137,6 +179,21 @@
 </script>
 
 <div class="wp-root">
+  <!-- Auto-detected proficiency from the video -->
+  {#if detection?.detected && detection.weapon}
+    <div class="wp-detected" class:is-applied={applied}>
+      <span class="wp-detected-icon">🎯</span>
+      <span class="wp-detected-text">
+        Detected in video: <b>{detection.weapon}</b>{#if detection.perks?.length} · {detection.perks.length} perk{detection.perks.length === 1 ? '' : 's'}{/if}
+      </span>
+      {#if applied}
+        <span class="wp-detected-ok">{autoApplied ? '✓ auto-filled' : '✓ applied'}</span>
+      {:else}
+        <button class="wp-detected-apply" on:click={applyDetection} disabled={locked}>Apply</button>
+      {/if}
+    </div>
+  {/if}
+
   <!-- Search + lock bar -->
   <div class="wp-header">
     <span class="wp-title">Weapon Proficiency</span>
@@ -235,6 +292,29 @@
 </div>
 
 <style>
+  /* ── Detection banner ───────────────────────────────────────────────────── */
+  .wp-detected {
+    display: flex; align-items: center; gap: 0.5rem;
+    background: color-mix(in srgb, var(--blue) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--blue) 45%, transparent);
+    border-radius: 6px; padding: 0.4rem 0.6rem; font-size: 0.8rem; color: var(--text2);
+  }
+  .wp-detected.is-applied {
+    background: color-mix(in srgb, var(--green) 12%, transparent);
+    border-color: color-mix(in srgb, var(--green) 45%, transparent);
+  }
+  .wp-detected-icon { flex-shrink: 0; }
+  .wp-detected-text { flex: 1; min-width: 0; }
+  .wp-detected-text b { color: var(--text); }
+  .wp-detected-ok { font-size: 0.76rem; font-weight: 600; color: var(--green); white-space: nowrap; }
+  .wp-detected-apply {
+    background: var(--blue); color: #fff; border: none; border-radius: 4px;
+    font-size: 0.76rem; font-weight: 600; padding: 0.22rem 0.7rem; cursor: pointer;
+    white-space: nowrap; transition: opacity 0.15s;
+  }
+  .wp-detected-apply:hover:not(:disabled) { opacity: 0.88; }
+  .wp-detected-apply:disabled { opacity: 0.5; cursor: default; }
+
   /* ── Search + lock bar ──────────────────────────────────────────────────── */
   .wp-root   { display: flex; flex-direction: column; gap: 0.75rem; }
   .wp-header { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }

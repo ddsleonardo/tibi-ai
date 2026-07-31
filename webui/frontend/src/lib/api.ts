@@ -56,6 +56,16 @@ export interface BuildConfig {
   proficiency_locked: boolean
 }
 
+export interface ProficiencyDetection {
+  detected:      boolean
+  weapon?:       string          // canonical weapon name (matched)
+  perks?:        string[]        // "T{tier}:{canonical text}" — ready for build.perks
+  weapon_ratio?: number
+  event_count?:  number
+  raw?:          { weapon: string; perks: { column: number; text: string }[] }
+  matches?:      { column: number; text: string; ratio: number; ocr: string }[]
+}
+
 export interface ProficiencyPerk {
   text:      string
   img:       string
@@ -176,6 +186,9 @@ export const api = {
   build: (name: string) => request<BuildConfig>(`/videos/${encodeURIComponent(name)}/build`),
   putBuild: (name: string, body: BuildConfig) =>
     request<BuildConfig>(`/videos/${encodeURIComponent(name)}/build`, json('PUT', body)),
+
+  proficiency: (name: string) =>
+    request<ProficiencyDetection>(`/videos/${encodeURIComponent(name)}/proficiency`),
 
   wordGlyphsCandidates: (name: string) =>
     request<{ phrase: string; image_url: string }[]>(
