@@ -41,7 +41,6 @@ _STEP_SCRIPT: dict[str, str] = {
     "postprocess":       "postprocess.py",
     "damage_summary":    "damage_summary.py",
     "loot_summary":      "loot_summary.py",
-    "battle_analysis":   "battle_analysis.py",
 }
 
 # Some scripts take additional flags beyond the video path. Empty list = none.

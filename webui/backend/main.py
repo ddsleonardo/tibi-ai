@@ -27,7 +27,7 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import pipeline_state, tasks, videos_meta
+from . import pipeline_state, report, tasks, videos_meta
 from .videos_meta import REPO_ROOT
 
 # Allow importing calibrate.py from repo root
@@ -298,6 +298,15 @@ class BuildBody(BaseModel):
     bounty_bonus: float = 0.0
     prey_bonus: float = 0.0
     proficiency_locked: bool = False
+
+
+# Battle report (DB-backed, computed live)
+
+@app.get("/api/videos/{name}/report")
+def get_report(name: str, start: int | None = None, end: int | None = None) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return report.build_report(Path(name).stem, start=start, end=end)
 
 
 @app.get("/api/videos/{name}/build")
@@ -940,7 +949,7 @@ async def calibrate_confirm(name: str, body: CalibrateConfirmBody) -> dict:
     return {"task_id": task.task_id, "status": task.status}
 
 
-# Serve pipeline output files (e.g. battle analysis HTML reports).
+# Serve pipeline output files (debug frames, calibration images, etc.).
 # Mounted last so all API routes above take priority.
 class RevalidateStaticFiles(StaticFiles):
     """StaticFiles that forces browser revalidation.

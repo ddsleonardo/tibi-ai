@@ -46,7 +46,6 @@ _STEP_MARKERS: dict[str, list[str]] = {
     ],
     "damage_summary": ["damage.csv"],
     "loot_summary":   ["loot.csv"],
-    "battle_analysis": ["battle_analysis/summary.html"],
 }
 
 # Extra files deleted on full reset (beyond the markers themselves).
@@ -69,7 +68,6 @@ STEP_ORDER: list[str] = [
     "postprocess",
     "damage_summary",
     "loot_summary",
-    "battle_analysis",
 ]
 
 
