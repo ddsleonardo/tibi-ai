@@ -9,6 +9,7 @@ export interface CreatureModifiers {
   name: string
   hp: number | null
   exp: number | null
+  bestiary_class: string | null
   image_url: string | null
   mod_fire: number | null
   mod_ice: number | null
