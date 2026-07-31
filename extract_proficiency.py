@@ -200,7 +200,7 @@ def main():
         sel = result["selected"]
         print(f"Selected (last event): {sel['weapon']}")
         for perk in sel["perks"]:
-            print(f"  - {perk}")
+            print(f"  - [{perk['column']}] {perk['text']}")
     else:
         print("No proficiency window found in the scanned range.")
 

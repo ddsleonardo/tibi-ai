@@ -234,8 +234,11 @@ def read_proficiency(
     """Read weapon name + selected perks from a frame in which the window was
     detected at match_xy (skeleton top-left).
 
-    Returns {"weapon": str, "perks": [str, ...]} — perks are the non-empty
-    column descriptions, left to right.
+    Returns {"weapon": str, "perks": [{"column": int, "text": str}, ...]}.
+
+    Perks keep their 0-based column index because a column maps directly to a
+    proficiency tier — a locked/unselected column in the middle would otherwise
+    shift every following perk onto the wrong tier when empties are dropped.
     """
     ref_x, ref_y = layout["skeleton_ref"]
     dx, dy = match_xy[0] - ref_x, match_xy[1] - ref_y
@@ -244,13 +247,13 @@ def read_proficiency(
     weapon = " ".join(weapon_lines).strip()
 
     p = layout["perks"]
-    perks: list[str] = []
-    for left in p["cell_left"]:
+    perks: list[dict] = []
+    for column, left in enumerate(p["cell_left"]):
         box = (left - p["cell_pad_left"] + dx, p["y"] + dy, p["cell_w"], p["h"])
         lines = ocr_region(frame, box, glyphs, word_glyphs)
         text = " ".join(lines).strip()
         if text:
-            perks.append(text)
+            perks.append({"column": column, "text": text})
 
     return {"weapon": weapon, "perks": perks}
 
