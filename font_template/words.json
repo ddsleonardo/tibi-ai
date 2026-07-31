@@ -2052,5 +2052,113 @@
     "auto_generated": true,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "gladiator": {
+    "file": "words/gladiator.png",
+    "width": 59,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "priestess": {
+    "file": "words/priestess.png",
+    "width": 59,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "lightning": {
+    "file": "words/lightning.png",
+    "width": 56,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "skeleton": {
+    "file": "words/skeleton.png",
+    "width": 55,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "headband": {
+    "file": "words/headband.png",
+    "width": 63,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "balance": {
+    "file": "words/balance.png",
+    "width": 50,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "burning": {
+    "file": "words/burning.png",
+    "width": 49,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "warrior": {
+    "file": "words/warrior.png",
+    "width": 48,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "pendant": {
+    "file": "words/pendant.png",
+    "width": 53,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "acolyte": {
+    "file": "words/acolyte.png",
+    "width": 47,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "sphinx": {
+    "file": "words/sphinx.png",
+    "width": 42,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "wild": {
+    "file": "words/wild.png",
+    "width": 25,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
