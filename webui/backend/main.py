@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import socket
+from difflib import SequenceMatcher
 import sys as _sys
 import urllib.error
 import urllib.request
@@ -628,9 +629,8 @@ def put_glyph_blacklist(name: str, body: GlyphBlacklistBody) -> dict:
 
 # ── Weapons + proficiency ─────────────────────────────────────────────────────
 
-@app.get("/api/weapons")
-def list_weapons() -> list:
-    """Return all weapons (objectclass=Weapons) that have a proficiency table."""
+def _load_weapons() -> list[dict]:
+    """All weapons (objectclass=Weapons) that carry a proficiency table."""
     global _weapons_cache
     if _weapons_cache is None:
         items = json.loads(_ITEMS_PATH.read_text())
@@ -640,6 +640,85 @@ def list_weapons() -> list:
             if it.get("objectclass") == "Weapons" and it.get("proficiency") is not None
         ]
     return _weapons_cache
+
+
+@app.get("/api/weapons")
+def list_weapons() -> list:
+    """Return all weapons (objectclass=Weapons) that have a proficiency table."""
+    return _load_weapons()
+
+
+# ── Weapon Proficiency detection → canonical build values ─────────────────────
+
+# Below this fuzzy-match ratio a proficiency reading is treated as unresolved
+# (weapon dropped / that perk column left unselected) rather than guessed.
+_PROF_WEAPON_MIN = 0.55
+_PROF_PERK_MIN   = 0.55
+
+
+def _norm_prof(s: str) -> str:
+    """Normalise proficiency text for fuzzy comparison: lowercase, keep only
+    alphanumerics + '%' + spaces (drops the leading '+' the OCR never sees and
+    any stray punctuation), collapse whitespace."""
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9% ]", "", s.lower())).strip()
+
+
+def _best_match(query: str, choices: list, key) -> tuple[float, object]:
+    q = _norm_prof(query)
+    best_ratio, best_choice = 0.0, None
+    for c in choices:
+        r = SequenceMatcher(None, q, _norm_prof(key(c))).ratio()
+        if r > best_ratio:
+            best_ratio, best_choice = r, c
+    return best_ratio, best_choice
+
+
+def _resolve_proficiency(reading: dict) -> dict:
+    """Map a raw OCR reading {weapon, perks:[{column,text}]} to canonical build
+    values: the matched weapon name and perks as 'T{tier}:{canonical text}'
+    (the exact format WeaponProficiency.svelte stores). Columns map 1:1 to
+    proficiency tiers."""
+    weapons = _load_weapons()
+    wr, wmatch = _best_match(reading.get("weapon", ""), weapons, key=lambda w: w["name"])
+    if wmatch is None or wr < _PROF_WEAPON_MIN:
+        return {"weapon": "", "weapon_ratio": round(wr, 3), "perks": [], "perk_matches": []}
+
+    tiers = wmatch["proficiency"]
+    perks: list[str] = []
+    perk_matches: list[dict] = []
+    for perk in reading.get("perks", []):
+        col = perk["column"]
+        tier = tiers[col] if col < len(tiers) else []
+        pr, pmatch = _best_match(perk["text"], tier, key=lambda p: p["text"])
+        if pmatch is not None and pr >= _PROF_PERK_MIN:
+            perks.append(f"T{col}:{pmatch['text']}")
+            perk_matches.append({"column": col, "text": pmatch["text"], "ratio": round(pr, 3),
+                                 "ocr": perk["text"]})
+    return {"weapon": wmatch["name"], "weapon_ratio": round(wr, 3),
+            "perks": perks, "perk_matches": perk_matches}
+
+
+@app.get("/api/videos/{name}/proficiency")
+def get_proficiency(name: str) -> dict:
+    """Serve the Weapon Proficiency detection for a video, resolved to canonical
+    build values ready to pre-fill the Build section. Returns detected=false
+    when extract_proficiency.py has not produced a reading."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    data = _read_json(_output_dir(name) / "proficiency.json")
+    selected = data.get("selected") if isinstance(data, dict) else None
+    if not selected:
+        return {"detected": False}
+    resolved = _resolve_proficiency(selected)
+    return {
+        "detected": True,
+        "weapon": resolved["weapon"],
+        "perks": resolved["perks"],
+        "raw": {"weapon": selected.get("weapon", ""), "perks": selected.get("perks", [])},
+        "matches": resolved["perk_matches"],
+        "weapon_ratio": resolved["weapon_ratio"],
+        "event_count": len(data.get("events", [])),
+    }
 
 
 # ── Creatures (Hunt Planner) ──────────────────────────────────────────────────
