@@ -178,6 +178,10 @@ def main():
     df.to_csv(out_path, index=False)
     print(f"\nSaved → {out_path}")
 
+    from lib import db
+    n = db.ingest_loot(video_name, df)
+    print(f"Ingested {n} loot rows into {db.DB_PATH}")
+
 
 if __name__ == "__main__":
     main()
