@@ -1,0 +1,14 @@
+{
+  "_comment": "Geometry of the Weapon Proficiency window, measured on a 2560x1440 reference frame. All boxes are absolute reference-frame coordinates; skeleton_ref is the top-left where skeleton.png was cropped. At detection time, matchTemplate returns the skeleton's top-left in the target frame; translate every box by (match - skeleton_ref).",
+  "skeleton_ref": [1105, 441],
+  "skeleton_size": [420, 15],
+  "match_threshold": 0.85,
+  "weapon_name": [797, 467, 211, 22],
+  "perks": {
+    "y": 882,
+    "h": 66,
+    "cell_left": [1010, 1121, 1228, 1336, 1445, 1553, 1663],
+    "cell_pad_left": 3,
+    "cell_w": 110
+  }
+}
