@@ -5,6 +5,8 @@ videos/
 *.png
 !font_template/**/*.png
 !font_template/*.png
+# Regeneratable debug preview from extract_proficiency.py --extract-skeleton
+font_template/proficiency/layout_preview.png
 *.bak
 
 # Hunt Planner presets — mutable runtime user data
