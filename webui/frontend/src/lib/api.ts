@@ -126,6 +126,77 @@ export interface WebUiInputNeeded {
   creatures?: string[]                     // summons
 }
 
+// ── Battle report ────────────────────────────────────────────────────────
+
+export interface ReportTile { k: string; v: string }
+
+export interface AttributionItem { name: string; type: string; count: number; pct: number }
+
+export interface CritRow { name: string; type: string; rate: number; count: number }
+
+export interface CharmProc {
+  charm: string; creature: string; num: number; denom: number; unit: string; rate: number
+}
+
+export interface DistSeries { label: string; values: number[]; meta?: (string | number)[][] }
+
+export interface DistData {
+  yaxis?: string; xaxis?: string; kind?: string; meta_keys?: string[]; series: DistSeries[]
+}
+
+export interface PlayerReport {
+  raw: string
+  name: string
+  hits: number
+  tiles: ReportTile[]
+  recovery: { hp_total: number; mana_total: number; hp_per_min: number; mana_per_min: number }
+  attribution: { items: AttributionItem[]; total: number }
+  crit_source: CritRow[] | null
+  crit_creature: CritRow[] | null
+  charm_procs: CharmProc[] | null
+  dist: Record<string, DistData | null>
+}
+
+export interface ReportMeta {
+  stem: string
+  title: string
+  t_start: string
+  t_end: string
+  duration_s: number | null
+  full_t_start: string
+  full_t_end: string
+  fmin: number
+  fmax: number
+  windowed: boolean
+  window: { start: number | null; end: number | null }
+  n_players: number
+}
+
+export interface Timeline {
+  frames: number[]
+  labels: string[]
+  fmin: number
+  fmax: number
+  series: { player: string; values: number[] }[]
+}
+
+export interface LootCreature {
+  creature: string
+  kills: number
+  items: { item: string; drops: number; drop_rate: number; avg_count: number; total: number }[]
+}
+
+export interface BattleReportData {
+  ready: boolean
+  reason?: string
+  meta: ReportMeta
+  overview: { tiles: ReportTile[]; damage_share: { player: string; damage: number; pct: number }[] }
+  timeline: Timeline
+  kills: { per_creature: { creature: string; kills: number }[] }
+  players: PlayerReport[]
+  loot: LootCreature[]
+}
+
 const base = '/api'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -145,6 +216,10 @@ export const api = {
   videos: () => request<VideoRecord[]>('/videos'),
   video: (name: string) => request<VideoRecord>(`/videos/${encodeURIComponent(name)}`),
   steps: () => request<string[]>('/steps'),
+  report: (name: string, range?: { start: number; end: number }) => {
+    const qs = range ? `?start=${Math.round(range.start)}&end=${Math.round(range.end)}` : ''
+    return request<BattleReportData>(`/videos/${encodeURIComponent(name)}/report${qs}`)
+  },
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>
     request<VideoRecord>(`/videos/${encodeURIComponent(name)}/tags`, json('PUT', patch)),
   runStep: (name: string, step: string) =>
