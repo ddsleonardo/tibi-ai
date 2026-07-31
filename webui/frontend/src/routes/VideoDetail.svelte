@@ -6,6 +6,7 @@
   import StatusBadge from '../lib/StatusBadge.svelte'
   import GlyphReviewer from '../lib/GlyphReviewer.svelte'
   import GlyphFilter from '../lib/GlyphFilter.svelte'
+  import BattleReport from '../lib/BattleReport.svelte'
 
   export let name: string
   export let onBack: () => void
@@ -21,6 +22,9 @@
   let colStepsOpen = true
   let colFrameOpen = true
   let colBuildOpen  = true
+
+  // Battle report overlay
+  let showReport = false
 
   // Calibration
   let calOpening = false
@@ -167,7 +171,7 @@
   let summonsChoices: Record<string, boolean> = {}
 
   // Steps that spawn non-interactively without any extra setup
-  const FULLY_AUTO = new Set(['frame_harvest', 'overlap_crops', 'run_ocr', 'loot_summary', 'battle_analysis'])
+  const FULLY_AUTO = new Set(['frame_harvest', 'overlap_crops', 'run_ocr', 'loot_summary'])
 
   // Tag editor
   let tagDraft: { dungeon: string; party: string; level: string; tags: string[]; notes: string } | null = null
@@ -795,12 +799,11 @@
       {/each}
     </div>
 
-    {#if video.status['battle_analysis'] === 'done'}
-      {@const stem = name.replace(/\.[^.]+$/, '')}
+    {#if video.status['damage_summary'] === 'done'}
       <div class="report-link">
-        <a href="/api/output/{stem}/battle_analysis/summary.html" target="_blank" rel="noreferrer">
-          Open Battle Analysis Report →
-        </a>
+        <button class="report-btn" on:click={() => (showReport = true)}>
+          Open Battle Report →
+        </button>
       </div>
     {/if}
       {/if} <!-- /colStepsOpen -->
@@ -827,6 +830,10 @@
     <p>Loading…</p>
   {/if}
 </div>
+
+{#if showReport}
+  <BattleReport {name} onClose={() => (showReport = false)} />
+{/if}
 
 <style>
   .container { padding: 1.75rem 2rem; max-width: 100%; }
@@ -1069,12 +1076,13 @@
 
   .mods-actions { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
 
-  /* ── Report link ─────────────────────────────────────────────────────── */
+  /* ── Report button ───────────────────────────────────────────────────── */
   .report-link { margin-top: 1.5rem; }
-  .report-link a { color: var(--blue); font-size: 0.88rem; text-decoration: none;
-                   padding: 0.4rem 0.85rem; border: 1px solid var(--blue);
-                   border-radius: 6px; transition: background 0.15s; display: inline-block; }
-  .report-link a:hover { background: rgba(59,130,246,0.12); }
+  .report-btn { color: var(--blue); font-size: 0.88rem; cursor: pointer;
+                background: transparent; padding: 0.4rem 0.85rem;
+                border: 1px solid var(--blue); border-radius: 6px;
+                transition: background 0.15s; }
+  .report-btn:hover { background: rgba(59,130,246,0.12); }
 
   .error { color: var(--red); font-size: 0.85rem; background: rgba(239,68,68,0.1);
            border: 1px solid rgba(239,68,68,0.25); border-radius: 5px; padding: 0.5rem 0.75rem; }

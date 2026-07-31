@@ -31,7 +31,7 @@
     >
       <div class="row-label" title={r.label}>{r.label}</div>
       <div class="track">
-        <div class="fill" style="width:{Math.max(r.frac * 100, 2)}%;background:{TYPE_COLORS[r.type] ?? TYPE_COLORS.unknown}"></div>
+        <div class="fill" style="width:{Math.max(r.frac * 100, 2)}%;background:{r.color ?? TYPE_COLORS[r.type] ?? TYPE_COLORS.unknown}"></div>
       </div>
       <div class="row-val">{r.valMain}{#if r.valSub}<span class="sub">{r.valSub}</span>{/if}</div>
     </div>

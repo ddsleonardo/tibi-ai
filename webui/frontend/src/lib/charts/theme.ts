@@ -30,6 +30,7 @@ export interface BarRow {
   valMain: string
   valSub?: string
   tip?: string          // HTML tooltip
+  color?: string        // explicit fill (overrides `type`), e.g. per-player categorical
 }
 
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
