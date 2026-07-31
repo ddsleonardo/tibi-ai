@@ -44,6 +44,12 @@ def _int_or_none(value) -> int | None:
         return None
 
 
+def _str_or_none(value) -> str | None:
+    """TibiaWiki string field → cleaned string, or None for blanks/placeholders."""
+    text = (value or "").strip()
+    return text if text and text not in ("--", "?") else None
+
+
 def _mod_percent(raw: dict, field: str) -> float | None:
     """TibiaWiki modifier → percentage number (100 = neutral), or None."""
     frac = _parse_mod(raw.get(field, ""))
@@ -61,10 +67,11 @@ def main() -> None:
         if not name:
             continue
         record = {
-            "name":      name,
-            "hp":        _int_or_none(raw.get("hp")),
-            "exp":       _int_or_none(raw.get("exp")),
-            "image_url": _image_url(name),
+            "name":           name,
+            "hp":             _int_or_none(raw.get("hp")),
+            "exp":            _int_or_none(raw.get("exp")),
+            "bestiary_class": _str_or_none(raw.get("bestiaryclass")),
+            "image_url":      _image_url(name),
         }
         for elem, field in ELEMENT_FIELD.items():
             record[f"mod_{elem}"] = _mod_percent(raw, field)
