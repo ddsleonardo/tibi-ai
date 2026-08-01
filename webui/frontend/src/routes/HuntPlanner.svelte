@@ -263,18 +263,20 @@
               <tr>
                 <td class="hp-mtd-creature">
                   <div class="hp-creature">
-                    <span class="hp-card-stats">
-                      {#if entry.creature.hp != null}<span class="hp-stat">{entry.creature.hp.toLocaleString()} HP</span>{/if}
-                      {#if entry.creature.exp != null}<span class="hp-stat">{entry.creature.exp.toLocaleString()} XP</span>{/if}
-                      {#if entry.creature.bestiary_class}<span class="hp-stat hp-stat-class">{entry.creature.bestiary_class}</span>{/if}
-                    </span>
                     {#if entry.creature.image_url}
                       <img class="hp-sprite" src={entry.creature.image_url} alt={entry.creature.name}
                         on:error={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden' }} />
                     {:else}
                       <div class="hp-sprite hp-sprite-empty"></div>
                     {/if}
-                    <span class="hp-card-name">{entry.creature.name}</span>
+                    <div class="hp-card-info">
+                      <span class="hp-card-name">{entry.creature.name}</span>
+                      <span class="hp-card-stats">
+                        {#if entry.creature.hp != null}<span class="hp-stat">{entry.creature.hp.toLocaleString()} HP</span>{/if}
+                        {#if entry.creature.exp != null}<span class="hp-stat">{entry.creature.exp.toLocaleString()} XP</span>{/if}
+                        {#if entry.creature.bestiary_class}<span class="hp-stat hp-stat-class">{entry.creature.bestiary_class}</span>{/if}
+                      </span>
+                    </div>
                     <label class="hp-prop">
                       <span>×</span>
                       <input type="number" min="1" max="99" value={entry.proportion}
@@ -396,8 +398,9 @@
   /* Creature cell controls */
   .hp-sprite { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; flex-shrink: 0; }
   .hp-sprite-empty { background: var(--surface2); border-radius: 4px; }
+  .hp-card-info { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
   .hp-card-name { font-size: 0.85rem; font-weight: 500; color: var(--text); white-space: nowrap; }
-  .hp-card-stats { display: flex; align-items: center; gap: 0.45rem; white-space: nowrap; margin-right: 0.15rem; }
+  .hp-card-stats { display: flex; align-items: center; gap: 0.45rem; white-space: nowrap; }
   .hp-stat { font-size: 0.72rem; color: var(--text3); font-variant-numeric: tabular-nums; }
   .hp-stat + .hp-stat::before { content: '·'; margin-right: 0.45rem; color: var(--border2); }
   .hp-stat-class {
@@ -405,7 +408,7 @@
     border-radius: 3px; padding: 0.02rem 0.3rem;
   }
   .hp-stat-class::before { content: none !important; }
-  .hp-prop { display: flex; align-items: center; gap: 0.3rem; color: var(--text3); font-size: 0.85rem; flex-shrink: 0; margin-left: 0.25rem; }
+  .hp-prop { display: flex; align-items: center; gap: 0.3rem; color: var(--text3); font-size: 0.85rem; flex-shrink: 0; margin-left: auto; padding-left: 1.5rem; }
   .hp-prop input {
     width: 5rem; background: var(--surface2); border: 1px solid var(--border2); border-radius: 5px;
     color: var(--text); text-align: center; font-size: 0.85rem; font-weight: 600; padding: 0.35rem 0.3rem;
