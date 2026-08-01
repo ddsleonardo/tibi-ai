@@ -398,8 +398,8 @@
   /* Creature cell controls */
   .hp-sprite { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; flex-shrink: 0; }
   .hp-sprite-empty { background: var(--surface2); border-radius: 4px; }
-  .hp-card-info { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
-  .hp-card-name { font-size: 0.85rem; font-weight: 500; color: var(--text); white-space: nowrap; }
+  .hp-card-info { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; text-align: left; }
+  .hp-card-name { font-size: 1.05rem; font-weight: 600; color: var(--text); white-space: nowrap; text-align: left; }
   .hp-card-stats { display: flex; align-items: center; gap: 0.45rem; white-space: nowrap; }
   .hp-stat { font-size: 0.72rem; color: var(--text3); font-variant-numeric: tabular-nums; }
   .hp-stat + .hp-stat::before { content: '·'; margin-right: 0.45rem; color: var(--border2); }
