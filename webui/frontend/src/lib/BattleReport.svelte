@@ -396,7 +396,7 @@
                 </tr></thead>
                 <tbody>
                   {#if padTop}<tr class="spacer" style="height:{padTop}px"><td colspan="7"></td></tr>{/if}
-                  {#each visRows as r (r.frame + '-' + (r.damage_id ?? '') + '-' + r.amount)}
+                  {#each visRows as r}
                     <tr class:sel={r.frame === selFrame} class:killrow={r.kill}
                         on:click={() => (selFrame = r.frame)}>
                       <td class="mono">{r.frame}</td>
