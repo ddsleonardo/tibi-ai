@@ -124,6 +124,11 @@
     )
   }
 
+  // TibiaWiki page for a creature (MediaWiki scheme: spaces → underscores).
+  function wikiUrl(name: string): string {
+    return `https://tibia.fandom.com/wiki/${encodeURIComponent(name.replace(/ /g, '_'))}`
+  }
+
   // Cell colour: green weakness, grey neutral, amber mild resist, red strong resist / immune.
   function modColor(mod: number): string {
     if (mod > 100) return 'var(--green)'
@@ -270,7 +275,9 @@
                       <div class="hp-sprite hp-sprite-empty"></div>
                     {/if}
                     <div class="hp-card-info">
-                      <span class="hp-card-name">{entry.creature.name}</span>
+                      <a class="hp-card-name" href={wikiUrl(entry.creature.name)}
+                        target="_blank" rel="noopener noreferrer"
+                        title="Open {entry.creature.name} on TibiaWiki">{entry.creature.name}</a>
                       <span class="hp-card-stats">
                         {#if entry.creature.hp != null}<span class="hp-stat">{entry.creature.hp.toLocaleString()} HP</span>{/if}
                         {#if entry.creature.exp != null}<span class="hp-stat">{entry.creature.exp.toLocaleString()} XP</span>{/if}
@@ -399,7 +406,11 @@
   .hp-sprite { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; flex-shrink: 0; }
   .hp-sprite-empty { background: var(--surface2); border-radius: 4px; }
   .hp-card-info { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; text-align: left; }
-  .hp-card-name { font-size: 1.05rem; font-weight: 600; color: var(--text); white-space: nowrap; text-align: left; }
+  .hp-card-name {
+    font-size: 1.05rem; font-weight: 600; color: var(--text); white-space: nowrap; text-align: left;
+    text-decoration: none; cursor: pointer; transition: color 0.15s;
+  }
+  .hp-card-name:hover { color: var(--blue); text-decoration: underline; }
   .hp-card-stats { display: flex; align-items: center; gap: 0.45rem; white-space: nowrap; }
   .hp-stat { font-size: 0.72rem; color: var(--text3); font-variant-numeric: tabular-nums; }
   .hp-stat + .hp-stat::before { content: '·'; margin-right: 0.45rem; color: var(--border2); }
