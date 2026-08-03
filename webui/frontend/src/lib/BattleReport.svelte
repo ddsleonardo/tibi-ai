@@ -170,7 +170,15 @@
     scrollTop = 0
     if (scrollEl) scrollEl.scrollTop = 0
   }
-  function onScroll(e: Event) { scrollTop = (e.currentTarget as HTMLDivElement).scrollTop }
+  let scrollRaf = 0
+  function onScroll(e: Event) {
+    const el = e.currentTarget as HTMLDivElement
+    if (scrollRaf) return
+    scrollRaf = requestAnimationFrame(() => {
+      scrollRaf = 0
+      scrollTop = el.scrollTop
+    })
+  }
 
   function selectAndScroll(frame: number) {
     selFrame = frame
@@ -497,17 +505,18 @@
                 <tbody>
                   {#if filtered.length === 0}
                     <tr class="spacer"><td colspan={COLS.length} class="empty-cell">No rows match the filters.</td></tr>
+                  {:else}
+                    <tr class="spacer" style="height:{padTop}px"><td colspan={COLS.length}></td></tr>
+                    {#each visRows as r}
+                      <tr class:sel={r.frame === selFrame} class:killrow={r.kill}
+                          on:click={() => (selFrame = r.frame)}>
+                        {#each COLS as c}
+                          <td class={c.cls}>{cellText(r, c.key)}</td>
+                        {/each}
+                      </tr>
+                    {/each}
+                    <tr class="spacer" style="height:{padBottom}px"><td colspan={COLS.length}></td></tr>
                   {/if}
-                  {#if padTop}<tr class="spacer" style="height:{padTop}px"><td colspan={COLS.length}></td></tr>{/if}
-                  {#each visRows as r}
-                    <tr class:sel={r.frame === selFrame} class:killrow={r.kill}
-                        on:click={() => (selFrame = r.frame)}>
-                      {#each COLS as c}
-                        <td class={c.cls}>{cellText(r, c.key)}</td>
-                      {/each}
-                    </tr>
-                  {/each}
-                  {#if padBottom}<tr class="spacer" style="height:{padBottom}px"><td colspan={COLS.length}></td></tr>{/if}
                 </tbody>
               </table>
             </div>
@@ -651,8 +660,14 @@
     background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
     color: var(--text); font-size: 0.76rem; padding: 0.3rem 0.55rem;
   }
-  .frames-scroll { overflow: auto; height: 70vh; border-top: 1px solid var(--border); }
-  .frames-scroll table { table-layout: fixed; }
+  .frames-scroll { overflow: auto; height: 70vh; border-top: 1px solid var(--border);
+    /* Manual virtualization resizes spacer rows on scroll; the browser's scroll
+       anchoring fights that and causes runaway scrolling — opt out of both it
+       and scroll chaining into the report overlay. */
+    overflow-anchor: none; overscroll-behavior: contain; }
+  .frames-scroll * { overflow-anchor: none; }
+  /* separate/0 spacing keeps each row an exact 28px so ROW_H stays in sync. */
+  .frames-scroll table { table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 
   /* Two sticky header rows: labels (sortable) + per-column filters. */
   .frames-scroll thead th { position: sticky; background: var(--surface); z-index: 2; box-sizing: border-box; }
