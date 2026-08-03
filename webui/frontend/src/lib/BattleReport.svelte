@@ -68,11 +68,41 @@
     ? instances.find((r) => r.frame === selFrame) ?? null
     : null
 
+  // ── Virtual scrolling ───────────────────────────────────────────────────────
+  // Rendering all ~6k rows at once freezes the browser for tens of seconds, so
+  // only the visible slice is in the DOM; spacer rows hold the scroll height.
+  const ROW_H = 28
+  let scrollEl: HTMLDivElement | undefined
+  let scrollTop = 0
+  let viewH = 420
+  let prevFilter = ''
+  $: total = filtered.length
+  $: vStart = Math.max(0, Math.floor(scrollTop / ROW_H) - 6)
+  $: vEnd = Math.min(total, vStart + Math.ceil(viewH / ROW_H) + 12)
+  $: visRows = filtered.slice(vStart, vEnd)
+  $: padTop = vStart * ROW_H
+  $: padBottom = Math.max(0, (total - vEnd) * ROW_H)
+  $: if (filterText !== prevFilter) {
+    prevFilter = filterText
+    scrollTop = 0
+    if (scrollEl) scrollEl.scrollTop = 0
+  }
+  function onScroll(e: Event) { scrollTop = (e.currentTarget as HTMLDivElement).scrollTop }
+
+  function selectAndScroll(frame: number) {
+    selFrame = frame
+    const idx = filtered.findIndex((r) => r.frame === frame)
+    if (idx === -1 || !scrollEl) return
+    const top = idx * ROW_H, bottom = top + ROW_H
+    if (top < scrollTop) scrollEl.scrollTop = top
+    else if (bottom > scrollTop + viewH) scrollEl.scrollTop = bottom - viewH
+  }
+
   function stepFrame(dir: 1 | -1) {
     if (!filtered.length) return
     const idx = filtered.findIndex((r) => r.frame === selFrame)
     const next = idx === -1 ? 0 : Math.min(Math.max(idx + dir, 0), filtered.length - 1)
-    selFrame = filtered[next].frame
+    selectAndScroll(filtered[next].frame)
   }
 
   function doJump() {
@@ -358,14 +388,15 @@
           {:else if filtered.length === 0}
             <div class="state">No damage instances{filterText ? ' match the filter' : ''}.</div>
           {:else}
-            <div class="frames-scroll">
+            <div class="frames-scroll" bind:this={scrollEl} bind:clientHeight={viewH} on:scroll={onScroll}>
               <table>
                 <thead><tr>
                   <th>frame</th><th>time</th><th>player</th><th>creature</th>
                   <th>source</th><th class="num">dmg</th><th>mods</th>
                 </tr></thead>
                 <tbody>
-                  {#each filtered as r (r.frame + '-' + (r.damage_id ?? '') + '-' + r.amount)}
+                  {#if padTop}<tr class="spacer" style="height:{padTop}px"><td colspan="7"></td></tr>{/if}
+                  {#each visRows as r (r.frame + '-' + (r.damage_id ?? '') + '-' + r.amount)}
                     <tr class:sel={r.frame === selFrame} class:killrow={r.kill}
                         on:click={() => (selFrame = r.frame)}>
                       <td class="mono">{r.frame}</td>
@@ -377,6 +408,7 @@
                       <td class="mods">{r.mods}{r.kill ? (r.mods !== '—' ? ', kill' : 'kill') : ''}</td>
                     </tr>
                   {/each}
+                  {#if padBottom}<tr class="spacer" style="height:{padBottom}px"><td colspan="7"></td></tr>{/if}
                 </tbody>
               </table>
             </div>
@@ -513,9 +545,15 @@
     background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
     color: var(--text); font-size: 0.76rem; padding: 0.3rem 0.55rem;
   }
-  .frames-scroll { overflow: auto; max-height: 70vh; border-top: 1px solid var(--border); }
+  .frames-scroll { overflow: auto; height: 70vh; border-top: 1px solid var(--border); }
+  .frames-scroll table { table-layout: fixed; }
   .frames-scroll thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
-  .frames-scroll tbody tr { cursor: pointer; }
+  /* Fixed row height — virtual scrolling maps scrollTop→row index by ROW_H (28). */
+  .frames-scroll tbody tr { cursor: pointer; height: 28px; }
+  .frames-scroll tbody td { height: 28px; padding: 0 8px; line-height: 28px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
+  .frames-scroll tr.spacer { cursor: default; padding: 0; }
+  .frames-scroll tr.spacer td { height: auto; padding: 0; border: none; }
   .frames-scroll tbody tr:hover { background: var(--surface2); }
   .frames-scroll tbody tr.sel { background: rgba(59,130,246,0.16); }
   .frames-scroll tbody tr.sel td { color: var(--text); }
