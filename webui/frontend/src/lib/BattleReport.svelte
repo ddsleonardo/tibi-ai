@@ -35,9 +35,13 @@
 
   function onLightboxKey(e: KeyboardEvent) {
     if (!lightbox) return
-    if (e.key === 'Escape') lightbox = false
-    else if (e.key === 'ArrowLeft') stepFrame(-1)
-    else if (e.key === 'ArrowRight') stepFrame(1)
+    switch (e.key) {
+      case 'Escape':     lightbox = false; break
+      case 'ArrowLeft':  stepVideoFrame(e.shiftKey ? -10 : -1); break
+      case 'ArrowRight': stepVideoFrame(e.shiftKey ? 10 : 1); break
+      case 'ArrowUp':    e.preventDefault(); stepFrame(-1); break
+      case 'ArrowDown':  e.preventDefault(); stepFrame(1); break
+    }
   }
 
   // ── Dataframe-style columns / sort / per-column filters ─────────────────────
@@ -198,11 +202,19 @@
     else if (bottom > scrollTop + viewH) scrollEl.scrollTop = bottom - viewH
   }
 
+  // Step between damage instances (table rows).
   function stepFrame(dir: 1 | -1) {
     if (!filtered.length) return
     const idx = filtered.findIndex((r) => r.frame === selFrame)
     const next = idx === -1 ? 0 : Math.min(Math.max(idx + dir, 0), filtered.length - 1)
     selectAndScroll(filtered[next].frame)
+  }
+
+  // Step raw video frames (± delta), independent of the table.
+  function stepVideoFrame(delta: number) {
+    if (selFrame == null) return
+    const max = base?.meta?.fmax ?? selFrame + Math.abs(delta)
+    selFrame = Math.max(0, Math.min(selFrame + delta, max))
   }
 
   function doJump() {
@@ -377,11 +389,13 @@
       <img class="lb-img" class:zoom={lbZoom} src={api.frameUrl(name, selFrame)} alt="frame {selFrame}" />
     </button>
     <div class="lb-nav">
-      <button title="Previous (←)" on:click={() => stepFrame(-1)}>‹</button>
+      <button title="Previous hit (↑)" on:click={() => stepFrame(-1)}>⏮</button>
+      <button title="Previous frame (←, Shift = −10)" on:click={() => stepVideoFrame(-1)}>‹</button>
       <span class="lb-cap">
         frame {selFrame}{#if selRow} · {selRow.player} → {selRow.creature ?? '—'} · {n(selRow.amount)}{#if selRow.source} · {selRow.source}{/if}{/if}
       </span>
-      <button title="Next (→)" on:click={() => stepFrame(1)}>›</button>
+      <button title="Next frame (→, Shift = +10)" on:click={() => stepVideoFrame(1)}>›</button>
+      <button title="Next hit (↓)" on:click={() => stepFrame(1)}>⏭</button>
     </div>
   </div>
 {/if}
@@ -554,8 +568,14 @@
 
         <div class="frames-viewer">
           <div class="viewer-controls">
-            <button class="btn" on:click={() => stepFrame(-1)} disabled={!filtered.length}>‹ Prev</button>
-            <button class="btn" on:click={() => stepFrame(1)} disabled={!filtered.length}>Next ›</button>
+            <div class="btn-group" title="Step between damage instances">
+              <button class="btn" on:click={() => stepFrame(-1)} disabled={!filtered.length}>‹ hit</button>
+              <button class="btn" on:click={() => stepFrame(1)} disabled={!filtered.length}>hit ›</button>
+            </div>
+            <div class="btn-group" title="Step one video frame">
+              <button class="btn" on:click={() => stepVideoFrame(-1)} disabled={selFrame == null}>−1</button>
+              <button class="btn" on:click={() => stepVideoFrame(1)} disabled={selFrame == null}>+1</button>
+            </div>
             <button class="btn" on:click={() => (fitFrame = !fitFrame)}
                     title="Toggle fit-to-width / original 1:1 pixels">
               {fitFrame ? '1:1' : 'Fit'}
@@ -735,6 +755,9 @@
 
   .frames-viewer { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
   .viewer-controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .btn-group { display: inline-flex; }
+  .btn-group .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .btn-group .btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
   .jump { display: flex; gap: 0.35rem; margin-left: auto; }
   .jump input {
     width: 90px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
