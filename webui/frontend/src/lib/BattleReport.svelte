@@ -29,6 +29,7 @@
   let selFrame: number | null = null
   let filterText = ''
   let jumpVal = ''
+  let fitFrame = true   // fit-to-width vs. 1:1 original pixels
 
   // ── Dataframe-style columns / sort / per-column filters ─────────────────────
   type ColKey = 'frame' | 'game_time' | 'player' | 'creature' | 'source' | 'amount' | 'mods'
@@ -517,6 +518,10 @@
           <div class="viewer-controls">
             <button class="btn" on:click={() => stepFrame(-1)} disabled={!filtered.length}>‹ Prev</button>
             <button class="btn" on:click={() => stepFrame(1)} disabled={!filtered.length}>Next ›</button>
+            <button class="btn" on:click={() => (fitFrame = !fitFrame)}
+                    title="Toggle fit-to-width / original 1:1 pixels">
+              {fitFrame ? '1:1' : 'Fit'}
+            </button>
             <div class="jump">
               <input type="number" placeholder="frame #" bind:value={jumpVal}
                      on:keydown={(e) => e.key === 'Enter' && doJump()} />
@@ -524,8 +529,9 @@
             </div>
           </div>
           {#if selFrame != null}
-            <div class="frame-img-wrap">
-              <img class="frame-img" src={api.frameUrl(name, selFrame)} alt="frame {selFrame}" />
+            <div class="frame-img-wrap" class:actual={!fitFrame}>
+              <img class="frame-img" class:actual={!fitFrame}
+                   src={api.frameUrl(name, selFrame)} alt="frame {selFrame}" />
             </div>
             <div class="frame-caption">
               <span class="mono">frame {selFrame}</span>
@@ -689,7 +695,10 @@
     color: var(--text); font-size: 0.76rem; padding: 0.3rem 0.5rem;
   }
   .frame-img-wrap { background: #000; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .frame-img-wrap.actual { overflow: auto; max-height: 78vh; }
   .frame-img { display: block; width: 100%; height: auto; }
+  /* 1:1 — render at the frame's native pixel size, scroll inside the wrapper. */
+  .frame-img.actual { width: auto; max-width: none; height: auto; }
   .frame-caption {
     display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
     font-size: 0.78rem; color: var(--text2);

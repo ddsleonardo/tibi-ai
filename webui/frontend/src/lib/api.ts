@@ -243,8 +243,8 @@ export const api = {
     const qs = range ? `?start=${Math.round(range.start)}&end=${Math.round(range.end)}` : ''
     return request<InstancesData>(`/videos/${encodeURIComponent(name)}/instances${qs}`)
   },
-  frameUrl: (name: string, frame: number, w = 1280) =>
-    `${base}/videos/${encodeURIComponent(name)}/frame/${frame}?w=${w}`,
+  frameUrl: (name: string, frame: number, w?: number) =>
+    `${base}/videos/${encodeURIComponent(name)}/frame/${frame}${w ? `?w=${w}` : ''}`,
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>
     request<VideoRecord>(`/videos/${encodeURIComponent(name)}/tags`, json('PUT', patch)),
   runStep: (name: string, step: string) =>
