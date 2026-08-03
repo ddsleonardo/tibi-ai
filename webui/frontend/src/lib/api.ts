@@ -197,6 +197,25 @@ export interface BattleReportData {
   loot: LootCreature[]
 }
 
+export interface DamageInstance {
+  frame: number
+  game_time: string | null
+  player: string
+  creature: string | null
+  source: string
+  amount: number
+  damage_id: number | null
+  kill: boolean
+  mods: string
+}
+
+export interface InstancesData {
+  ready: boolean
+  reason?: string
+  rows: DamageInstance[]
+  count?: number
+}
+
 const base = '/api'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -220,6 +239,12 @@ export const api = {
     const qs = range ? `?start=${Math.round(range.start)}&end=${Math.round(range.end)}` : ''
     return request<BattleReportData>(`/videos/${encodeURIComponent(name)}/report${qs}`)
   },
+  instances: (name: string, range?: { start: number; end: number }) => {
+    const qs = range ? `?start=${Math.round(range.start)}&end=${Math.round(range.end)}` : ''
+    return request<InstancesData>(`/videos/${encodeURIComponent(name)}/instances${qs}`)
+  },
+  frameUrl: (name: string, frame: number, w = 1280) =>
+    `${base}/videos/${encodeURIComponent(name)}/frame/${frame}?w=${w}`,
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>
     request<VideoRecord>(`/videos/${encodeURIComponent(name)}/tags`, json('PUT', patch)),
   runStep: (name: string, step: string) =>

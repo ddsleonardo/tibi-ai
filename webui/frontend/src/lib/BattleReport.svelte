@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import {
     api, type BattleReportData, type PlayerReport, type AttributionItem,
-    type CritRow, type CharmProc, type DistData,
+    type CritRow, type CharmProc, type DistData, type DamageInstance,
   } from './api'
   import Plot from './charts/Plot.svelte'
   import BarRows from './charts/BarRows.svelte'
@@ -16,10 +16,69 @@
   let view: BattleReportData | null = null   // current window — drives everything else
   let loading = true
   let error = ''
-  let tab: 'overview' | 'loot' | number = 'overview'
+  let tab: 'overview' | 'loot' | 'frames' | number = 'overview'
   let windowRange: { start: number; end: number } | null = null
   let refetching = false
   let debounce: ReturnType<typeof setTimeout>
+
+  // ── Frame viewer ────────────────────────────────────────────────────────────
+  let instances: DamageInstance[] = []
+  let instLoaded = false
+  let instLoading = false
+  let instErr = ''
+  let selFrame: number | null = null
+  let filterText = ''
+  let jumpVal = ''
+
+  async function loadInstances() {
+    instLoading = true
+    instErr = ''
+    try {
+      const r = await api.instances(name, windowRange ?? undefined)
+      instances = r.ready ? r.rows : []
+      if (!r.ready) instErr = r.reason ?? 'No instance data.'
+      if (instances.length && (selFrame == null ||
+          !instances.some((x) => x.frame === selFrame))) {
+        selFrame = instances[0].frame
+      }
+    } catch (e) {
+      instErr = e instanceof Error ? e.message : String(e)
+    } finally {
+      instLoading = false
+      instLoaded = true
+    }
+  }
+
+  function openFrames() {
+    tab = 'frames'
+    if (!instLoaded) loadInstances()
+  }
+
+  $: filtered = filterText.trim()
+    ? instances.filter((r) => {
+        const q = filterText.toLowerCase()
+        return (r.creature ?? '').toLowerCase().includes(q)
+          || r.source.toLowerCase().includes(q)
+          || r.player.toLowerCase().includes(q)
+          || String(r.frame).includes(q)
+      })
+    : instances
+
+  $: selRow = selFrame != null
+    ? instances.find((r) => r.frame === selFrame) ?? null
+    : null
+
+  function stepFrame(dir: 1 | -1) {
+    if (!filtered.length) return
+    const idx = filtered.findIndex((r) => r.frame === selFrame)
+    const next = idx === -1 ? 0 : Math.min(Math.max(idx + dir, 0), filtered.length - 1)
+    selFrame = filtered[next].frame
+  }
+
+  function doJump() {
+    const f = parseInt(jumpVal, 10)
+    if (!Number.isNaN(f)) selFrame = f
+  }
 
   onMount(async () => {
     try {
@@ -53,6 +112,7 @@
     if (!windowRange) return
     windowRange = null
     view = base
+    if (instLoaded) loadInstances()
   }
 
   async function refetch() {
@@ -64,6 +124,7 @@
     } catch { /* keep previous view */ } finally {
       refetching = false
     }
+    if (instLoaded) loadInstances()
   }
 
   // ── Derived (stable across window refetches — depend only on `base`) ─────────
@@ -205,6 +266,7 @@
       {#each view.players as p, i}
         <button class="tab" class:active={tab === i} on:click={() => (tab = i)}>{p.name}</button>
       {/each}
+      <button class="tab" class:active={tab === 'frames'} on:click={openFrames}>Frames</button>
       {#if view.loot.length}
         <button class="tab" class:active={tab === 'loot'} on:click={() => (tab = 'loot')}>Loot</button>
       {/if}
@@ -278,6 +340,79 @@
             </div>
           {/if}
         {/each}
+      </section>
+
+    <!-- ── Frames ───────────────────────────────────────────────────────────── -->
+    {:else if tab === 'frames'}
+      <section class="frames-layout">
+        <div class="card frames-table-card">
+          <div class="frames-table-head">
+            <h2>Damage instances <span class="fcount">{filtered.length}{windowRange ? ' · windowed' : ''}</span></h2>
+            <input class="frame-filter" type="text" placeholder="filter creature / source / player / frame…"
+                   bind:value={filterText} />
+          </div>
+          {#if instLoading}
+            <div class="state">Loading instances…</div>
+          {:else if instErr}
+            <div class="state err">{instErr}</div>
+          {:else if filtered.length === 0}
+            <div class="state">No damage instances{filterText ? ' match the filter' : ''}.</div>
+          {:else}
+            <div class="frames-scroll">
+              <table>
+                <thead><tr>
+                  <th>frame</th><th>time</th><th>player</th><th>creature</th>
+                  <th>source</th><th class="num">dmg</th><th>mods</th>
+                </tr></thead>
+                <tbody>
+                  {#each filtered as r (r.frame + '-' + (r.damage_id ?? '') + '-' + r.amount)}
+                    <tr class:sel={r.frame === selFrame} class:killrow={r.kill}
+                        on:click={() => (selFrame = r.frame)}>
+                      <td class="mono">{r.frame}</td>
+                      <td class="mono">{r.game_time ?? '—'}</td>
+                      <td>{r.player}</td>
+                      <td class="creature">{r.creature ?? '—'}</td>
+                      <td>{r.source || '—'}</td>
+                      <td class="num mono">{n(r.amount)}</td>
+                      <td class="mods">{r.mods}{r.kill ? (r.mods !== '—' ? ', kill' : 'kill') : ''}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {/if}
+        </div>
+
+        <div class="frames-viewer">
+          <div class="viewer-controls">
+            <button class="btn" on:click={() => stepFrame(-1)} disabled={!filtered.length}>‹ Prev</button>
+            <button class="btn" on:click={() => stepFrame(1)} disabled={!filtered.length}>Next ›</button>
+            <div class="jump">
+              <input type="number" placeholder="frame #" bind:value={jumpVal}
+                     on:keydown={(e) => e.key === 'Enter' && doJump()} />
+              <button class="btn" on:click={doJump}>Go</button>
+            </div>
+          </div>
+          {#if selFrame != null}
+            <div class="frame-img-wrap">
+              <img class="frame-img" src={api.frameUrl(name, selFrame)} alt="frame {selFrame}" />
+            </div>
+            <div class="frame-caption">
+              <span class="mono">frame {selFrame}</span>
+              {#if selRow}
+                <span class="sep">·</span>
+                <span class="mono">{selRow.game_time ?? '—'}</span>
+                <span class="sep">·</span>
+                <span>{selRow.player} → {selRow.creature ?? '—'}</span>
+                <span class="sep">·</span>
+                <span class="amt">{n(selRow.amount)}</span>
+                {#if selRow.source}<span class="src">{selRow.source}</span>{/if}
+              {/if}
+            </div>
+          {:else}
+            <div class="state">Select a row to view its frame.</div>
+          {/if}
+        </div>
       </section>
 
     <!-- ── Loot ─────────────────────────────────────────────────────────────── -->
@@ -361,6 +496,52 @@
   .card.wide { grid-column: 1 / -1; }
   .card h2 { font-size: 0.95rem; margin: 0 0 0.15rem; font-weight: 600; }
   .cnote { font-size: 0.72rem; color: var(--text3); margin: 0 0 0.85rem; }
+
+  /* ── Frame viewer ─────────────────────────────────────────────────────── */
+  .frames-layout {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 1rem; align-items: start;
+  }
+  @media (max-width: 900px) { .frames-layout { grid-template-columns: 1fr; } }
+
+  .frames-table-card { padding: 0.9rem 1rem 1rem; display: flex; flex-direction: column; min-height: 0; }
+  .frames-table-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+  .frames-table-head h2 { margin: 0; }
+  .fcount { color: var(--text3); font-weight: 400; font-size: 0.72rem; font-family: var(--mono, monospace); margin-left: 0.35rem; }
+  .frame-filter {
+    flex: 1 1 200px; min-width: 140px; max-width: 320px;
+    background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
+    color: var(--text); font-size: 0.76rem; padding: 0.3rem 0.55rem;
+  }
+  .frames-scroll { overflow: auto; max-height: 70vh; border-top: 1px solid var(--border); }
+  .frames-scroll thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .frames-scroll tbody tr { cursor: pointer; }
+  .frames-scroll tbody tr:hover { background: var(--surface2); }
+  .frames-scroll tbody tr.sel { background: rgba(59,130,246,0.16); }
+  .frames-scroll tbody tr.sel td { color: var(--text); }
+  .frames-scroll td.creature { color: var(--text); }
+  .frames-scroll td.mono, .frames-scroll th.num, .frames-scroll td.num { font-variant-numeric: tabular-nums; }
+  .frames-scroll td.num { text-align: right; }
+  .frames-scroll td.mods { color: var(--text3); }
+  .frames-scroll tr.killrow td.creature::after { content: ' ☠'; color: var(--red); }
+
+  .frames-viewer { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  .viewer-controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .jump { display: flex; gap: 0.35rem; margin-left: auto; }
+  .jump input {
+    width: 90px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
+    color: var(--text); font-size: 0.76rem; padding: 0.3rem 0.5rem;
+  }
+  .frame-img-wrap { background: #000; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .frame-img { display: block; width: 100%; height: auto; }
+  .frame-caption {
+    display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+    font-size: 0.78rem; color: var(--text2);
+  }
+  .frame-caption .sep { color: var(--text3); }
+  .frame-caption .amt { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .frame-caption .src { color: var(--blue); }
+  .frame-caption .mono { font-family: var(--mono, monospace); }
 
   .loot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
   .loot-card .kills { color: var(--text3); font-weight: 400; font-size: 0.78rem; font-family: var(--mono, monospace); }
