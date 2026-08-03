@@ -30,6 +30,65 @@
   let filterText = ''
   let jumpVal = ''
 
+  // ── Dataframe-style columns / sort / per-column filters ─────────────────────
+  type ColKey = 'frame' | 'game_time' | 'player' | 'creature' | 'source' | 'amount' | 'mods'
+  interface Col { key: ColKey; label: string; num: boolean; cls: string; width: string; ph: string }
+  const COLS: Col[] = [
+    { key: 'frame',     label: 'frame',    num: true,  cls: 'mono',     width: '64px',  ph: '>1000' },
+    { key: 'game_time', label: 'time',     num: false, cls: 'mono',     width: '80px',  ph: '03:5' },
+    { key: 'player',    label: 'player',   num: false, cls: '',         width: '',      ph: 'name' },
+    { key: 'creature',  label: 'creature', num: false, cls: 'creature', width: '',      ph: 'name' },
+    { key: 'source',    label: 'source',   num: false, cls: '',         width: '',      ph: 'spell' },
+    { key: 'amount',    label: 'dmg',      num: true,  cls: 'num mono', width: '66px',  ph: '>500' },
+    { key: 'mods',      label: 'mods',     num: false, cls: 'mods',     width: '108px', ph: 'crit' },
+  ]
+  let colFilters: Record<string, string> = {}
+  let sortKey: ColKey | null = null
+  let sortDir: 1 | -1 = 1
+
+  function toggleSort(key: ColKey) {
+    if (sortKey !== key) { sortKey = key; sortDir = 1 }
+    else if (sortDir === 1) { sortDir = -1 }
+    else { sortKey = null; sortDir = 1 }
+  }
+
+  function clearView() {
+    filterText = ''; colFilters = {}; sortKey = null; sortDir = 1
+  }
+
+  function cellText(r: DamageInstance, key: ColKey): string {
+    switch (key) {
+      case 'frame':     return String(r.frame)
+      case 'game_time': return r.game_time ?? '—'
+      case 'player':    return r.player
+      case 'creature':  return r.creature ?? '—'
+      case 'source':    return r.source || '—'
+      case 'amount':    return n(r.amount)
+      case 'mods':      return r.mods + (r.kill ? (r.mods !== '—' ? ', kill' : 'kill') : '')
+    }
+  }
+
+  function matchCol(r: DamageInstance, col: Col, q: string): boolean {
+    q = q.trim()
+    if (!q) return true
+    if (col.num) {
+      const m = q.match(/^(>=|<=|>|<|=)?\s*(-?\d+(?:\.\d+)?)$/)
+      if (m) {
+        const val = r[col.key] as number
+        const num = parseFloat(m[2])
+        switch (m[1]) {
+          case '>':  return val > num
+          case '<':  return val < num
+          case '>=': return val >= num
+          case '<=': return val <= num
+          default:   return val === num
+        }
+      }
+      return String(r[col.key]).includes(q)
+    }
+    return cellText(r, col.key).toLowerCase().includes(q.toLowerCase())
+  }
+
   async function loadInstances() {
     instLoading = true
     instErr = ''
@@ -54,15 +113,36 @@
     if (!instLoaded) loadInstances()
   }
 
-  $: filtered = filterText.trim()
-    ? instances.filter((r) => {
-        const q = filterText.toLowerCase()
-        return (r.creature ?? '').toLowerCase().includes(q)
-          || r.source.toLowerCase().includes(q)
-          || r.player.toLowerCase().includes(q)
-          || String(r.frame).includes(q)
+  $: hasActiveView = !!(filterText.trim() || sortKey
+    || COLS.some((c) => (colFilters[c.key] ?? '').trim()))
+
+  $: filtered = (() => {
+    let rows = instances
+    const gf = filterText.trim().toLowerCase()
+    const activeCols = COLS.filter((c) => (colFilters[c.key] ?? '').trim())
+    if (gf || activeCols.length) {
+      rows = rows.filter((r) =>
+        (!gf
+          || (r.creature ?? '').toLowerCase().includes(gf)
+          || r.source.toLowerCase().includes(gf)
+          || r.player.toLowerCase().includes(gf)
+          || String(r.frame).includes(gf))
+        && activeCols.every((c) => matchCol(r, c, colFilters[c.key])))
+    }
+    if (sortKey) {
+      const key = sortKey, dir = sortDir
+      rows = [...rows].sort((a, b) => {
+        const av = a[key], bv = b[key]
+        if (av == null && bv == null) return 0
+        if (av == null) return 1
+        if (bv == null) return -1
+        const c = typeof av === 'number' && typeof bv === 'number'
+          ? av - bv : String(av).localeCompare(String(bv))
+        return c * dir
       })
-    : instances
+    }
+    return rows
+  })()
 
   $: selRow = selFrame != null
     ? instances.find((r) => r.frame === selFrame) ?? null
@@ -75,15 +155,17 @@
   let scrollEl: HTMLDivElement | undefined
   let scrollTop = 0
   let viewH = 420
-  let prevFilter = ''
+  let prevSig = ''
   $: total = filtered.length
   $: vStart = Math.max(0, Math.floor(scrollTop / ROW_H) - 6)
   $: vEnd = Math.min(total, vStart + Math.ceil(viewH / ROW_H) + 12)
   $: visRows = filtered.slice(vStart, vEnd)
   $: padTop = vStart * ROW_H
   $: padBottom = Math.max(0, (total - vEnd) * ROW_H)
-  $: if (filterText !== prevFilter) {
-    prevFilter = filterText
+  // Any change to the filter/sort view resets the scroll to the top.
+  $: viewSig = `${filterText}|${JSON.stringify(colFilters)}|${sortKey}|${sortDir}`
+  $: if (viewSig !== prevSig) {
+    prevSig = viewSig
     scrollTop = 0
     if (scrollEl) scrollEl.scrollTop = 0
   }
@@ -377,38 +459,54 @@
       <section class="frames-layout">
         <div class="card frames-table-card">
           <div class="frames-table-head">
-            <h2>Damage instances <span class="fcount">{filtered.length}{windowRange ? ' · windowed' : ''}</span></h2>
-            <input class="frame-filter" type="text" placeholder="filter creature / source / player / frame…"
-                   bind:value={filterText} />
+            <h2>Damage instances <span class="fcount">{filtered.length.toLocaleString()}{filtered.length !== instances.length ? ` / ${instances.length.toLocaleString()}` : ''}{windowRange ? ' · windowed' : ''}</span></h2>
+            <div class="head-tools">
+              <input class="frame-filter" type="text" placeholder="search all columns…" bind:value={filterText} />
+              {#if hasActiveView}
+                <button class="btn ghost small" on:click={clearView}>Clear</button>
+              {/if}
+            </div>
           </div>
           {#if instLoading}
             <div class="state">Loading instances…</div>
           {:else if instErr}
             <div class="state err">{instErr}</div>
-          {:else if filtered.length === 0}
-            <div class="state">No damage instances{filterText ? ' match the filter' : ''}.</div>
           {:else}
             <div class="frames-scroll" bind:this={scrollEl} bind:clientHeight={viewH} on:scroll={onScroll}>
               <table>
-                <thead><tr>
-                  <th>frame</th><th>time</th><th>player</th><th>creature</th>
-                  <th>source</th><th class="num">dmg</th><th>mods</th>
-                </tr></thead>
+                <thead>
+                  <tr class="head-row">
+                    {#each COLS as c}
+                      <th class={c.cls} style={c.width ? `width:${c.width}` : ''}
+                          class:sorted={sortKey === c.key} on:click={() => toggleSort(c.key)}>
+                        <span class="th-label">{c.label}</span>
+                        <span class="sort-ind">{sortKey === c.key ? (sortDir === 1 ? '▲' : '▼') : '⇅'}</span>
+                      </th>
+                    {/each}
+                  </tr>
+                  <tr class="filter-row">
+                    {#each COLS as c}
+                      <th>
+                        <input class="col-filter" type="text" placeholder={c.ph}
+                               bind:value={colFilters[c.key]} />
+                      </th>
+                    {/each}
+                  </tr>
+                </thead>
                 <tbody>
-                  {#if padTop}<tr class="spacer" style="height:{padTop}px"><td colspan="7"></td></tr>{/if}
+                  {#if filtered.length === 0}
+                    <tr class="spacer"><td colspan={COLS.length} class="empty-cell">No rows match the filters.</td></tr>
+                  {/if}
+                  {#if padTop}<tr class="spacer" style="height:{padTop}px"><td colspan={COLS.length}></td></tr>{/if}
                   {#each visRows as r}
                     <tr class:sel={r.frame === selFrame} class:killrow={r.kill}
                         on:click={() => (selFrame = r.frame)}>
-                      <td class="mono">{r.frame}</td>
-                      <td class="mono">{r.game_time ?? '—'}</td>
-                      <td>{r.player}</td>
-                      <td class="creature">{r.creature ?? '—'}</td>
-                      <td>{r.source || '—'}</td>
-                      <td class="num mono">{n(r.amount)}</td>
-                      <td class="mods">{r.mods}{r.kill ? (r.mods !== '—' ? ', kill' : 'kill') : ''}</td>
+                      {#each COLS as c}
+                        <td class={c.cls}>{cellText(r, c.key)}</td>
+                      {/each}
                     </tr>
                   {/each}
-                  {#if padBottom}<tr class="spacer" style="height:{padBottom}px"><td colspan="7"></td></tr>{/if}
+                  {#if padBottom}<tr class="spacer" style="height:{padBottom}px"><td colspan={COLS.length}></td></tr>{/if}
                 </tbody>
               </table>
             </div>
@@ -540,26 +638,46 @@
   .frames-table-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
   .frames-table-head h2 { margin: 0; }
   .fcount { color: var(--text3); font-weight: 400; font-size: 0.72rem; font-family: var(--mono, monospace); margin-left: 0.35rem; }
+  .head-tools { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 220px; justify-content: flex-end; }
+  .btn.small { font-size: 0.72rem; padding: 0.25rem 0.55rem; }
   .frame-filter {
-    flex: 1 1 200px; min-width: 140px; max-width: 320px;
+    flex: 0 1 260px; min-width: 140px;
     background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
     color: var(--text); font-size: 0.76rem; padding: 0.3rem 0.55rem;
   }
   .frames-scroll { overflow: auto; height: 70vh; border-top: 1px solid var(--border); }
   .frames-scroll table { table-layout: fixed; }
-  .frames-scroll thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+
+  /* Two sticky header rows: labels (sortable) + per-column filters. */
+  .frames-scroll thead th { position: sticky; background: var(--surface); z-index: 2; box-sizing: border-box; }
+  .frames-scroll thead tr.head-row th { top: 0; height: 26px; cursor: pointer; user-select: none; }
+  .frames-scroll thead tr.head-row th:hover { color: var(--text); background: var(--surface2); }
+  .frames-scroll thead tr.head-row th.sorted { color: var(--text); }
+  .frames-scroll .th-label { margin-right: 3px; }
+  .frames-scroll .sort-ind { font-size: 0.6rem; opacity: 0.35; }
+  .frames-scroll thead tr.head-row th.sorted .sort-ind { opacity: 1; color: var(--blue); }
+  .frames-scroll thead tr.filter-row th { top: 26px; padding: 2px 4px; z-index: 2; }
+  .col-filter {
+    width: 100%; box-sizing: border-box; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 4px; color: var(--text);
+    font-family: var(--mono, monospace); font-size: 0.68rem; padding: 2px 5px;
+  }
+  .col-filter:focus { outline: none; border-color: var(--blue); }
+  .col-filter::placeholder { color: var(--text3); opacity: 0.6; }
+
   /* Fixed row height — virtual scrolling maps scrollTop→row index by ROW_H (28). */
   .frames-scroll tbody tr { cursor: pointer; height: 28px; }
   .frames-scroll tbody td { height: 28px; padding: 0 8px; line-height: 28px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
   .frames-scroll tr.spacer { cursor: default; padding: 0; }
   .frames-scroll tr.spacer td { height: auto; padding: 0; border: none; }
+  .frames-scroll td.empty-cell { text-align: center; color: var(--text3); padding: 1.5rem 0; }
   .frames-scroll tbody tr:hover { background: var(--surface2); }
   .frames-scroll tbody tr.sel { background: rgba(59,130,246,0.16); }
   .frames-scroll tbody tr.sel td { color: var(--text); }
   .frames-scroll td.creature { color: var(--text); }
   .frames-scroll td.mono, .frames-scroll th.num, .frames-scroll td.num { font-variant-numeric: tabular-nums; }
-  .frames-scroll td.num { text-align: right; }
+  .frames-scroll th.num, .frames-scroll td.num { text-align: right; }
   .frames-scroll td.mods { color: var(--text3); }
   .frames-scroll tr.killrow td.creature::after { content: ' ☠'; color: var(--red); }
 
