@@ -309,6 +309,43 @@ def get_report(name: str, start: int | None = None, end: int | None = None) -> d
     return report.build_report(Path(name).stem, start=start, end=end)
 
 
+@app.get("/api/videos/{name}/instances")
+def get_instances(name: str, start: int | None = None, end: int | None = None) -> dict:
+    """Flat damage-instance table for the frame viewer (optionally frame-windowed)."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return report.build_instances(Path(name).stem, start=start, end=end)
+
+
+@app.get("/api/videos/{name}/frame/{frame_no}")
+def get_frame(name: str, frame_no: int, w: int = 1280) -> Response:
+    """Serve a single video frame by frame index as JPEG (for the frame viewer)."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    if frame_no < 0:
+        raise HTTPException(status_code=400, detail="frame_no must be >= 0")
+    w = max(160, min(w, 1920))
+    video_path = videos_meta.VIDEOS_DIR / name
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise HTTPException(status_code=500, detail="could not open video")
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        target = min(frame_no, total - 1) if total > 0 else frame_no
+        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, target))
+        ok, frame = cap.read()
+        if not ok:
+            raise HTTPException(status_code=404, detail="could not read frame")
+        h, fw = frame.shape[:2]
+        if fw > w:
+            frame = cv2.resize(frame, (w, int(h * w / fw)), interpolation=cv2.INTER_AREA)
+        _, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        return Response(content=buf.tobytes(), media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})
+    finally:
+        cap.release()
+
+
 @app.get("/api/videos/{name}/build")
 def get_build(name: str) -> dict:
     if videos_meta.get_video(name) is None:

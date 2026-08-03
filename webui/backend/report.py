@@ -457,6 +457,47 @@ def _build_player(raw: str, name: str, sub: pd.DataFrame) -> dict:
     }
 
 
+def build_instances(stem: str, start: int | None = None,
+                    end: int | None = None) -> dict:
+    """Flat list of damage instances for the frame viewer, optionally windowed.
+
+    Each row carries the video frame index (seekable via the /frame endpoint),
+    plus the display-friendly fields the table shows. Sources are spell-name
+    mapped and players run through the display map, same as build_report.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB",
+                    "rows": []}
+        df = db.load_damage(conn, vid, start, end)
+    finally:
+        conn.close()
+
+    if df.empty:
+        return {"ready": True, "rows": [], "count": 0}
+
+    df = _apply_spell_names(df, _load_spell_name_map())
+    disp = _player_display_map(stem)
+
+    rows = []
+    for _, r in df.iterrows():
+        src = r["source"]
+        rows.append({
+            "frame": int(r["frame"]),
+            "game_time": None if pd.isna(r["game_time"]) else str(r["game_time"]),
+            "player": disp.get(r["player"], r["player"]),
+            "creature": None if pd.isna(r["creature"]) else str(r["creature"]),
+            "source": "" if _is_unknown(src) else str(src),
+            "amount": int(r["amount"]),
+            "damage_id": None if pd.isna(r["damage_id"]) else int(r["damage_id"]),
+            "kill": bool(_as_bool(pd.Series([r["kill"]])).iloc[0]),
+            "mods": _mods(r),
+        })
+    return {"ready": True, "rows": rows, "count": len(rows)}
+
+
 def build_report(stem: str, start: int | None = None,
                  end: int | None = None) -> dict:
     """Return the full report dict for one video, optionally frame-windowed."""
