@@ -17,6 +17,8 @@
   // Weapon Proficiency window auto-detected from the video (extract_proficiency.py)
   let detection: ProficiencyDetection | null = null
   let autoApplied = false   // true when we pre-filled an empty build from detection
+  let detecting = false     // true while the extract_proficiency task is running
+  let detectError = ''
 
   // tierIdx → perkIdx within that tier; at most one selection per column
   let selection: Record<number, number> = {}
@@ -46,6 +48,36 @@
       loading = false
     }
   })
+
+  // Run extract_proficiency.py on the video, poll until it finishes, then
+  // reload the detection. Auto-fills an untouched build the same way onMount does.
+  async function detectFromVideo() {
+    if (!name || detecting) return
+    detecting = true
+    detectError = ''
+    try {
+      const { task_id } = await api.runStep(name, 'proficiency')
+      let status = 'running'
+      while (status === 'running') {
+        await new Promise(r => setTimeout(r, 1000))
+        status = (await api.task(task_id)).status
+      }
+      try { detection = await api.proficiency(name) } catch { detection = null }
+      if (status !== 'done') {
+        detectError = 'Detection task failed — check the task log.'
+      } else if (!detection?.detected) {
+        detectError = 'No Weapon Proficiency window found in the first 60s.'
+      } else if (detection.weapon && !selected) {
+        await applyDetection()
+        autoApplied = true
+      }
+    } catch (e) {
+      console.error('Proficiency detection failed', e)
+      detectError = e instanceof Error ? e.message : String(e)
+    } finally {
+      detecting = false
+    }
+  }
 
   // Fill weapon + perks from the video detection and persist to the build.
   async function applyDetection() {
@@ -191,7 +223,23 @@
       {:else}
         <button class="wp-detected-apply" on:click={applyDetection} disabled={locked}>Apply</button>
       {/if}
+      {#if name}
+        <button class="wp-redetect" on:click={detectFromVideo} disabled={detecting}
+                title="Re-scan the video for the Weapon Proficiency window">
+          {detecting ? 'Detecting…' : '↻ Re-detect'}
+        </button>
+      {/if}
     </div>
+  {:else if name && !loading}
+    <div class="wp-detect-row">
+      <button class="wp-detect-btn" on:click={detectFromVideo} disabled={detecting}>
+        {detecting ? 'Detecting…' : '🎯 Detect from video'}
+      </button>
+      <span class="wp-detect-hint">Scan the first 60s for the Weapon Proficiency window.</span>
+    </div>
+  {/if}
+  {#if detectError}
+    <div class="wp-detect-error">{detectError}</div>
   {/if}
 
   <!-- Search + lock bar -->
@@ -314,6 +362,35 @@
   }
   .wp-detected-apply:hover:not(:disabled) { opacity: 0.88; }
   .wp-detected-apply:disabled { opacity: 0.5; cursor: default; }
+
+  /* Re-detect button inside the banner */
+  .wp-redetect {
+    background: none; border: 1px solid var(--border2); border-radius: 4px;
+    color: var(--text2); font-size: 0.74rem; font-weight: 600;
+    padding: 0.2rem 0.55rem; cursor: pointer; white-space: nowrap;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .wp-redetect:hover:not(:disabled) { border-color: var(--text3); color: var(--text); }
+  .wp-redetect:disabled { opacity: 0.5; cursor: default; }
+
+  /* Detect-from-video prompt shown when nothing is detected yet */
+  .wp-detect-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  .wp-detect-btn {
+    background: var(--surface2); border: 1px solid var(--border2); border-radius: 5px;
+    color: var(--text); font-size: 0.8rem; font-weight: 600;
+    padding: 0.3rem 0.7rem; cursor: pointer; white-space: nowrap;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .wp-detect-btn:hover:not(:disabled) { border-color: var(--blue); }
+  .wp-detect-btn:disabled { opacity: 0.6; cursor: default; }
+  .wp-detect-hint { font-size: 0.76rem; color: var(--text3); }
+
+  .wp-detect-error {
+    font-size: 0.76rem; color: var(--red, #e05555);
+    background: color-mix(in srgb, var(--red, #e05555) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--red, #e05555) 40%, transparent);
+    border-radius: 5px; padding: 0.3rem 0.55rem;
+  }
 
   /* ── Search + lock bar ──────────────────────────────────────────────────── */
   .wp-root   { display: flex; flex-direction: column; gap: 0.75rem; }
