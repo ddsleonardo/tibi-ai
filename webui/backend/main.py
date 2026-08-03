@@ -318,13 +318,16 @@ def get_instances(name: str, start: int | None = None, end: int | None = None) -
 
 
 @app.get("/api/videos/{name}/frame/{frame_no}")
-def get_frame(name: str, frame_no: int, w: int = 1280) -> Response:
-    """Serve a single video frame by frame index as JPEG (for the frame viewer)."""
+def get_frame(name: str, frame_no: int, w: int = 0) -> Response:
+    """Serve a single video frame by frame index as JPEG (for the frame viewer).
+
+    ``w`` is the target width; omit it (or pass <= 0) to serve the frame at its
+    original resolution. Any positive width only ever downscales, never upscales.
+    """
     if videos_meta.get_video(name) is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
     if frame_no < 0:
         raise HTTPException(status_code=400, detail="frame_no must be >= 0")
-    w = max(160, min(w, 1920))
     video_path = videos_meta.VIDEOS_DIR / name
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -337,9 +340,11 @@ def get_frame(name: str, frame_no: int, w: int = 1280) -> Response:
         if not ok:
             raise HTTPException(status_code=404, detail="could not read frame")
         h, fw = frame.shape[:2]
-        if fw > w:
-            frame = cv2.resize(frame, (w, int(h * w / fw)), interpolation=cv2.INTER_AREA)
-        _, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        if w > 0:
+            tw = min(max(w, 160), 4096)
+            if fw > tw:
+                frame = cv2.resize(frame, (tw, int(h * tw / fw)), interpolation=cv2.INTER_AREA)
+        _, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
         return Response(content=buf.tobytes(), media_type="image/jpeg",
                         headers={"Cache-Control": "public, max-age=86400"})
     finally:
