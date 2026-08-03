@@ -481,19 +481,43 @@ def build_instances(stem: str, start: int | None = None,
     df = _apply_spell_names(df, _load_spell_name_map())
     disp = _player_display_map(stem)
 
+    # Vectorised assembly — iterrows()/per-row Series here cost ~350ms on a
+    # 6k-row hunt; zipping plain Python lists is an order of magnitude faster.
+    def _col_str(name):
+        return [None if v is None or (isinstance(v, float) and pd.isna(v)) else str(v)
+                for v in df[name].where(df[name].notna(), None).tolist()]
+
+    def _col_int(name):
+        return [None if pd.isna(v) else int(v) for v in df[name].tolist()]
+
+    def _bool_col(name):
+        return _as_bool(df[name]).tolist() if name in df.columns else [False] * len(df)
+
+    frames    = [int(v) for v in df["frame"].tolist()]
+    game_time = _col_str("game_time")
+    players   = [disp.get(p, p) for p in df["player"].tolist()]
+    creatures = _col_str("creature")
+    sources   = ["" if _is_unknown(s) else str(s) for s in df["source"].tolist()]
+    amounts   = [int(v) for v in df["amount"].tolist()]
+    dmg_ids   = _col_int("damage_id")
+    kills     = _bool_col("kill")
+    crit, bounty, prey, exposed = (
+        _bool_col("critical"), _bool_col("is_bounty"),
+        _bool_col("is_prey"), _bool_col("is_exposed"),
+    )
+
     rows = []
-    for _, r in df.iterrows():
-        src = r["source"]
+    for i in range(len(df)):
+        mparts = []
+        if crit[i]:    mparts.append("crit")
+        if bounty[i]:  mparts.append("bounty")
+        if prey[i]:    mparts.append("prey")
+        if exposed[i]: mparts.append("exposed")
         rows.append({
-            "frame": int(r["frame"]),
-            "game_time": None if pd.isna(r["game_time"]) else str(r["game_time"]),
-            "player": disp.get(r["player"], r["player"]),
-            "creature": None if pd.isna(r["creature"]) else str(r["creature"]),
-            "source": "" if _is_unknown(src) else str(src),
-            "amount": int(r["amount"]),
-            "damage_id": None if pd.isna(r["damage_id"]) else int(r["damage_id"]),
-            "kill": bool(_as_bool(pd.Series([r["kill"]])).iloc[0]),
-            "mods": _mods(r),
+            "frame": frames[i], "game_time": game_time[i], "player": players[i],
+            "creature": creatures[i], "source": sources[i], "amount": amounts[i],
+            "damage_id": dmg_ids[i], "kill": kills[i],
+            "mods": ", ".join(mparts) or "—",
         })
     return {"ready": True, "rows": rows, "count": len(rows)}
 
