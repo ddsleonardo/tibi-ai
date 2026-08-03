@@ -223,19 +223,6 @@
       {:else}
         <button class="wp-detected-apply" on:click={applyDetection} disabled={locked}>Apply</button>
       {/if}
-      {#if name}
-        <button class="wp-redetect" on:click={detectFromVideo} disabled={detecting}
-                title="Re-scan the video for the Weapon Proficiency window">
-          {detecting ? 'Detecting…' : '↻ Re-detect'}
-        </button>
-      {/if}
-    </div>
-  {:else if name && !loading}
-    <div class="wp-detect-row">
-      <button class="wp-detect-btn" on:click={detectFromVideo} disabled={detecting}>
-        {detecting ? 'Detecting…' : '🎯 Detect from video'}
-      </button>
-      <span class="wp-detect-hint">Scan the first 60s for the Weapon Proficiency window.</span>
     </div>
   {/if}
   {#if detectError}
@@ -278,6 +265,16 @@
         title={locked ? 'Click to unlock and allow changes' : 'Click to lock and prevent misclicks'}
       >
         {locked ? 'Locked' : 'Lock'}
+      </button>
+    {/if}
+    {#if name}
+      <button
+        class="wp-detect-btn"
+        on:click={detectFromVideo}
+        disabled={detecting}
+        title="Scan the first 60s of the video for the Weapon Proficiency window"
+      >
+        {detecting ? 'Detecting…' : detection?.detected ? '↻ Re-detect' : '🎯 Detect'}
       </button>
     {/if}
   </div>
@@ -363,27 +360,16 @@
   .wp-detected-apply:hover:not(:disabled) { opacity: 0.88; }
   .wp-detected-apply:disabled { opacity: 0.5; cursor: default; }
 
-  /* Re-detect button inside the banner */
-  .wp-redetect {
-    background: none; border: 1px solid var(--border2); border-radius: 4px;
-    color: var(--text2); font-size: 0.74rem; font-weight: 600;
-    padding: 0.2rem 0.55rem; cursor: pointer; white-space: nowrap;
-    transition: border-color 0.15s, color 0.15s;
-  }
-  .wp-redetect:hover:not(:disabled) { border-color: var(--text3); color: var(--text); }
-  .wp-redetect:disabled { opacity: 0.5; cursor: default; }
-
-  /* Detect-from-video prompt shown when nothing is detected yet */
-  .wp-detect-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  /* Detect / Re-detect button — pushed to the right edge of the header */
   .wp-detect-btn {
+    margin-left: auto;
     background: var(--surface2); border: 1px solid var(--border2); border-radius: 5px;
-    color: var(--text); font-size: 0.8rem; font-weight: 600;
-    padding: 0.3rem 0.7rem; cursor: pointer; white-space: nowrap;
+    color: var(--text); font-size: 0.78rem; font-weight: 600;
+    padding: 0.22rem 0.65rem; cursor: pointer; white-space: nowrap;
     transition: border-color 0.15s, background 0.15s;
   }
   .wp-detect-btn:hover:not(:disabled) { border-color: var(--blue); }
   .wp-detect-btn:disabled { opacity: 0.6; cursor: default; }
-  .wp-detect-hint { font-size: 0.76rem; color: var(--text3); }
 
   .wp-detect-error {
     font-size: 0.76rem; color: var(--red, #e05555);
