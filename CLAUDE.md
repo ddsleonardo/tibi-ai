@@ -8,6 +8,7 @@ A video analysis pipeline for Tibia gameplay footage. Extracts and analyses the 
 
 **Pipeline (4 steps):**
 1. `calibrate.py` — one-time: select the Server Log screen region → `calibration.json`
+   - `extract_proficiency.py` — *(optional, standalone)* scan the first ~60s of a video for the Weapon Proficiency window, read the weapon + selected perks → `output/<video>/proficiency.json`. Runs directly on raw frames (own detector, no log dependency); also invoked on demand by the web UI to pre-fill the Build section.
 2. `extract_log.py` — scan video for log changes, OCR each change → `output/<video>/log.json`
 3. `postprocess.py` — classify log lines against message templates, resolve entity names → `clean_log.json`
 4. `analyse.py` — build damage table, detect skips → `damage.csv`, `skips.json`
@@ -21,6 +22,8 @@ A video analysis pipeline for Tibia gameplay footage. Extracts and analyses the 
 | `extract_log.py` | Two-phase: sequential scan (Phase 1) → parallel OCR with ProcessPoolExecutor (Phase 2). |
 | `postprocess.py` | Classifies entries, resolves player vs creature via TibiaWiki API, interactive prompt for unknowns. |
 | `analyse.py` | Builds damage DataFrame (pandas), groups by attack_id (same frame = area spell), detects message skips. |
+| `extract_proficiency.py` | Standalone CLI: detect the Weapon Proficiency window in a video, read weapon + perks → `proficiency.json`. |
+| `lib/proficiency.py` | Core proficiency detection: window matching (`detect_window`), field reading (`read_proficiency`), layout/skeleton/OCR asset loading. |
 | `calibration.json` | Screen region coordinates for the Server Log area. |
 | `font_template/` | Glyph images + `glyphs.json` metadata + `bg_template.png` background for subtraction. |
 
