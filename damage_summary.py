@@ -32,6 +32,13 @@ DAMAGE_RUNES = {
     "sudden death",
 }
 
+# Reflection is a passive counter-hit, not a cast: it never gets rune/spell
+# attribution, and it is exempt from the min_damage cut (individual procs are
+# small — median ~32 — so the cut would erase the whole mechanic).
+REFLECT_BONUS = "damage reflection"
+REFLECT_SOURCE = "damage reflection"
+REFLECT_ELEMENT = "physical"  # reflection dealt to creatures is always physical
+
 RUNE_ATTRIBUTION_FRAMES  = 12  # max frames between item_use and damage
 SPELL_ATTRIBUTION_FRAMES = 0   # spells and their damage appear on the same frame
 
@@ -97,9 +104,17 @@ def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.
                 pending_rune = None
             rune_attributed_frame = None
 
-        # Rune attribution
+        bonus   = e.get("bonus") or ""
+        bonus_l = bonus.lower()
+        is_reflect = REFLECT_BONUS in bonus_l
+
+        # Source: reflection is self-identifying and wins over any nearby rune;
+        # everything else falls through to rune attribution here and spell
+        # attribution later.
         source: str | None = None
-        if player == "you" and pending_rune is not None:
+        if is_reflect:
+            source = REFLECT_SOURCE
+        elif player == "you" and pending_rune is not None:
             if 0 <= frame - pending_frame <= RUNE_ATTRIBUTION_FRAMES:
                 source                = pending_rune
                 rune_attributed_frame = frame
@@ -111,8 +126,6 @@ def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.
             damage_id += 1
             prev_frame = frame
 
-        bonus   = e.get("bonus") or ""
-        bonus_l = bonus.lower()
         charms  = _CHARM_RE.findall(bonus)
 
         # Collect on-hit recovery from immediately following entries (same frame).
@@ -150,7 +163,10 @@ def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.
         })
 
     df = pd.DataFrame(rows)
-    df = df[df["amount"] > min_damage].reset_index(drop=True)
+    if df.empty:
+        return df
+    keep = (df["amount"] > min_damage) | (df["source"] == REFLECT_SOURCE)
+    df = df[keep].reset_index(drop=True)
     return df
 
 
@@ -229,14 +245,14 @@ def _normalise_spell_sources(df: pd.DataFrame, spell_list: list[dict]) -> pd.Dat
     """Fuzzy-match OCR'd spell words to canonical spell words from spells.json.
 
     Exact matches pass through unchanged. Unrecognised spell words are matched
-    against all known spell words (SequenceMatcher threshold 0.75). Rune sources
-    are left untouched.
+    against all known spell words (SequenceMatcher threshold 0.75). Rune and
+    reflection sources are left untouched.
     """
     spell_words = {s["words"] for s in spell_list if s.get("words")}
     cache: dict[str, str] = {}
 
     def _normalise(source: str) -> str:
-        if source in DAMAGE_RUNES or source in spell_words:
+        if source in DAMAGE_RUNES or source in spell_words or source == REFLECT_SOURCE:
             return source
         if source in cache:
             return cache[source]
@@ -490,6 +506,16 @@ def _effective_crit_damage(source: str | None, element: str | None, mods: dict) 
     return base + total_bonus
 
 
+def _element_map(spell_list: list[dict]) -> dict[str, str]:
+    """source → element, over runes, spells and reflection."""
+    elem_map: dict[str, str] = dict(RUNE_ELEMENT)
+    elem_map[REFLECT_SOURCE] = REFLECT_ELEMENT
+    for s in spell_list:
+        if s.get("words") and s.get("element"):
+            elem_map[s["words"]] = s["element"].lower()
+    return elem_map
+
+
 def _add_true_damage(
     df: pd.DataFrame,
     resistances: dict[str, dict[str, float]],
@@ -501,11 +527,7 @@ def _add_true_damage(
     true_damage = amount / (eff_resistance * crit_mult * prey_mult * bounty_mult)
     Rows without a known source element or creature resistance are left as NaN.
     """
-    # Build source → element map from runes and spells
-    elem_map: dict[str, str] = {rune: elem for rune, elem in RUNE_ELEMENT.items()}
-    for s in spell_list:
-        if s.get("words") and s.get("element"):
-            elem_map[s["words"]] = s["element"].lower()
+    elem_map = _element_map(spell_list)
 
     prey_mult    = mods.get("prey_damage", 1.25)
     bounty_mult  = mods.get("bounty_talisman")
@@ -557,10 +579,7 @@ def _add_elem_corrected_damage(
     preserving crit / prey / bounty / expose variance. NaN for kill hits, charm
     proc rows, and any row where element or resistance can't be resolved.
     """
-    elem_map: dict[str, str] = {rune: elem for rune, elem in RUNE_ELEMENT.items()}
-    for s in spell_list:
-        if s.get("words") and s.get("element"):
-            elem_map[s["words"]] = s["element"].lower()
+    elem_map = _element_map(spell_list)
 
     warned: set[str] = set()
     corrected: list[float] = []
