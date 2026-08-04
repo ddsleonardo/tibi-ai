@@ -241,6 +241,7 @@ def scan_video_for_bg(
     regions: dict,
     from_seconds: float = 0,
     to_seconds: float = 30,
+    extend_seconds: float = 0,
 ) -> dict[str, tuple]:
     """Scan [from_seconds, to_seconds] for the emptiest frame per region.
 
@@ -248,13 +249,21 @@ def scan_video_for_bg(
     count, so the cursor-free empty frame beats one where the cursor happens
     to be visible.
 
+    When ``extend_seconds`` > 0 and the base window did not yield a perfectly
+    empty frame (0 bright pixels) for every region, the scan continues past
+    ``to_seconds`` for up to ``extend_seconds`` more seconds (capped at the end
+    of the video), stopping early as soon as a fully empty frame is found for
+    all regions. This is useful when the first stretch of a video is never quiet
+    enough to isolate a clean background.
+
     Returns {region_name: (crop_bgr, frame_num, timestamp, pixel_count)}.
     """
     cap          = cv2.VideoCapture(video_path)
     fps          = cap.get(cv2.CAP_PROP_FPS)
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     start_frame  = int(from_seconds * fps)
-    end_frame    = min(int(to_seconds * fps), total_frames)
+    base_end     = min(int(to_seconds * fps), total_frames)
+    end_frame    = min(int((to_seconds + max(0, extend_seconds)) * fps), total_frames)
 
     best:        dict[str, tuple] = {}
     best_scores: dict[str, float] = {name: float("inf") for name in regions}
@@ -262,6 +271,11 @@ def scan_video_for_bg(
     cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
     frame_num = start_frame
     while frame_num < end_frame:
+        # Once the base window is covered, stop the moment every region has a
+        # perfectly empty frame — nothing in the extension can improve on that.
+        if frame_num >= base_end and all(s <= 0 for s in best_scores.values()):
+            break
+
         ret, frame = cap.read()
         if not ret:
             break
@@ -520,7 +534,9 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path, open_bro
 
 # ── Post-calibration processing ────────────────────────────────────────────────
 
-def post_calibration(video_path: str, cal_path: Path, bg_from: float, bg_to: float) -> None:
+def post_calibration(
+    video_path: str, cal_path: Path, bg_from: float, bg_to: float, bg_extend: float = 0
+) -> None:
     """After regions are confirmed in the browser, do the full post-processing:
       1. Seek to the video midpoint, find exact line positions, tighten regions.
       2. Save linemap visualisations.
@@ -553,8 +569,11 @@ def post_calibration(video_path: str, cal_path: Path, bg_from: float, bg_to: flo
     save_linemap_vis(cal_dir, cal, mid_frame, line_ys)
 
     # ── Step 3: background scan ────────────────────────────────────────────────
-    print(f"\nScanning {bg_from:.0f}s–{bg_to:.0f}s for background frames ...")
-    bg_results = scan_video_for_bg(video_path, cal, bg_from, bg_to)
+    span = f"{bg_from:.0f}s–{bg_to:.0f}s"
+    if bg_extend > 0:
+        span += f" (extend up to +{bg_extend:.0f}s if not empty)"
+    print(f"\nScanning {span} for background frames ...")
+    bg_results = scan_video_for_bg(video_path, cal, bg_from, bg_to, bg_extend)
     for name, (crop, frame_num, ts, score) in bg_results.items():
         out_path = cal_dir / f"bg_{name}.png"
         cv2.imwrite(str(out_path), crop)
@@ -580,6 +599,10 @@ def main():
                         help="Start of scan interval for background search (default: 0)")
     parser.add_argument("--bg-to", type=float, default=30, metavar="SECONDS",
                         help="End of scan interval for background search (default: 30s)")
+    parser.add_argument("--bg-extend", type=float, default=0, metavar="SECONDS",
+                        help="If the base scan window yields no perfectly empty frame, keep "
+                             "scanning up to this many extra seconds past --bg-to, stopping early "
+                             "once a fully empty frame is found (default: 0, disabled).")
     parser.add_argument("--bg-at", type=float, metavar="SECONDS",
                         help="Extract background from this exact timestamp (seconds) instead of "
                              "auto-scanning. Use --region to limit to one region. "
@@ -599,7 +622,7 @@ def main():
             print(f"Error: {cal_path} not found. Confirm regions first.")
             sys.exit(1)
         print("Running post-calibration (line-tighten + bg scan) ...")
-        post_calibration(args.video, cal_path, args.bg_from, args.bg_to)
+        post_calibration(args.video, cal_path, args.bg_from, args.bg_to, args.bg_extend)
         print("Done.")
         return
 
@@ -632,8 +655,11 @@ def main():
             print(f"Error: {cal_path} not found. Run calibration first.")
             return
         cal = json.loads(cal_path.read_text())
-        print(f"Scanning {args.bg_from:.0f}s–{args.bg_to:.0f}s for background frames ...")
-        bg_results = scan_video_for_bg(args.video, cal, args.bg_from, args.bg_to)
+        span = f"{args.bg_from:.0f}s–{args.bg_to:.0f}s"
+        if args.bg_extend > 0:
+            span += f" (extend up to +{args.bg_extend:.0f}s if not empty)"
+        print(f"Scanning {span} for background frames ...")
+        bg_results = scan_video_for_bg(args.video, cal, args.bg_from, args.bg_to, args.bg_extend)
         for name, (crop, frame_num, ts, score) in bg_results.items():
             out_path = cal_dir / f"bg_{name}.png"
             cv2.imwrite(str(out_path), crop)
@@ -662,7 +688,7 @@ def main():
         }
 
     run_browser_ui(frame, regions, cal_path, open_browser=not args.no_browser)
-    post_calibration(args.video, cal_path, args.bg_from, args.bg_to)
+    post_calibration(args.video, cal_path, args.bg_from, args.bg_to, args.bg_extend)
     print("\nDone. You can now run frame_harvesting.py.")
 
 
