@@ -43,9 +43,15 @@ BG_DIFF_THRESHOLD: int = 30
 # Binarization: pixels above this → 255 (on), below → 0 (off)
 BINARIZE_THRESHOLD: int = 128
 
-# Cheap pre-filter: mean raw-gray pixel diff at 1/4 scale below this → skip process_frame.
-# Static H.264 frames produce ~0.5–2.0 from compression noise; real scroll events produce 5–20+.
-CHEAP_THRESHOLD: float = 2.0
+# Cheap pre-filter: count raw-gray pixels at 1/4 scale that moved by more than
+# CHEAP_PIXEL_DELTA; fewer than CHEAP_MIN_PIXELS of them → skip process_frame.
+# Text appearing flips pixels by 100+ grey levels, so a single new line scores
+# ~100 regardless of region size or how full the region is; H.264 noise on a
+# static frame scores 0. A mean-over-the-region test cannot separate the two:
+# its score scales with how much of the region is already occupied, so new lines
+# in a mostly-empty region fall under any threshold that survives a busy one.
+CHEAP_PIXEL_DELTA: int = 24
+CHEAP_MIN_PIXELS: int = 20
 CHEAP_SCALE: int = 4  # downscale factor for the cheap pre-filter
 
 # Diff: bottom-line score at or above this → frame has changed
@@ -394,7 +400,8 @@ def harvest_video(
                 interpolation=cv2.INTER_AREA,
             )
             if prev_small[name] is not None:
-                if np.mean(cv2.absdiff(gray_small, prev_small[name])) < CHEAP_THRESHOLD:
+                moved = cv2.absdiff(gray_small, prev_small[name]) > CHEAP_PIXEL_DELTA
+                if int(np.count_nonzero(moved)) < CHEAP_MIN_PIXELS:
                     prev_small[name] = gray_small
                     continue
             prev_small[name] = gray_small
