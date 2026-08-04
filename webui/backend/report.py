@@ -30,6 +30,11 @@ DAMAGE_RUNES = {
     "thunderstorm", "sudden death",
 }
 
+# A player earns their own analysis tab once they land at least this many damage
+# instances per minute of footage. Anything below is OCR noise or a passer-by who
+# got one hit in — not a participant worth a tab.
+MIN_INSTANCES_PER_MINUTE = 1.0
+
 
 # ---------------------------------------------------------------------------
 # Reference-data maps (spell names, player display)
@@ -153,6 +158,39 @@ def build_instances(stem: str, start: int | None = None,
     return {"ready": True, "rows": rows, "count": len(rows)}
 
 
+def _build_players(df: pd.DataFrame, disp: dict[str, str],
+                   duration_s: int | None) -> list[dict]:
+    """Per-player roster with the relevance verdict, busiest first.
+
+    ``relevant`` drives whether the frontend gives the player their own tab. With
+    no usable duration we can't compute a rate, so everyone who dealt damage
+    counts as relevant rather than silently dropping the whole roster.
+    """
+    if "player" not in df.columns:
+        return []
+    known = df[df["player"].notna()]
+    if known.empty:
+        return []
+
+    minutes = (duration_s / 60.0) if duration_s and duration_s > 0 else None
+    kills = _as_bool(known["kill"]) if "kill" in known.columns else None
+
+    players = []
+    for name, grp in known.groupby("player", sort=False):
+        instances = int(len(grp))
+        per_min = (instances / minutes) if minutes else None
+        players.append({
+            "name": disp.get(name, name),
+            "instances": instances,
+            "damage": int(grp["amount"].sum()),
+            "kills": int(kills.loc[grp.index].sum()) if kills is not None else 0,
+            "per_min": round(per_min, 2) if per_min is not None else None,
+            "relevant": per_min is None or per_min >= MIN_INSTANCES_PER_MINUTE,
+        })
+    players.sort(key=lambda p: p["instances"], reverse=True)
+    return players
+
+
 def build_report(stem: str) -> dict:
     """Header meta for one video: time span, frame range, player count."""
     conn = db.connect()
@@ -168,6 +206,8 @@ def build_report(stem: str) -> dict:
         return {"ready": False, "reason": "no damage rows for this video"}
 
     meta = db._time_meta(df)
+    duration_s = meta.get("duration_s")
+    players = _build_players(df, _player_display_map(stem), duration_s)
     return {
         "ready": True,
         "meta": {
@@ -175,9 +215,11 @@ def build_report(stem: str) -> dict:
             "title": f"Hunt Analysis — {stem}",
             "t_start": meta.get("t_start", "?"),
             "t_end": meta.get("t_end", "?"),
-            "duration_s": meta.get("duration_s"),
+            "duration_s": duration_s,
             "fmin": int(df["frame"].min()),
             "fmax": int(df["frame"].max()),
             "n_players": int(df["player"].dropna().nunique()),
+            "players": players,
+            "min_instances_per_minute": MIN_INSTANCES_PER_MINUTE,
         },
     }
