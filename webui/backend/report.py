@@ -7,8 +7,8 @@ JSON-serialisable dicts for the Svelte frontend.
 Scope note: the aggregation layer (tiles, timeline, attribution, crit/charm
 rates, distributions, loot) was stripped out — the analysis is being rebuilt
 from scratch. What exists so far: `build_instances` for the damage-instance
-table, `build_report` for the hunt's header meta, and `build_spell_usage` —
-the first chart of the rebuilt per-player analysis.
+table, `build_report` for the hunt's header meta, and — for the rebuilt
+per-player analysis — `build_spell_usage` and `build_charm_usage`.
 The old aggregation code lives in git history (see commit 7f47582's parent).
 """
 
@@ -39,6 +39,27 @@ REFLECT_SOURCE = "damage reflection"
 # instances per minute of footage. Anything below is OCR noise or a passer-by who
 # got one hit in — not a participant worth a tab.
 MIN_INSTANCES_PER_MINUTE = 1.0
+
+# Charms come in two flavours and the log tags them the same way, so the split
+# has to be hard-coded. A crit charm modifies the hit it is tagged on: the row is
+# ordinary damage that happened to be amplified. Every other charm the log tags
+# is a "proc" charm — the row *is* the extra damage instance the charm generated,
+# on top of (and just before) the real hit.
+CRIT_CHARMS = {"low blow charm", "savage blow charm"}
+
+# Trigger chance per charm tier (%), from the TibiaWiki charm list
+# (https://tibiawiki.dev/api/charms?expand=true), shown as a reference on the
+# rate chart. Savage Blow is absent on purpose: it has no roll of its own, it
+# amplifies crit damage, so the log tags *every* crit on its creature and the
+# rate we measure there is the character's crit rate, not a charm proc rate.
+CHARM_TIERS = {
+    "low blow charm":     [4.0, 8.0, 9.0],
+    "carnage charm":      [10.0, 20.0, 22.0],
+    **{f"{c} charm": [5.0, 10.0, 11.0] for c in (
+        "zap", "freeze", "enflame", "poison", "curse", "wound",
+        "divine wrath", "overpower", "overflux",
+    )},
+}
 
 
 # ---------------------------------------------------------------------------
@@ -249,6 +270,115 @@ def build_spell_usage(stem: str, player: str | None = None) -> dict:
             "casts": int(len(ev)),
             "hits": int(ev["hits"].sum()),
             "damage": int(ev["damage"].sum()),
+        },
+    }
+
+
+def _split_charms(v) -> list[str]:
+    """The DB stores the charm tags of one hit comma-joined; normalise to a list."""
+    if not isinstance(v, str):
+        return []
+    return [c.strip().lower() for c in v.split(",") if c.strip()]
+
+
+def _charm_label(charm: str) -> str:
+    return charm[: -len(" charm")].title() if charm.endswith(" charm") else charm.title()
+
+
+def build_charm_usage(stem: str, player: str | None = None) -> dict:
+    """Charm triggers and trigger rate for one player, one row per charm.
+
+    Counting a trigger depends on the flavour (see ``CRIT_CHARMS``):
+
+    * **proc charms** roll once per creature hit, so every tagged row is one
+      trigger — a spell that struck three of the charmed creature can produce
+      anywhere from zero to three.
+    * **crit charms** roll once per attack and then apply to every creature of
+      that type the attack landed on, so the tagged rows of one ``damage_id``
+      are a *single* trigger. These count over damage_ids.
+
+    The rate is triggers over the rolls that could have produced them:
+
+    * proc charms: real (non-proc) hits this player landed on the charmed
+      creature, **plus** proc rows that killed it. A charm lands before the hit
+      that spawned it, so a proc kill swallows the real hit's log line — without
+      adding those back the denominator is short by exactly the luckiest rolls.
+    * crit charms: damage_ids in which this player landed a real hit on the
+      charmed creature.
+
+    Known biases, both of which stretch the denominator and so read low: hits at
+    or under ``damage_summary.MIN_DAMAGE`` never reach the DB, and a *teammate's*
+    proc kill swallows our real hit the same way our own does but is invisible
+    from this player's rows.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB"}
+        df = db.load_damage(conn, vid)
+    finally:
+        conn.close()
+
+    empty = {"ready": True, "player": player, "rows": [],
+             "totals": {"triggers": 0, "damage": 0}}
+    if df.empty or "charms" not in df.columns:
+        return empty
+
+    disp = _player_display_map(stem)
+    df = df.copy()
+    df["player"] = [disp.get(p, p) for p in df["player"].tolist()]
+    if player:
+        df = df[df["player"] == player]
+    if df.empty:
+        return empty
+
+    tags = df["charms"].map(_split_charms)
+    # A row is proc damage if any charm on it is a proc charm; crit-charm rows
+    # stay "real" hits, because that is exactly what they are.
+    is_proc = tags.map(lambda cs: any(c not in CRIT_CHARMS for c in cs))
+    kills = _as_bool(df["kill"]) if "kill" in df.columns else pd.Series(False, index=df.index)
+
+    real = df[~is_proc]
+    proc_kills = df[is_proc & kills]
+
+    rows = []
+    for charm in sorted({c for cs in tags for c in cs}):
+        tagged = df[tags.map(lambda cs, c=charm: c in cs)]
+        creatures = sorted(tagged["creature"].dropna().unique().tolist())
+        on_creature = real["creature"].isin(creatures)
+        crit_kind = charm in CRIT_CHARMS
+
+        if crit_kind:
+            triggers = int(tagged["damage_id"].nunique())
+            opportunities = int(real[on_creature]["damage_id"].nunique())
+        else:
+            triggers = int(len(tagged))
+            opportunities = int(on_creature.sum()) + int(
+                proc_kills["creature"].isin(creatures).sum()
+            )
+
+        rows.append({
+            "charm": charm,
+            "label": _charm_label(charm),
+            "kind": "crit" if crit_kind else "proc",
+            "creature": creatures[0] if len(creatures) == 1 else ", ".join(creatures),
+            "triggers": triggers,
+            "hits": int(len(tagged)),
+            "opportunities": opportunities,
+            "rate": (triggers / opportunities) if opportunities else None,
+            "damage": int(tagged["amount"].sum()),
+            "expected": CHARM_TIERS.get(charm),
+        })
+
+    rows.sort(key=lambda r: r["triggers"], reverse=True)
+    return {
+        "ready": True,
+        "player": player,
+        "rows": rows,
+        "totals": {
+            "triggers": sum(r["triggers"] for r in rows),
+            "damage": sum(r["damage"] for r in rows if r["kind"] == "proc"),
         },
     }
 
