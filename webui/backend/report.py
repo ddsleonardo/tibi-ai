@@ -297,17 +297,23 @@ def build_charm_usage(stem: str, player: str | None = None) -> dict:
       that type the attack landed on, so the tagged rows of one ``damage_id``
       are a *single* trigger. These count over damage_ids.
 
-    The rate is triggers over the rolls that could have produced them:
+    The rate is triggers over the rolls that could have produced them — the
+    player's own *attacks* on the charmed creature:
 
-    * proc charms: real (non-proc) hits this player landed on the charmed
-      creature, **plus** proc rows that killed it. A charm lands before the hit
-      that spawned it, so a proc kill swallows the real hit's log line — without
-      adding those back the denominator is short by exactly the luckiest rolls.
-    * crit charms: damage_ids in which this player landed a real hit on the
+    * proc charms: attack hits landed on the charmed creature, **plus** proc rows
+      that killed it. A charm lands before the hit that spawned it, so a proc
+      kill swallows the real hit's log line — without adding those back the
+      denominator is short by exactly the luckiest rolls.
+    * crit charms: damage_ids in which the player landed an attack on the
       charmed creature.
 
-    Known biases, both of which stretch the denominator and so read low: hits at
-    or under ``damage_summary.MIN_DAMAGE`` never reach the DB, and a *teammate's*
+    Damage reflection is not an attack and never rolls a charm — across every
+    hunt in the DB, not one reflection row crits or carries a charm tag. It is
+    also roughly half of a knight's damage rows, so leaving it in the
+    denominator halves their rates and makes tier-2 charms read as tier 1.
+
+    Known bias, which stretches the denominators and so reads low: hits at or
+    under ``damage_summary.MIN_DAMAGE`` never reach the DB, and a *teammate's*
     proc kill swallows our real hit the same way our own does but is invisible
     from this player's rows.
     """
@@ -337,21 +343,24 @@ def build_charm_usage(stem: str, player: str | None = None) -> dict:
     # A row is proc damage if any charm on it is a proc charm; crit-charm rows
     # stay "real" hits, because that is exactly what they are.
     is_proc = tags.map(lambda cs: any(c not in CRIT_CHARMS for c in cs))
+    is_reflect = df["source"].fillna("").str.lower() == REFLECT_SOURCE
     kills = _as_bool(df["kill"]) if "kill" in df.columns else pd.Series(False, index=df.index)
 
-    real = df[~is_proc]
+    # Rolls come from attacks only: proc rows are the charm's own output, and
+    # reflection is a passive counter-hit that rolls nothing.
+    attacks = df[~is_proc & ~is_reflect]
     proc_kills = df[is_proc & kills]
 
     rows = []
     for charm in sorted({c for cs in tags for c in cs}):
         tagged = df[tags.map(lambda cs, c=charm: c in cs)]
         creatures = sorted(tagged["creature"].dropna().unique().tolist())
-        on_creature = real["creature"].isin(creatures)
+        on_creature = attacks["creature"].isin(creatures)
         crit_kind = charm in CRIT_CHARMS
 
         if crit_kind:
             triggers = int(tagged["damage_id"].nunique())
-            opportunities = int(real[on_creature]["damage_id"].nunique())
+            opportunities = int(attacks[on_creature]["damage_id"].nunique())
         else:
             triggers = int(len(tagged))
             opportunities = int(on_creature.sum()) + int(
