@@ -167,15 +167,6 @@
           before the hit that spawned it.
         </p>
       {/if}
-      {#if hasProc || hasCrit}
-        <p class="note">
-          <span class="note-key">Rolls</span>
-          count attacks only. Damage reflection is a passive counter-hit that
-          rolls nothing — it never crits and never carries a charm tag — and it
-          can be half a melee character's damage rows, so counting it would halve
-          every rate here.
-        </p>
-      {/if}
       {#if hasCrit}
         <p class="note">
           <span class="note-key dot-crit">Crit charms</span>
