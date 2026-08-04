@@ -115,6 +115,19 @@ def _has_proc_charm(charm_field) -> bool:
     return any(c.strip().lower() not in _MODIFIER_CHARMS for c in charm_field.split(","))
 
 
+def _filter_targets(df: pd.DataFrame) -> pd.DataFrame:
+    """Rows that count as a 'target hit' for per-cast target counts.
+
+    Unlike `_filter_damage` (clean damage numbers), a kill is still a hit and
+    modifier charms (low/savage blow) are just normal hits, so both are kept.
+    Only separate proc-charm rows (Divine Wrath, Wound, …) are dropped — they
+    are extra damage on a creature the cast already hit and would double-count
+    it. This makes casts × avg-targets reconcile with the attribution counts.
+    """
+    mask = ~df["source"].apply(_is_unknown) & ~df["charms"].apply(_has_proc_charm)
+    return df[mask].copy()
+
+
 def _crit_hits(df: pd.DataFrame) -> pd.DataFrame:
     mask = ~_as_bool(df["kill"]) & ~df["charms"].apply(_has_proc_charm)
     out = df[mask].copy()
@@ -207,7 +220,7 @@ def _dist_per_creature(pdf: pd.DataFrame, col: str = "amount") -> dict | None:
 
 def _dist_per_cast(pdf: pd.DataFrame, mode: str) -> dict | None:
     """mode: 'avg' (mean dmg/cast), 'total' (sum dmg/cast), 'targets' (hits/cast)."""
-    data = _filter_damage(pdf)
+    data = _filter_targets(pdf) if mode == "targets" else _filter_damage(pdf)
     if data.empty:
         return None
     wm = _words_map(data)
@@ -241,7 +254,7 @@ def _dist_per_cast(pdf: pd.DataFrame, mode: str) -> dict | None:
 
 def _dist_targets_avg(pdf: pd.DataFrame) -> dict | None:
     """Bar chart: mean number of targets each spell/rune hits per cast."""
-    data = _filter_damage(pdf)
+    data = _filter_targets(pdf)
     if data.empty:
         return None
     wm = _words_map(data)
