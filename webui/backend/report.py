@@ -274,7 +274,7 @@ def _attribution(df: pd.DataFrame) -> dict:
     items = []
     for src, grp in tmp.groupby("src"):
         t = "unknown" if src == "unknown" else _source_type(src, wm.get(src))
-        items.append({"name": src, "type": t, "count": int(len(grp))})
+        items.append({"name": src, "type": t, "count": int(grp["damage_id"].nunique())})
     items.sort(key=lambda x: -x["count"])
     total = sum(i["count"] for i in items) or 1
     for i in items:
