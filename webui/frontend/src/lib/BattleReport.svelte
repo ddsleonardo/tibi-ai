@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { api, type BattleReportData, type DamageInstance } from './api'
+  import SpellUsageChart from './SpellUsageChart.svelte'
 
   export let name: string
   export let onClose: () => void
@@ -291,7 +292,9 @@
     {/if}
 
     {#if activePlayer}
-      <div class="state">Analysis for {activePlayer.name} goes here.</div>
+      <section class="player-analysis">
+        <SpellUsageChart {name} player={activePlayer.name} />
+      </section>
     {:else}
       <section class="frames-layout">
         <div class="card frames-table-card">
@@ -454,6 +457,9 @@
   }
   .tab.active .tab-count { color: var(--text2); }
   .card h2 { font-size: 0.95rem; margin: 0 0 0.15rem; font-weight: 600; }
+
+  /* ── Per-player analysis ──────────────────────────────────────────────── */
+  .player-analysis { display: flex; flex-direction: column; gap: 1rem; }
 
   /* ── Frame viewer ─────────────────────────────────────────────────────── */
   .frames-layout {

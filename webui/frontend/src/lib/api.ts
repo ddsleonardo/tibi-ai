@@ -168,6 +168,29 @@ export interface DamageInstance {
   mods: string
 }
 
+export interface SpellUsageRow {
+  source: string
+  words: string | null
+  casts: number
+  hits: number
+  damage: number
+}
+
+export interface SpellUsageTotals {
+  casts: number
+  hits: number
+  damage: number
+}
+
+export interface SpellUsageData {
+  ready: boolean
+  reason?: string
+  player: string | null
+  rows: SpellUsageRow[]
+  unknown: SpellUsageTotals
+  totals: SpellUsageTotals
+}
+
 export interface InstancesData {
   ready: boolean
   reason?: string
@@ -198,6 +221,9 @@ export const api = {
     request<BattleReportData>(`/videos/${encodeURIComponent(name)}/report`),
   instances: (name: string) =>
     request<InstancesData>(`/videos/${encodeURIComponent(name)}/instances`),
+  spellUsage: (name: string, player?: string) =>
+    request<SpellUsageData>(`/videos/${encodeURIComponent(name)}/spell-usage`
+      + (player ? `?player=${encodeURIComponent(player)}` : '')),
   frameUrl: (name: string, frame: number, w?: number) =>
     `${base}/videos/${encodeURIComponent(name)}/frame/${frame}${w ? `?w=${w}` : ''}`,
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>
