@@ -322,6 +322,14 @@ def get_instances(name: str, start: int | None = None, end: int | None = None) -
     return report.build_instances(Path(name).stem, start=start, end=end)
 
 
+@app.get("/api/videos/{name}/spell-usage")
+def get_spell_usage(name: str, player: str | None = None) -> dict:
+    """Damage events grouped by source, for the spell-usage chart."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return report.build_spell_usage(Path(name).stem, player=player)
+
+
 @app.get("/api/videos/{name}/frame/{frame_no}")
 def get_frame(name: str, frame_no: int, w: int = 0) -> Response:
     """Serve a single video frame by frame index as JPEG (for the frame viewer).

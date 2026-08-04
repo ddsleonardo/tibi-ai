@@ -6,9 +6,10 @@ JSON-serialisable dicts for the Svelte frontend.
 
 Scope note: the aggregation layer (tiles, timeline, attribution, crit/charm
 rates, distributions, loot) was stripped out — the analysis is being rebuilt
-from scratch. What remains is the frame-navigation data path: `build_instances`
-for the damage-instance table and `build_report` for the hunt's header meta.
-The old aggregation code lives in git history (see commit before this one).
+from scratch. What exists so far: `build_instances` for the damage-instance
+table, `build_report` for the hunt's header meta, and `build_spell_usage` —
+the first chart of the rebuilt per-player analysis.
+The old aggregation code lives in git history (see commit 7f47582's parent).
 """
 
 from __future__ import annotations
@@ -156,6 +157,93 @@ def build_instances(stem: str, start: int | None = None,
             "mods": ", ".join(mparts) or "—",
         })
     return {"ready": True, "rows": rows, "count": len(rows)}
+
+
+def _events(df: pd.DataFrame) -> pd.DataFrame:
+    """Collapse per-hit rows into one row per damage event.
+
+    An event is a ``(player, damage_id)`` pair: damage_id groups hits by frame,
+    so one cast that struck five creatures is five rows sharing an id. Grouping
+    by frame alone would merge two players who happened to hit on the same
+    frame — hence the player in the key. Within an event every hit carries the
+    same source (verified across the ingested hunts), so ``first()`` is the
+    event's source; events with no attributed source come out as NaN.
+
+    Returns columns: source, words (the raw incantation), hits, damage.
+    """
+    known = ~df["source"].map(_is_unknown)
+    keys = ["player", "damage_id"]
+    ev = df.groupby(keys, dropna=False).agg(
+        hits=("amount", "size"), damage=("amount", "sum"),
+    )
+    named = df[known].groupby(keys, dropna=False)
+    ev["source"] = named["source"].first()
+    ev["words"] = named["source_raw"].first()
+    return ev
+
+
+def build_spell_usage(stem: str, player: str | None = None) -> dict:
+    """Damage events grouped by their source, for the spell-usage bar chart.
+
+    ``player`` filters to one player (display name, as returned by build_report).
+    Unattributed events are kept out of ``rows`` and reported separately under
+    ``unknown`` so the chart can note them without plotting a bar for them.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB"}
+        df = db.load_damage(conn, vid)
+    finally:
+        conn.close()
+
+    empty = {"ready": True, "player": player, "rows": [],
+             "unknown": {"casts": 0, "hits": 0, "damage": 0},
+             "totals": {"casts": 0, "hits": 0, "damage": 0}}
+    if df.empty:
+        return empty
+
+    disp = _player_display_map(stem)
+    df = df.copy()
+    df["player"] = [disp.get(p, p) for p in df["player"].tolist()]
+    if player:
+        df = df[df["player"] == player]
+        if df.empty:
+            return empty
+    df["source_raw"] = df["source"]
+    df = _apply_spell_names(df, _load_spell_name_map())
+
+    ev = _events(df)
+    attributed = ev[ev["source"].notna()]
+    by_source = attributed.groupby("source").agg(
+        casts=("hits", "size"), hits=("hits", "sum"),
+        damage=("damage", "sum"), words=("words", "first"),
+    ).reset_index()
+    by_source = by_source.sort_values("casts", ascending=False)
+
+    rows = [{
+        "source": str(r.source),
+        "words": None if pd.isna(r.words) else str(r.words),
+        "casts": int(r.casts), "hits": int(r.hits), "damage": int(r.damage),
+    } for r in by_source.itertuples()]
+
+    unknown = ev[ev["source"].isna()]
+    return {
+        "ready": True,
+        "player": player,
+        "rows": rows,
+        "unknown": {
+            "casts": int(len(unknown)),
+            "hits": int(unknown["hits"].sum()),
+            "damage": int(unknown["damage"].sum()),
+        },
+        "totals": {
+            "casts": int(len(ev)),
+            "hits": int(ev["hits"].sum()),
+            "damage": int(ev["damage"].sum()),
+        },
+    }
 
 
 def _build_players(df: pd.DataFrame, disp: dict[str, str],
