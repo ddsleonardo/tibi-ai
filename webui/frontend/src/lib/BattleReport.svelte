@@ -7,7 +7,7 @@
   import Plot from './charts/Plot.svelte'
   import BarRows from './charts/BarRows.svelte'
   import StatTiles from './charts/StatTiles.svelte'
-  import { areaTraces, boxTraces, histTraces, COLORWAY, TYPE_LABEL, type BarRow } from './charts/theme'
+  import { areaTraces, boxTraces, histTraces, barTraces, COLORWAY, TYPE_LABEL, type BarRow } from './charts/theme'
 
   export let name: string
   export let onClose: () => void
@@ -345,17 +345,24 @@
   }
 
   // ── Distribution plots ──────────────────────────────────────────────────────
-  const DIST_ORDER = ['src_all', 'cast_avg', 'cast_total', 'targets', 'creature_all', 'elem'] as const
+  const DIST_ORDER = ['src_all', 'cast_avg', 'cast_total', 'targets', 'targets_avg', 'creature_all', 'elem'] as const
   const DIST_META: Record<string, { title: string; note: string }> = {
     src_all: { title: 'Damage per source · all instances', note: 'Every individual hit, per spell/rune.' },
     cast_avg: { title: 'Damage per source · per cast (average)', note: 'Each point is one cast, valued at its average damage across all targets hit.' },
     cast_total: { title: 'Damage per source · per cast (total)', note: 'Each point is one cast, valued at its total damage across all targets hit.' },
     targets: { title: 'Targets hit per cast', note: 'Distribution of how many creatures each cast hit.' },
+    targets_avg: { title: 'Average targets hit per spell', note: 'Mean number of creatures each cast of a spell/rune hits.' },
     creature_all: { title: 'Damage per creature · all instances', note: 'Every individual hit. Box = quartiles, whiskers = 1.5·IQR, points = each hit.' },
     elem: { title: 'Elemental-corrected damage per creature', note: "Each hit divided by the creature's resistance to the spell's element, so creatures are comparable regardless of resistance." },
   }
 
   function distPlot(dist: DistData): { data: any[]; layout: Record<string, any>; height: number } {
+    if (dist.kind === 'bar') {
+      return {
+        data: barTraces(dist), height: 340,
+        layout: { showlegend: false, yaxis: { title: dist.yaxis ?? 'Average' } },
+      }
+    }
     if (dist.kind === 'histogram') {
       const { traces, maxT } = histTraces(dist)
       return {

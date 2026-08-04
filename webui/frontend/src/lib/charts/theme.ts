@@ -90,6 +90,22 @@ export function histTraces(dist: DistData): { traces: any[]; maxT: number } {
   return { traces, maxT }
 }
 
+// Single-series bar chart: one bar per spell, coloured in the same fixed
+// COLORWAY order the histogram legend uses so the two plots read as one.
+export function barTraces(dist: DistData): any[] {
+  const x = dist.series.map((s) => s.label)
+  const y = dist.series.map((s) => s.values[0] ?? 0)
+  const colors = dist.series.map((_, i) => COLORWAY[i % COLORWAY.length])
+  const meta = dist.series.map((s) => s.meta?.[0] ?? [])
+  const key = dist.meta_keys?.[0] ?? 'Casts'
+  return [{
+    type: 'bar', x, y, marker: { color: colors },
+    text: y.map((v) => v.toFixed(1)), textposition: 'outside', cliponaxis: false,
+    customdata: meta,
+    hovertemplate: `%{x}<br>${dist.yaxis ?? 'Avg'}: <b>%{y:.2f}</b><br>${key}: %{customdata[0]}<extra></extra>`,
+  }]
+}
+
 interface Timeline { frames: number[]; labels: string[]; series: { player: string; values: number[] }[] }
 
 export function areaTraces(tl: Timeline): any[] {
