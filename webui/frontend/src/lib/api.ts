@@ -192,6 +192,27 @@ export interface SpellUsageData {
   totals: SpellUsageTotals
 }
 
+export interface CharmUsageRow {
+  charm: string
+  label: string
+  kind: 'proc' | 'crit'
+  creature: string
+  triggers: number
+  hits: number
+  opportunities: number
+  rate: number | null
+  damage: number
+  expected: number[] | null
+}
+
+export interface CharmUsageData {
+  ready: boolean
+  reason?: string
+  player: string | null
+  rows: CharmUsageRow[]
+  totals: { triggers: number; damage: number }
+}
+
 export interface InstancesData {
   ready: boolean
   reason?: string
@@ -224,6 +245,9 @@ export const api = {
     request<InstancesData>(`/videos/${encodeURIComponent(name)}/instances`),
   spellUsage: (name: string, player?: string) =>
     request<SpellUsageData>(`/videos/${encodeURIComponent(name)}/spell-usage`
+      + (player ? `?player=${encodeURIComponent(player)}` : '')),
+  charmUsage: (name: string, player?: string) =>
+    request<CharmUsageData>(`/videos/${encodeURIComponent(name)}/charm-usage`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
   frameUrl: (name: string, frame: number, w?: number) =>
     `${base}/videos/${encodeURIComponent(name)}/frame/${frame}${w ? `?w=${w}` : ''}`,

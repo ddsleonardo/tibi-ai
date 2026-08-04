@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { api, type BattleReportData, type DamageInstance } from './api'
   import SpellUsageChart from './SpellUsageChart.svelte'
+  import CharmChart from './CharmChart.svelte'
 
   export let name: string
   export let onClose: () => void
@@ -294,6 +295,7 @@
     {#if activePlayer}
       <section class="player-analysis">
         <SpellUsageChart {name} player={activePlayer.name} />
+        <CharmChart {name} player={activePlayer.name} />
       </section>
     {:else}
       <section class="frames-layout">
