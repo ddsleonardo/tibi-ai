@@ -2160,5 +2160,122 @@
     "auto_generated": true,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "orichalcum": {
+    "file": "words/orichalcum.png",
+    "width": 71,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "protection": {
+    "file": "words/protection.png",
+    "width": 66,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "overpower": {
+    "file": "words/overpower.png",
+    "width": 70,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "destroyer": {
+    "file": "words/destroyer.png",
+    "width": 64,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "betrayed": {
+    "file": "words/betrayed.png",
+    "width": 58,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "hellfire": {
+    "file": "words/hellfire.png",
+    "width": 46,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "berserk": {
+    "file": "words/berserk.png",
+    "width": 50,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "fighter": {
+    "file": "words/fighter.png",
+    "width": 45,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "wraith": {
+    "file": "words/wraith.png",
+    "width": 40,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "hammer": {
+    "file": "words/hammer.png",
+    "width": 54,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "knight": {
+    "file": "words/knight.png",
+    "width": 41,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "amulet": {
+    "file": "words/amulet.png",
+    "width": 45,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "staff": {
+    "file": "words/staff.png",
+    "width": 30,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
