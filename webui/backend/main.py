@@ -308,10 +308,10 @@ class BuildBody(BaseModel):
 # Battle report (DB-backed, computed live)
 
 @app.get("/api/videos/{name}/report")
-def get_report(name: str, start: int | None = None, end: int | None = None) -> dict:
+def get_report(name: str) -> dict:
     if videos_meta.get_video(name) is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
-    return report.build_report(Path(name).stem, start=start, end=end)
+    return report.build_report(Path(name).stem)
 
 
 @app.get("/api/videos/{name}/instances")
