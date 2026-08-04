@@ -239,6 +239,30 @@ def _dist_per_cast(pdf: pd.DataFrame, mode: str) -> dict | None:
             "series": series}
 
 
+def _dist_targets_avg(pdf: pd.DataFrame) -> dict | None:
+    """Bar chart: mean number of targets each spell/rune hits per cast."""
+    data = _filter_damage(pdf)
+    if data.empty:
+        return None
+    wm = _words_map(data)
+    per_cast = (data.groupby("damage_id")
+                .agg(value=("amount", "count"), source=("source", "first"))
+                .reset_index())
+    stats = _agg_stats(per_cast, "source", "value")  # sorted by mean desc
+    series = []
+    for source in stats["source"]:
+        s = stats[stats["source"] == source].iloc[0]
+        words = wm.get(source, source)
+        label = f"{source} ({words})" if words and words != source else source
+        series.append({
+            "label": label,
+            "values": [round(float(s["mean"]), 2)],
+            "meta": [[int(s["count"])]],
+        })
+    return {"kind": "bar", "yaxis": "Avg targets / cast", "meta_keys": ["Casts"],
+            "series": series}
+
+
 # ---------------------------------------------------------------------------
 # Bar-widget data (attribution / crit / charm)
 # ---------------------------------------------------------------------------
@@ -451,6 +475,7 @@ def _build_player(raw: str, name: str, sub: pd.DataFrame) -> dict:
             "cast_avg": _dist_per_cast(sub, "avg"),
             "cast_total": _dist_per_cast(sub, "total"),
             "targets": _dist_per_cast(sub, "targets"),
+            "targets_avg": _dist_targets_avg(sub),
             "creature_all": _dist_per_creature(sub, "amount"),
             "elem": _dist_per_creature(sub, "amount_elem_corrected"),
         },
