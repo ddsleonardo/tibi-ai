@@ -296,7 +296,7 @@
     return items.map((i) => ({
       label: i.name, type: i.type, frac: i.count / max,
       valMain: n(i.count), valSub: `${i.pct.toFixed(1)}%`,
-      tip: `<b>${i.name}</b> · ${TYPE_LABEL[i.type] ?? i.type}<br>${n(i.count)} hits · ${i.pct.toFixed(1)}% of total`,
+      tip: `<b>${i.name}</b> · ${TYPE_LABEL[i.type] ?? i.type}<br>${n(i.count)} casts · ${i.pct.toFixed(1)}% of total`,
     }))
   }
 
@@ -475,7 +475,7 @@
 
         <div class="card">
           <h2>Damage attribution</h2>
-          <p class="cnote">Every damage instance tagged with its most likely source. Runes are only attributable for the main character.</p>
+          <p class="cnote">Number of casts per source, tagged with its most likely origin. Runes are only attributable for the main character.</p>
           <BarRows rows={attributionRows(player.attribution.items)} />
         </div>
 
