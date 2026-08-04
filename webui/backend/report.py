@@ -31,6 +31,10 @@ DAMAGE_RUNES = {
     "thunderstorm", "sudden death",
 }
 
+# Not a spell — a passive counter-hit, tagged as its own source by
+# damage_summary so it can be told apart from what we actually cast.
+REFLECT_SOURCE = "damage reflection"
+
 # A player earns their own analysis tab once they land at least this many damage
 # instances per minute of footage. Anything below is OCR noise or a passer-by who
 # got one hit in — not a participant worth a tab.
@@ -60,7 +64,7 @@ def _apply_spell_names(df: pd.DataFrame, name_map: dict[str, str]) -> pd.DataFra
             return s
         if s in name_map:
             return name_map[s]
-        if s.lower() in DAMAGE_RUNES:
+        if s.lower() in DAMAGE_RUNES or s.lower() == REFLECT_SOURCE:
             return s.title()
         return s
 
@@ -162,24 +166,22 @@ def build_instances(stem: str, start: int | None = None,
 def _events(df: pd.DataFrame) -> pd.DataFrame:
     """Collapse per-hit rows into one row per damage event.
 
-    An event is a ``(player, damage_id)`` pair: damage_id groups hits by frame,
-    so one cast that struck five creatures is five rows sharing an id. Grouping
-    by frame alone would merge two players who happened to hit on the same
-    frame — hence the player in the key. Within an event every hit carries the
-    same source (verified across the ingested hunts), so ``first()`` is the
-    event's source; events with no attributed source come out as NaN.
+    An event is a ``(player, damage_id, source)`` triple: damage_id groups hits
+    by frame, so one cast that struck five creatures is five rows sharing an id.
+    The player is in the key because frames are shared — two players hitting on
+    the same frame are two events. The source is in the key because a frame can
+    hold more than one source: damage reflection fires off the creature's turn
+    and lands on the same frame as our own spell. Unattributed hits key on NaN
+    and become the unknown bucket.
 
     Returns columns: source, words (the raw incantation), hits, damage.
     """
-    known = ~df["source"].map(_is_unknown)
-    keys = ["player", "damage_id"]
-    ev = df.groupby(keys, dropna=False).agg(
+    df = df.copy()
+    df["source"] = df["source"].where(~df["source"].map(_is_unknown))
+    return df.groupby(["player", "damage_id", "source"], dropna=False).agg(
         hits=("amount", "size"), damage=("amount", "sum"),
-    )
-    named = df[known].groupby(keys, dropna=False)
-    ev["source"] = named["source"].first()
-    ev["words"] = named["source_raw"].first()
-    return ev
+        words=("source_raw", "first"),
+    ).reset_index()
 
 
 def build_spell_usage(stem: str, player: str | None = None) -> dict:
