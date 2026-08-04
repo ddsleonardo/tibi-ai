@@ -177,3 +177,67 @@ Goals:
 - New: `ocr.py`, `learn_word_glyphs.py`
 - Modified: `font_template/words.json` (added `left_pad`/`right_pad` to all 34 entries)
 - Unchanged for now: `ocr_template.py`, `extract_log.py`
+
+## 2026-08-04 — Local chat backlog: the cheap pre-filter is scale-variant
+
+### Prompt / Intent
+
+In `DT Inqui - 2026-08-03`, 7 area casts (50 damage rows, all in the first
+53 seconds) had no `source`. Their spells were present in `spell_log.json`
+but all stamped with frame 3220 — the first local-chat frame ever harvested,
+which carried a 19-line backlog spanning game times 22:44:51-22:45:24.
+`_assign_spell_sources` matches damage to spells on frame equality, so none
+of them could match. Rather than bridge on `game_time`, remove the backlog.
+
+### Root cause
+
+The cheap pre-filter in `harvest_video` skipped `process_frame` when
+`np.mean(absdiff(gray_small, prev_small)) < 2.0`. A mean over the region is
+diluted by the region's area, so the score measures how much of the panel is
+already lit, not whether something changed. Tibia anchors chat at the bottom,
+so a new line shifts the whole existing block up — changed pixels grow
+linearly with the number of lines on screen. Measured per-frame scores for
+local_chat (413x533, 41 lines, starts empty):
+
+| frame | lines on screen | mean diff |
+|-------|-----------------|-----------|
+| 1216  | 1               | 0.47      |
+| 2323  | 4               | 0.68      |
+| 2587  | 7               | 1.06      |
+| 2977  | 13              | 1.75      |
+| 3113  | 15              | 1.94      |
+| 3220  | 19              | 2.06 — first frame to pass |
+
+`server_log` never showed the bug: at 906px wide and densely packed it
+scores 11-18 on the same events.
+
+### Key decisions
+
+**Count moved pixels, don't average them**: the filter now counts pixels
+whose grey value moved by more than `CHEAP_PIXEL_DELTA = 24`, and skips only
+when fewer than `CHEAP_MIN_PIXELS = 20` did. A pixel count is an absolute
+quantity — one new text line scores ~100 whatever the region's size or fill
+level — where a mean is a fraction of the region.
+
+**Threshold biased toward sensitivity**: a false positive costs one wasted
+`process_frame` and is then rejected by `frames_differ`, which does the real
+bg-subtracted, normalised, per-line comparison. A false negative silently
+loses data, as it did here. 20 leaves a 5x margin under the smallest real
+event and sits far above the observed noise floor (exactly 0 lit pixels on
+all 3377 static frames sampled).
+
+**Delta of 24 grey levels**: yellow chat text against the panel background is
+a 100+ level swing; H.264 ringing on a static dark texture stays well under
+24 even after 4x INTER_AREA downscaling.
+
+### Result
+
+Re-ran the full pipeline on `DT Inqui - 2026-08-03`. Local chat lines now
+land on their true frames (2323 `exori gran`, 2449 `exori min`, 2587
+`exori`, ...) instead of one frame-3220 dump. All 7 area casts attribute
+themselves; unattributed rows 710 -> 660, and unattributed multi-creature
+casts 7 -> 0. Every other damage row is byte-identical, total damage
+unchanged at 3,033,842.
+
+### Files
+- Modified: `frame_harvesting.py`
