@@ -9,6 +9,14 @@
   let loading = true
   let error = ''
 
+  // ── Tabs: "all" plus one per relevant player (see MIN_INSTANCES_PER_MINUTE) ──
+  // A tab scopes the instance table (and therefore the frame viewer) to that
+  // player; `null` is the all-players tab.
+  let activeTab: string | null = null
+  $: players = meta?.meta?.players ?? []
+  $: tabPlayers = players.filter((p) => p.relevant)
+  $: activePlayer = tabPlayers.find((p) => p.name === activeTab) ?? null
+
   // ── Frame viewer ────────────────────────────────────────────────────────────
   let instances: DamageInstance[] = []
   let instLoading = false
@@ -43,6 +51,8 @@
     { key: 'amount',    label: 'dmg',      num: true,  cls: 'num mono', width: '66px',  ph: '>500' },
     { key: 'mods',      label: 'mods',     num: false, cls: 'mods',     width: '108px', ph: 'crit' },
   ]
+  // On a player tab the player column is constant — drop it and its filter.
+  $: cols = activeTab === null ? COLS : COLS.filter((c) => c.key !== 'player')
   let colFilters: Record<string, string> = {}
   let sortKey: ColKey | null = null
   let sortDir: 1 | -1 = 1
@@ -105,13 +115,18 @@
     }
   }
 
+  // Row count for the active tab before the search/column filters narrow it.
+  $: scopedCount = activePlayer ? activePlayer.instances : instances.length
+
   $: hasActiveView = !!(filterText.trim() || sortKey
-    || COLS.some((c) => (colFilters[c.key] ?? '').trim()))
+    || cols.some((c) => (colFilters[c.key] ?? '').trim()))
 
   $: filtered = (() => {
-    let rows = instances
+    let rows = activeTab === null
+      ? instances
+      : instances.filter((r) => r.player === activeTab)
     const gf = filterText.trim().toLowerCase()
-    const activeCols = COLS.filter((c) => (colFilters[c.key] ?? '').trim())
+    const activeCols = cols.filter((c) => (colFilters[c.key] ?? '').trim())
     if (gf || activeCols.length) {
       rows = rows.filter((r) =>
         (!gf
@@ -154,8 +169,8 @@
   $: visRows = filtered.slice(vStart, vEnd)
   $: padTop = vStart * ROW_H
   $: padBottom = Math.max(0, (total - vEnd) * ROW_H)
-  // Any change to the filter/sort view resets the scroll to the top.
-  $: viewSig = `${filterText}|${JSON.stringify(colFilters)}|${sortKey}|${sortDir}`
+  // Any change to the tab/filter/sort view resets the scroll to the top.
+  $: viewSig = `${activeTab}|${filterText}|${JSON.stringify(colFilters)}|${sortKey}|${sortDir}`
   $: if (viewSig !== prevSig) {
     prevSig = viewSig
     scrollTop = 0
@@ -193,6 +208,17 @@
     if (selFrame == null) return
     const max = meta?.meta?.fmax ?? selFrame + Math.abs(delta)
     selFrame = Math.max(0, Math.min(selFrame + delta, max))
+  }
+
+  // Switching tabs keeps the selected frame when that hit belongs to the new
+  // tab, otherwise it lands on the tab's first hit so the viewer stays in sync.
+  function selectTab(tab: string | null) {
+    if (tab === activeTab) return
+    activeTab = tab
+    const scoped = tab === null ? instances : instances.filter((r) => r.player === tab)
+    if (!scoped.some((r) => r.frame === selFrame)) {
+      selFrame = scoped.length ? scoped[0].frame : null
+    }
   }
 
   function doJump() {
@@ -265,10 +291,36 @@
   {:else if error}
     <div class="state err">{error}</div>
   {:else}
+    {#if tabPlayers.length}
+      <nav class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected={activeTab === null}
+                class:active={activeTab === null} on:click={() => selectTab(null)}>
+          All players <span class="tab-count">{instances.length.toLocaleString()}</span>
+        </button>
+        {#each tabPlayers as p (p.name)}
+          <button class="tab" role="tab" aria-selected={activeTab === p.name}
+                  class:active={activeTab === p.name} on:click={() => selectTab(p.name)}
+                  title="{n(p.instances)} hits · {p.per_min ?? '—'}/min">
+            {p.name} <span class="tab-count">{n(p.instances)}</span>
+          </button>
+        {/each}
+      </nav>
+    {/if}
+
+    {#if activePlayer}
+      <div class="player-strip">
+        <div class="pstat"><span class="pk">hits</span><span class="pv">{n(activePlayer.instances)}</span></div>
+        <div class="pstat"><span class="pk">damage</span><span class="pv">{n(activePlayer.damage)}</span></div>
+        <div class="pstat"><span class="pk">kills</span><span class="pv">{n(activePlayer.kills)}</span></div>
+        <div class="pstat"><span class="pk">hits/min</span><span class="pv">{activePlayer.per_min ?? '—'}</span></div>
+        <div class="pstat"><span class="pk">avg hit</span><span class="pv">{n(Math.round(activePlayer.damage / activePlayer.instances))}</span></div>
+      </div>
+    {/if}
+
     <section class="frames-layout">
       <div class="card frames-table-card">
         <div class="frames-table-head">
-          <h2>Damage instances <span class="fcount">{filtered.length.toLocaleString()}{filtered.length !== instances.length ? ` / ${instances.length.toLocaleString()}` : ''}</span></h2>
+          <h2>Damage instances <span class="fcount">{filtered.length.toLocaleString()}{filtered.length !== scopedCount ? ` / ${scopedCount.toLocaleString()}` : ''}</span></h2>
           <div class="head-tools">
             <input class="frame-filter" type="text" placeholder="search all columns…" bind:value={filterText} />
             {#if hasActiveView}
@@ -285,7 +337,7 @@
             <table>
               <thead>
                 <tr class="head-row">
-                  {#each COLS as c}
+                  {#each cols as c}
                     <th class={c.cls} style={c.width ? `width:${c.width}` : ''}
                         class:sorted={sortKey === c.key} on:click={() => toggleSort(c.key)}>
                       <span class="th-label">{c.label}</span>
@@ -294,7 +346,7 @@
                   {/each}
                 </tr>
                 <tr class="filter-row">
-                  {#each COLS as c}
+                  {#each cols as c}
                     <th>
                       <input class="col-filter" type="text" placeholder={c.ph}
                              bind:value={colFilters[c.key]} />
@@ -304,18 +356,18 @@
               </thead>
               <tbody>
                 {#if filtered.length === 0}
-                  <tr class="spacer"><td colspan={COLS.length} class="empty-cell">No rows match the filters.</td></tr>
+                  <tr class="spacer"><td colspan={cols.length} class="empty-cell">No rows match the filters.</td></tr>
                 {:else}
-                  <tr class="spacer" style="height:{padTop}px"><td colspan={COLS.length}></td></tr>
+                  <tr class="spacer" style="height:{padTop}px"><td colspan={cols.length}></td></tr>
                   {#each visRows as r}
                     <tr class:sel={r.frame === selFrame} class:killrow={r.kill}
                         on:click={() => (selFrame = r.frame)}>
-                      {#each COLS as c}
+                      {#each cols as c}
                         <td class={c.cls}>{cellText(r, c.key)}</td>
                       {/each}
                     </tr>
                   {/each}
-                  <tr class="spacer" style="height:{padBottom}px"><td colspan={COLS.length}></td></tr>
+                  <tr class="spacer" style="height:{padBottom}px"><td colspan={cols.length}></td></tr>
                 {/if}
               </tbody>
             </table>
@@ -401,6 +453,41 @@
     background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
     padding: 1rem 1.1rem 1.15rem;
   }
+
+  /* ── Player tabs ──────────────────────────────────────────────────────── */
+  .tabs {
+    display: flex; align-items: flex-end; gap: 0.2rem; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); margin-bottom: 0.9rem;
+  }
+  .tab {
+    background: transparent; border: 1px solid transparent; border-bottom: none;
+    border-radius: 8px 8px 0 0; color: var(--text2); cursor: pointer;
+    font-size: 0.82rem; padding: 0.4rem 0.85rem; margin-bottom: -1px;
+    display: inline-flex; align-items: center; gap: 0.4rem;
+  }
+  .tab:hover { color: var(--text); background: var(--surface2); }
+  .tab.active {
+    background: var(--surface); border-color: var(--border);
+    color: var(--text); font-weight: 600;
+    box-shadow: inset 0 2px 0 var(--blue);
+  }
+  .tab-count {
+    font-family: var(--mono, monospace); font-size: 0.66rem; color: var(--text3);
+    background: var(--surface2); border-radius: 999px; padding: 0.05rem 0.4rem;
+  }
+  .tab.active .tab-count { color: var(--text2); }
+
+  .player-strip {
+    display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem;
+  }
+  .pstat {
+    display: flex; align-items: baseline; gap: 0.4rem;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 0.3rem 0.65rem;
+  }
+  .pk { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); }
+  .pv { font-family: var(--mono, monospace); font-size: 0.86rem; color: var(--text);
+    font-variant-numeric: tabular-nums; font-weight: 600; }
   .card h2 { font-size: 0.95rem; margin: 0 0 0.15rem; font-weight: 600; }
 
   /* ── Frame viewer ─────────────────────────────────────────────────────── */

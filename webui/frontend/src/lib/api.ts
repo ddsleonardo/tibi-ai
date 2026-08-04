@@ -128,6 +128,15 @@ export interface WebUiInputNeeded {
 
 // ── Battle report ────────────────────────────────────────────────────────
 
+export interface ReportPlayer {
+  name: string
+  instances: number
+  damage: number
+  kills: number
+  per_min: number | null
+  relevant: boolean
+}
+
 export interface ReportMeta {
   stem: string
   title: string
@@ -137,6 +146,8 @@ export interface ReportMeta {
   fmin: number
   fmax: number
   n_players: number
+  players: ReportPlayer[]
+  min_instances_per_minute: number
 }
 
 export interface BattleReportData {
