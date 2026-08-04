@@ -48,6 +48,7 @@
   $: rows = [...(data?.rows ?? [])].sort((a, b) => b[metric] - a[metric])
   $: max = rows.length ? rows[0][metric] : 0
   $: unknown = data?.unknown ?? { casts: 0, hits: 0, damage: 0 }
+  $: reflection = data?.reflection ?? { casts: 0, hits: 0, damage: 0 }
   $: totals = data?.totals ?? { casts: 0, hits: 0, damage: 0 }
 
   // ── Tooltip ─────────────────────────────────────────────────────────────────
@@ -81,7 +82,8 @@
     <div>
       <h2>Spell usage</h2>
       <p class="sub">
-        Damage events by source{player ? ` · ${player}` : ''} — unattributed events excluded
+        Damage events by source{player ? ` · ${player}` : ''} — reflection and
+        unattributed events excluded
       </p>
     </div>
     <div class="head-tools">
@@ -146,12 +148,28 @@
   {/if}
 
   {#if !loading && !error}
-    <p class="note">
-      <span class="note-key">Unknown source</span>
-      {n(unknown.casts)} of {n(totals.casts)} events ({pct(unknown.casts, totals.casts)})
-      · {n(unknown.hits)} hits · {n(unknown.damage)} damage ({pct(unknown.damage, totals.damage)})
-      — not plotted above.
-    </p>
+    <div class="notes">
+      <p class="note">
+        <span class="note-key">Unknown source</span>
+        {n(unknown.casts)} of {n(totals.casts)} events ({pct(unknown.casts, totals.casts)})
+        · {n(unknown.hits)} hits · {n(unknown.damage)} damage ({pct(unknown.damage, totals.damage)})
+      </p>
+      {#if reflection.casts}
+        <p class="note">
+          <span class="note-key">Damage reflection</span>
+          {n(reflection.casts)} of {n(totals.casts)} events ({pct(reflection.casts, totals.casts)})
+          · {n(reflection.hits)} hits · {n(reflection.damage)} damage ({pct(reflection.damage, totals.damage)})
+        </p>
+      {/if}
+      <p class="note-foot">
+        {#if reflection.casts}
+          Neither is plotted above — reflection is a passive proc, not a cast,
+          and it fires often enough to flatten every real spell into a sliver.
+        {:else}
+          Not plotted above.
+        {/if}
+      </p>
+    </div>
   {/if}
 </div>
 
@@ -225,11 +243,13 @@
   }
   .bar-row:hover .bar-label, .bar-row:hover .bar-value { color: var(--text); }
 
+  .notes { margin-top: 1rem; padding-top: 0.7rem; border-top: 1px solid var(--border); }
   .note {
-    margin: 1rem 0 0; padding-top: 0.7rem; border-top: 1px solid var(--border);
+    margin: 0 0 0.2rem;
     font-size: 0.74rem; color: var(--text3); font-variant-numeric: tabular-nums;
   }
   .note-key { color: var(--text2); font-weight: 600; margin-right: 0.35rem; }
+  .note-foot { margin: 0.4rem 0 0; font-size: 0.72rem; color: var(--text3); font-style: italic; }
 
   /* ── Table view ───────────────────────────────────────────────────────── */
   .usage-table { width: 100%; border-collapse: collapse; font-family: var(--mono, monospace); font-size: 0.72rem; }

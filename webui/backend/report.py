@@ -188,8 +188,12 @@ def build_spell_usage(stem: str, player: str | None = None) -> dict:
     """Damage events grouped by their source, for the spell-usage bar chart.
 
     ``player`` filters to one player (display name, as returned by build_report).
-    Unattributed events are kept out of ``rows`` and reported separately under
-    ``unknown`` so the chart can note them without plotting a bar for them.
+
+    Two buckets stay out of ``rows`` and are reported on their own instead, so
+    the chart can note them without plotting a bar: ``unknown`` (unattributed
+    events) and ``reflection`` — a passive proc that fires on nearly every
+    creature turn, so as a bar it is ~18x the busiest real spell and flattens
+    every other bar into a sliver.
     """
     conn = db.connect()
     try:
@@ -200,9 +204,9 @@ def build_spell_usage(stem: str, player: str | None = None) -> dict:
     finally:
         conn.close()
 
+    zero = {"casts": 0, "hits": 0, "damage": 0}
     empty = {"ready": True, "player": player, "rows": [],
-             "unknown": {"casts": 0, "hits": 0, "damage": 0},
-             "totals": {"casts": 0, "hits": 0, "damage": 0}}
+             "unknown": dict(zero), "reflection": dict(zero), "totals": dict(zero)}
     if df.empty:
         return empty
 
@@ -217,7 +221,8 @@ def build_spell_usage(stem: str, player: str | None = None) -> dict:
     df = _apply_spell_names(df, _load_spell_name_map())
 
     ev = _events(df)
-    attributed = ev[ev["source"].notna()]
+    is_reflect = ev["source"].str.lower() == REFLECT_SOURCE
+    attributed = ev[ev["source"].notna() & ~is_reflect]
     by_source = attributed.groupby("source").agg(
         casts=("hits", "size"), hits=("hits", "sum"),
         damage=("damage", "sum"), words=("words", "first"),
@@ -230,16 +235,16 @@ def build_spell_usage(stem: str, player: str | None = None) -> dict:
         "casts": int(r.casts), "hits": int(r.hits), "damage": int(r.damage),
     } for r in by_source.itertuples()]
 
-    unknown = ev[ev["source"].isna()]
+    def _bucket(sub: pd.DataFrame) -> dict:
+        return {"casts": int(len(sub)), "hits": int(sub["hits"].sum()),
+                "damage": int(sub["damage"].sum())}
+
     return {
         "ready": True,
         "player": player,
         "rows": rows,
-        "unknown": {
-            "casts": int(len(unknown)),
-            "hits": int(unknown["hits"].sum()),
-            "damage": int(unknown["damage"].sum()),
-        },
+        "unknown": _bucket(ev[ev["source"].isna()]),
+        "reflection": _bucket(ev[is_reflect]),
         "totals": {
             "casts": int(len(ev)),
             "hits": int(ev["hits"].sum()),

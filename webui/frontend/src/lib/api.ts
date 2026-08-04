@@ -188,6 +188,7 @@ export interface SpellUsageData {
   player: string | null
   rows: SpellUsageRow[]
   unknown: SpellUsageTotals
+  reflection: SpellUsageTotals
   totals: SpellUsageTotals
 }
 
