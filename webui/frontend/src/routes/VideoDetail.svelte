@@ -28,6 +28,9 @@
 
   // Calibration
   let calOpening = false
+  // Extra seconds to keep scanning past the default window for an empty
+  // background frame (0 = disabled, use the default window only).
+  let calBgExtend = 0
 
   // Calibration result viewer
   let showCalibrationResult = false
@@ -147,7 +150,7 @@
     calOpening = true
     error = ''
     try {
-      await api.runStep(name, 'calibrate')
+      await api.runStep(name, 'calibrate', { bgExtend: calBgExtend })
       // Poll until calibrate.py's HTTP server is up, then open the UI in a new tab
       for (let i = 0; i < 30; i++) {
         await new Promise(r => setTimeout(r, 500))
@@ -519,6 +522,9 @@
                 <button class="btn btn-run" on:click={openCalibration} disabled={calOpening}>
                   {calOpening ? 'Starting…' : st === 'done' ? 'Re-calibrate' : 'Calibrate'}
                 </button>
+                <label class="cal-extend" title="If the default window has no fully empty frame, keep scanning this many extra seconds for the background.">
+                  +<input type="number" min="0" step="5" bind:value={calBgExtend} disabled={calOpening} />s
+                </label>
               {:else if step === 'learn_word_glyphs'}
                 <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
                   {st === 'done' ? 'Re-scan' : 'Scan'}
@@ -1020,6 +1026,13 @@
   .log-body { background: #0d1117; color: #c9d1d9; padding: 0.85rem 1rem; margin: 0;
               overflow-x: auto; font-size: 0.74rem; line-height: 1.5; max-height: 420px;
               overflow-y: auto; white-space: pre-wrap; font-family: 'Cascadia Code', 'Fira Mono', monospace; }
+
+  /* ── Calibration extend control ──────────────────────────────────────── */
+  .cal-extend { display: inline-flex; align-items: center; gap: 0.15rem;
+                font-size: 0.78rem; color: var(--text3); cursor: help; }
+  .cal-extend input { width: 3.2rem; padding: 0.15rem 0.3rem; font-size: 0.78rem;
+                      background: var(--bg); color: var(--text);
+                      border: 1px solid var(--border2); border-radius: 4px; }
 
   /* ── Calibration result ──────────────────────────────────────────────── */
   .cal-result { display: flex; flex-direction: column; gap: 0.85rem; }

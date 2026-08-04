@@ -110,11 +110,16 @@ def update_tags(name: str, body: TagsUpdate) -> dict:
 
 
 @app.post("/api/videos/{name}/run/{step}")
-async def run_step(name: str, step: str) -> dict:
+async def run_step(name: str, step: str, bg_extend: float | None = None) -> dict:
     if videos_meta.get_video(name) is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    # For calibration, let the caller extend the empty-frame search past the
+    # default window. Merge onto the step's default args so --no-browser is kept.
+    extra_args = None
+    if step == "calibrate" and bg_extend is not None and bg_extend > 0:
+        extra_args = [*tasks._STEP_EXTRA_ARGS.get(step, []), "--bg-extend", str(bg_extend)]
     try:
-        task = await tasks.start_task(name, step)
+        task = await tasks.start_task(name, step, extra_args=extra_args)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except FileNotFoundError as e:

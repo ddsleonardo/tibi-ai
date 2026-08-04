@@ -247,8 +247,13 @@ export const api = {
     `${base}/videos/${encodeURIComponent(name)}/frame/${frame}${w ? `?w=${w}` : ''}`,
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>
     request<VideoRecord>(`/videos/${encodeURIComponent(name)}/tags`, json('PUT', patch)),
-  runStep: (name: string, step: string) =>
-    request<{ task_id: string; status: string }>(`/videos/${encodeURIComponent(name)}/run/${step}`, { method: 'POST' }),
+  runStep: (name: string, step: string, opts?: { bgExtend?: number }) => {
+    const qs = opts?.bgExtend && opts.bgExtend > 0 ? `?bg_extend=${opts.bgExtend}` : ''
+    return request<{ task_id: string; status: string }>(
+      `/videos/${encodeURIComponent(name)}/run/${step}${qs}`,
+      { method: 'POST' }
+    )
+  },
   resetStep: (name: string, step: string) =>
     request<{ deleted: string[] }>(`/videos/${encodeURIComponent(name)}/reset/${step}`, { method: 'POST' }),
   task: (id: string) => request<TaskSnapshot>(`/tasks/${id}`),
