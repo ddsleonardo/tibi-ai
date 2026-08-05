@@ -4,6 +4,7 @@
   import SpellUsageChart from './SpellUsageChart.svelte'
   import CharmChart from './CharmChart.svelte'
   import DamageSpread from './DamageSpread.svelte'
+  import CritRates from './CritRates.svelte'
   import CreatureHealing from './CreatureHealing.svelte'
 
   export let name: string
@@ -308,6 +309,7 @@
       <section class="player-analysis">
         <SpellUsageChart {name} player={activePlayer.name} />
         <DamageSpread {name} player={activePlayer.name} />
+        <CritRates {name} player={activePlayer.name} />
         <CharmChart {name} player={activePlayer.name} />
       </section>
     {:else}

@@ -213,6 +213,47 @@ export interface CharmUsageData {
   totals: { triggers: number; damage: number }
 }
 
+/** Crit ratio for one creature. A crit is rolled per attack, so the rolls are
+ *  the attacks that landed on the creature — once each, however many of it the
+ *  attack hit — not the individual damage instances. */
+export interface CritCreatureRow {
+  name: string
+  attacks: number        // the rolls
+  hits: number           // damage instances behind them, for context
+  crits: number
+  low_crits: number      // of `crits`, the ones Low Blow tagged
+  rate: number | null
+  enough: boolean        // attacks >= min_creature_attacks
+}
+
+/** Crit ratio for one spell — one roll per cast. */
+export interface CritSpellRow {
+  source: string
+  words: string | null   // the incantation, null for runes
+  casts: number
+  hits: number
+  crits: number
+  low_only: number       // of `crits`, casts whose only crits were Low Blow's
+  rate: number | null
+  enough: boolean        // casts >= min_spell_casts
+}
+
+export interface CritRatesData {
+  ready: boolean
+  reason?: string
+  player: string | null
+  creatures: CritCreatureRow[]
+  spells: CritSpellRow[]
+  /** Pooled rate per chart: `attack_*` counts (attack, creature) rolls, the
+   *  creature chart's unit; `cast_*` counts casts, the spell chart's. */
+  overall: {
+    attacks: number; attack_crits: number; attack_rate: number | null
+    casts: number; cast_crits: number; cast_rate: number | null
+  }
+  min_creature_attacks: number
+  min_spell_casts: number
+}
+
 /** One damage instance (or one cast, in the events view) on the spread chart.
  *  Keys are short because a busy hunt ships thousands of these. */
 export interface SpreadPoint {
@@ -304,6 +345,9 @@ export const api = {
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
   charmUsage: (name: string, player?: string) =>
     request<CharmUsageData>(`/videos/${encodeURIComponent(name)}/charm-usage`
+      + (player ? `?player=${encodeURIComponent(player)}` : '')),
+  critRates: (name: string, player?: string) =>
+    request<CritRatesData>(`/videos/${encodeURIComponent(name)}/crit-rates`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
   damageSpread: (name: string, player?: string) =>
     request<DamageSpreadData>(`/videos/${encodeURIComponent(name)}/damage-spread`
