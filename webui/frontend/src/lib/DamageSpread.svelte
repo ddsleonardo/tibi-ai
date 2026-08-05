@@ -46,7 +46,9 @@
   type SpreadPlot = Plot<SpreadRow, SpreadPoint>
 
   /** ``splitLow`` keeps Low Blow in its own layer; without it those points are
-   *  simply crits, which is what they are on the per-hit chart. */
+   *  simply crits, which is what they are on the per-hit chart. Savage Blow
+   *  always gets its own layer: it amplifies the crits it tags, so its points
+   *  are a different population on both charts. */
   function plotOf(rows: SpreadRow[], w: number, splitLow: boolean): SpreadPlot {
     return layout<SpreadRow, SpreadPoint>(rows, w, {
       height: H,
@@ -54,20 +56,23 @@
       box: (r) => r.box,
       points: (r) => r.points,
       value: (p) => p.v,
-      layerKeys: ['plain', 'crit', 'low'],
-      layer: (p) => (splitLow && p.l ? 'low' : p.c ? 'crit' : 'plain'),
-      // Crits (Low Blow among them) sit in the right half of the band, plain
-      // hits in the left, so the two populations can be compared as shapes
-      // instead of being read out of one overlapping cloud.
-      side: (p) => (p.c || p.l ? 1 : -1),
+      layerKeys: ['plain', 'crit', 'low', 'savage'],
+      layer: (p) => (p.s ? 'savage' : splitLow && p.l ? 'low' : p.c ? 'crit' : 'plain'),
+      // Crits (the charm-tagged ones among them) sit in the right half of the
+      // band, plain hits in the left, so the two populations can be compared as
+      // shapes instead of being read out of one overlapping cloud.
+      side: (p) => (p.c || p.l || p.s ? 1 : -1),
     })
   }
 
   // One dot per damage instance, then one dot per cast. Low Blow only gets its
-  // own colour on the cast chart.
+  // own colour on the cast chart; Savage Blow gets its own on both, and its
+  // legend key and table column only show up when the hunt used the charm.
   $: views = [
-    { kind: 'hit' as const,  label: 'Per hit',  rows: hitRows,   plot: plotOf(hitRows, width, false) },
-    { kind: 'cast' as const, label: 'Per cast', rows: eventRows, plot: plotOf(eventRows, width, true) },
+    { kind: 'hit' as const,  label: 'Per hit',  rows: hitRows,   plot: plotOf(hitRows, width, false),
+      savage: hitRows.some((r) => r.savages > 0) },
+    { kind: 'cast' as const, label: 'Per cast', rows: eventRows, plot: plotOf(eventRows, width, true),
+      savage: eventRows.some((r) => r.savages > 0) },
   ]
 
   // ── Hover ───────────────────────────────────────────────────────────────────
@@ -114,13 +119,14 @@
             <col class="c-src" />
             <col class="c-n" />
             <col span="5" class="c-val" />
-            <col span="2" class="c-n" />
+            <col span={view.savage ? 3 : 2} class="c-n" />
           </colgroup>
           <thead>
             <tr>
               <th>source</th><th class="num">n</th><th class="num">min</th>
               <th class="num">q1</th><th class="num">median</th><th class="num">q3</th>
               <th class="num">max</th><th class="num">crits</th><th class="num">low blow</th>
+              {#if view.savage}<th class="num">savage</th>{/if}
             </tr>
           </thead>
           <tbody>
@@ -135,6 +141,7 @@
                 <td class="num">{n(hi(r))}</td>
                 <td class="num">{n(r.crits)}</td>
                 <td class="num">{n(r.lows)}</td>
+                {#if view.savage}<td class="num">{n(r.savages)}</td>{/if}
               </tr>
             {/each}
           </tbody>
@@ -179,6 +186,12 @@
               <rect class="dot low" x={pl.x - 2.7} y={pl.y - 2.7} width="5.4" height="5.4"
                     transform="rotate(45 {pl.x} {pl.y})" />
             {/each}
+            <!-- Savage Blow is a diamond too — it is the other crit charm — and
+                 violet, which parts from both the red crits and amber Low Blow. -->
+            {#each cat.layers.savage as pl}
+              <rect class="dot savage" x={pl.x - 2.7} y={pl.y - 2.7} width="5.4" height="5.4"
+                    transform="rotate(45 {pl.x} {pl.y})" />
+            {/each}
 
             <!-- Outline and median ride above the dots — under a thousand of
                  them the summary would be buried. -->
@@ -208,6 +221,7 @@
         <span class="key k-plain">Normal</span>
         <span class="key k-crit">Crit</span>
         {#if view.kind === 'cast'}<span class="key k-low">Low Blow</span>{/if}
+        {#if view.savage}<span class="key k-savage">Savage Blow</span>{/if}
       </div>
     {/each}
     </div>
@@ -232,7 +246,8 @@
         <dt>{hovered.kind === 'hit' ? 'Hit' : 'Cast'}</dt>
         <dd>
           {n(hovered.pt.p.v)}
-          {#if hovered.pt.p.l}<span class="tag low">low blow</span>
+          {#if hovered.pt.p.s}<span class="tag savage">savage blow</span>
+          {:else if hovered.pt.p.l}<span class="tag low">low blow</span>
           {:else if hovered.pt.p.c}<span class="tag crit">crit</span>{/if}
         </dd>
         {#if hovered.pt.p.h !== undefined}
@@ -291,8 +306,9 @@
   .dot { fill: #60a5fa; fill-opacity: 0.36; }
   .dot.crit { fill: var(--red); fill-opacity: 0.88; }
   .dot.low { fill: var(--amber); fill-opacity: 0.95; }
+  .dot.savage { fill: #c084fc; fill-opacity: 0.95; }
   .cat.on .dot { fill-opacity: 0.62; }
-  .cat.on .dot.crit, .cat.on .dot.low { fill-opacity: 1; }
+  .cat.on .dot.crit, .cat.on .dot.low, .cat.on .dot.savage { fill-opacity: 1; }
   .halo { fill: none; stroke: var(--text); stroke-width: 1.5; }
 
   .legend { display: flex; gap: 0.9rem; padding-left: 60px; }
@@ -304,6 +320,7 @@
   .k-plain::before { background: #60a5fa; opacity: 0.6; }
   .k-crit::before { background: var(--red); }
   .k-low::before { background: var(--amber); border-radius: 1px; transform: rotate(45deg); }
+  .k-savage::before { background: #c084fc; border-radius: 1px; transform: rotate(45deg); }
 
   /* ── Table view ───────────────────────────────────────────────────────── */
   .table-wrap { overflow-x: auto; }
@@ -338,4 +355,5 @@
   .tag { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.04em; margin-left: 0.3rem; }
   .tag.crit { color: var(--red); }
   .tag.low { color: var(--amber); }
+  .tag.savage { color: #c084fc; }
 </style>

@@ -260,6 +260,7 @@ export interface SpreadPoint {
   v: number            // damage
   c: boolean           // critical
   l: boolean           // Low Blow charm (always a subset of `c`)
+  s: boolean           // Savage Blow charm (a subset of `c`, never with `l`)
   f: number            // video frame
   n: string | null     // creature, or null when a cast spanned several
   h?: number           // hits in the cast (events view only)
@@ -275,6 +276,7 @@ export interface SpreadRow {
   n: number
   crits: number
   lows: number
+  savages: number
   median: number
   box: SpreadBox | null   // null when there are too few points to summarise
   points: SpreadPoint[]
