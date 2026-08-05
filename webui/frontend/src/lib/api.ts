@@ -290,26 +290,29 @@ export interface DamageSpreadData {
   events: SpreadRow[]
 }
 
-/** One creature self-heal on the healing chart. */
-export interface HealPoint {
-  v: number            // hitpoints healed
+/** One event on a per-creature summary box plot: a self-heal, a mana drain. */
+export interface CreatureBoxPoint {
+  v: number            // hitpoints healed / mana drained
   f: number            // video frame
   t: string | null     // game time
 }
 
-export interface HealRow {
+export interface CreatureBoxRow {
   creature: string
+  /** Set when the chart splits a creature per player (mana drain); the pair is
+   *  the box, and the player is what the colour says. */
+  player?: string | null
   n: number
-  total: number           // hitpoints this creature healed back over the hunt
+  total: number           // what this creature added up to over the hunt
   median: number
-  box: SpreadBox | null   // null when there are too few heals to summarise
-  points: HealPoint[]
+  box: SpreadBox | null   // null when there are too few events to summarise
+  points: CreatureBoxPoint[]
 }
 
-export interface CreatureHealingData {
+export interface CreatureBoxData {
   ready: boolean
   reason?: string
-  rows: HealRow[]
+  rows: CreatureBoxRow[]
 }
 
 export interface InstancesData {
@@ -355,7 +358,9 @@ export const api = {
     request<DamageSpreadData>(`/videos/${encodeURIComponent(name)}/damage-spread`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
   creatureHealing: (name: string) =>
-    request<CreatureHealingData>(`/videos/${encodeURIComponent(name)}/creature-healing`),
+    request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/creature-healing`),
+  manaDrain: (name: string) =>
+    request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/mana-drain`),
   frameUrl: (name: string, frame: number, w?: number) =>
     `${base}/videos/${encodeURIComponent(name)}/frame/${frame}${w ? `?w=${w}` : ''}`,
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>

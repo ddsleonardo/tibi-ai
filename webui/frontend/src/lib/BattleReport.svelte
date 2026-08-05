@@ -6,6 +6,7 @@
   import DamageSpread from './DamageSpread.svelte'
   import CritRates from './CritRates.svelte'
   import CreatureHealing from './CreatureHealing.svelte'
+  import ManaDrain from './ManaDrain.svelte'
 
   export let name: string
   export let onClose: () => void
@@ -304,6 +305,7 @@
     {#if activeTab === SUMMARY}
       <section class="summary-analysis">
         <CreatureHealing {name} />
+        <ManaDrain {name} />
       </section>
     {:else if activePlayer}
       <section class="player-analysis">
