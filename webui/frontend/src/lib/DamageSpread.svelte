@@ -294,11 +294,13 @@
 {#if hovered && !asTable}
   <div class="tip" style="left:{tipX}px; top:{tipY}px">
     <strong>{hovered.cat.row.source}</strong>
-    <span class="tip-words">
-      {n(hovered.cat.row.n)} {hovered.kind === 'hit' ? 'hits' : 'casts'}
-      · median {n(hovered.cat.row.median)}
-    </span>
+    {#if hovered.cat.row.words}
+      <span class="tip-words">{hovered.cat.row.words}</span>
+    {/if}
     <dl>
+      <dt>{hovered.kind === 'hit' ? 'Hits' : 'Casts'}</dt>
+      <dd>{n(hovered.cat.row.n)}</dd>
+      <dt>Median</dt><dd>{n(hovered.cat.row.median)}</dd>
       {#if hovered.cat.row.box}
         <dt>Q1 – Q3</dt>
         <dd>{n(hovered.cat.row.box.q1)} – {n(hovered.cat.row.box.q3)}</dd>

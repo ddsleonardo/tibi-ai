@@ -457,6 +457,9 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
     if df.empty:
         return empty
 
+    # Keep the incantation before the display name overwrites it — the chart's
+    # tooltip names the spell both ways ("Fierce Berserk" / "exori gran").
+    df["words"] = df["source"]
     df = _apply_spell_names(df, _load_spell_name_map())
 
     tags = df["charms"].map(_split_charms) if "charms" in df.columns else pd.Series(
@@ -476,6 +479,7 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
         amount=("amount", "sum"), hits=("amount", "size"),
         crit=("crit", "max"), low=("low", "max"), frame=("frame", "first"),
         creature=("creature", "first"), creatures=("creature", "nunique"),
+        words=("words", "first"),
     ).reset_index()
 
     def _series(sub: pd.DataFrame, kind: str) -> list[dict]:
@@ -493,8 +497,12 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
                     p["h"] = int(h)
                     if int(nc) > 1:
                         p["n"] = None
+            words = grp["words"].iloc[0]
             out.append({
                 "source": str(source),
+                # None for runes, whose "incantation" is just the item name again.
+                "words": None if pd.isna(words) or str(words).lower() == str(source).lower()
+                         else str(words),
                 "n": len(pts),
                 "crits": int(grp["crit"].sum()),
                 "lows": int(grp["low"].sum()),

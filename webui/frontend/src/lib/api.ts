@@ -230,6 +230,7 @@ export interface SpreadBox {
 
 export interface SpreadRow {
   source: string
+  words: string | null    // the incantation, null for runes
   n: number
   crits: number
   lows: number
