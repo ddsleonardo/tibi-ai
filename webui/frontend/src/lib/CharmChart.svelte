@@ -73,13 +73,7 @@
 
 <div class="card charm-card">
   <div class="charm-head">
-    <div>
-      <h2>Charms</h2>
-      <p class="sub">
-        How often each charm fired{player ? ` · ${player}` : ''}, and how often it
-        fired per roll it got
-      </p>
-    </div>
+    <h2>Charms</h2>
     <button class="btn ghost small" on:click={() => (asTable = !asTable)}>
       {asTable ? 'Chart' : 'Numbers'}
     </button>
@@ -157,31 +151,11 @@
     </div>
   {/if}
 
-  {#if !loading && !error && rows.length}
-    <div class="notes">
-      {#if hasProc}
-        <p class="note">
-          <span class="note-key dot-proc">Proc charms</span>
-          roll per creature hit and log their own damage instance — one bar unit
-          each. Rolls include hits swallowed by a proc kill, since the charm lands
-          before the hit that spawned it.
-        </p>
-      {/if}
-      {#if hasCrit}
-        <p class="note">
-          <span class="note-key dot-crit">Crit charms</span>
-          roll once per attack and then apply to every creature of that type it
-          hit, so all the tagged hits of one attack count as one trigger. Savage
-          Blow has no roll of its own — every crit on its creature is tagged, so
-          its rate is the character's crit rate.
-        </p>
-      {/if}
-      <p class="note-foot">
-        Ticks on the rate bars mark the charm's per-tier chance. Rates still read
-        a little low: hits under the pipeline's minimum damage never reach the DB,
-        and a teammate's proc kill swallows our hit without leaving a row we can
-        count.
-      </p>
+  {#if !loading && !error && !asTable && rows.length}
+    <div class="legend">
+      {#if hasProc}<span class="key dot-proc">Proc</span>{/if}
+      {#if hasCrit}<span class="key dot-crit">Crit</span>{/if}
+      <span class="key tick-key">Tier chance</span>
     </div>
   {/if}
 </div>
@@ -214,8 +188,7 @@
     display: flex; align-items: flex-start; justify-content: space-between;
     gap: 1rem; flex-wrap: wrap; margin-bottom: 0.9rem;
   }
-  h2 { font-size: 0.95rem; margin: 0 0 0.2rem; font-weight: 600; }
-  .sub { margin: 0; font-size: 0.74rem; color: var(--text3); }
+  h2 { font-size: 0.95rem; margin: 0; font-weight: 600; }
   .btn {
     background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
     color: var(--text); cursor: pointer; font-size: 0.8rem; padding: 0.35rem 0.75rem;
@@ -266,16 +239,19 @@
   }
   .bar-row:hover .bar-label, .bar-row:hover .bar-value { color: var(--text); }
 
-  .notes { margin-top: 1rem; padding-top: 0.7rem; border-top: 1px solid var(--border); }
-  .note { margin: 0 0 0.35rem; font-size: 0.74rem; color: var(--text3); }
-  .note-key { color: var(--text2); font-weight: 600; margin-right: 0.35rem; }
-  .note-key::before {
+  /* ── Legend ───────────────────────────────────────────────────────────── */
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 0.9rem;
+    margin-top: 0.9rem; padding-top: 0.6rem; border-top: 1px solid var(--border);
+  }
+  .key { font-size: 0.7rem; color: var(--text3); }
+  .key::before {
     content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 2px;
     margin-right: 0.35rem; vertical-align: middle;
   }
   .dot-proc::before { background: var(--blue); }
   .dot-crit::before { background: var(--amber); }
-  .note-foot { margin: 0.4rem 0 0; font-size: 0.72rem; color: var(--text3); font-style: italic; }
+  .tick-key::before { width: 1px; height: 11px; border-radius: 0; background: var(--border2); }
 
   /* ── Table view ───────────────────────────────────────────────────────── */
   .table-wrap { overflow-x: auto; }
