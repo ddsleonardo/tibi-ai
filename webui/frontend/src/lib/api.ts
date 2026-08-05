@@ -213,6 +213,38 @@ export interface CharmUsageData {
   totals: { triggers: number; damage: number }
 }
 
+/** One damage instance (or one cast, in the events view) on the spread chart.
+ *  Keys are short because a busy hunt ships thousands of these. */
+export interface SpreadPoint {
+  v: number            // damage
+  c: boolean           // critical
+  l: boolean           // Low Blow charm (always a subset of `c`)
+  f: number            // video frame
+  n: string | null     // creature, or null when a cast spanned several
+  h?: number           // hits in the cast (events view only)
+}
+
+export interface SpreadBox {
+  q1: number; med: number; q3: number; lo: number; hi: number
+}
+
+export interface SpreadRow {
+  source: string
+  n: number
+  crits: number
+  lows: number
+  box: SpreadBox | null   // null when there are too few points to summarise
+  points: SpreadPoint[]
+}
+
+export interface DamageSpreadData {
+  ready: boolean
+  reason?: string
+  player: string | null
+  hits: SpreadRow[]
+  events: SpreadRow[]
+}
+
 export interface InstancesData {
   ready: boolean
   reason?: string
@@ -248,6 +280,9 @@ export const api = {
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
   charmUsage: (name: string, player?: string) =>
     request<CharmUsageData>(`/videos/${encodeURIComponent(name)}/charm-usage`
+      + (player ? `?player=${encodeURIComponent(player)}` : '')),
+  damageSpread: (name: string, player?: string) =>
+    request<DamageSpreadData>(`/videos/${encodeURIComponent(name)}/damage-spread`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
   frameUrl: (name: string, frame: number, w?: number) =>
     `${base}/videos/${encodeURIComponent(name)}/frame/${frame}${w ? `?w=${w}` : ''}`,
