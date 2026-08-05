@@ -599,9 +599,11 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
       Event sums keep their kills: a cast is one roll, and dropping every cast
       that happened to finish something off would cut most of the strong ones.
 
-    Points carry the flags the chart colours by: ``c`` for a critical hit and
-    ``l`` for a Low Blow hit (Low Blow only ever tags crits, so it is a subset).
-    An event counts as critical/Low Blow if any of its hits was.
+    Points carry the flags the chart colours by: ``c`` for a critical hit, ``l``
+    for a Low Blow hit and ``s`` for a Savage Blow one. Both charms only ever
+    tag crits, so each is a subset of ``c``, and they never tag the same hit —
+    a creature carries one or the other. An event counts as critical / Low Blow
+    / Savage Blow if any of its hits was.
     """
     conn = db.connect()
     try:
@@ -635,6 +637,7 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
     is_reflect = df["source"].fillna("").str.lower() == REFLECT_SOURCE
     df["crit"] = _as_bool(df["critical"]) if "critical" in df.columns else False
     df["low"] = tags.map(lambda cs: "low blow charm" in cs)
+    df["savage"] = tags.map(lambda cs: "savage blow charm" in cs)
     df["killed"] = _as_bool(df["kill"]) if "kill" in df.columns else False
 
     spells = df[df["source"].map(lambda s: not _is_unknown(s)) & ~is_reflect & ~is_proc]
@@ -644,7 +647,8 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
     hits = spells[~spells["killed"]]
     events = spells.groupby(["player", "damage_id", "source"], dropna=False).agg(
         amount=("amount", "sum"), hits=("amount", "size"),
-        crit=("crit", "max"), low=("low", "max"), frame=("frame", "first"),
+        crit=("crit", "max"), low=("low", "max"), savage=("savage", "max"),
+        frame=("frame", "first"),
         creature=("creature", "first"), creatures=("creature", "nunique"),
         words=("words", "first"),
     ).reset_index()
@@ -653,10 +657,11 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
         out = []
         for source, grp in sub.groupby("source"):
             pts = [{
-                "v": int(v), "c": bool(c), "l": bool(l), "f": int(f),
+                "v": int(v), "c": bool(c), "l": bool(l), "s": bool(s), "f": int(f),
                 "n": None if n is None or (isinstance(n, float) and pd.isna(n)) else str(n),
-            } for v, c, l, f, n in zip(
-                grp["amount"], grp["crit"], grp["low"], grp["frame"], grp["creature"])]
+            } for v, c, l, s, f, n in zip(
+                grp["amount"], grp["crit"], grp["low"], grp["savage"], grp["frame"],
+                grp["creature"])]
             if kind == "events":
                 # A cast that spanned several creatures has no single creature to
                 # name in the tooltip; it reports its hit count instead.
@@ -673,6 +678,7 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
                 "n": len(pts),
                 "crits": int(grp["crit"].sum()),
                 "lows": int(grp["low"].sum()),
+                "savages": int(grp["savage"].sum()),
                 # Always present, even when there are too few points for a box —
                 # it is what the charts sort on.
                 "median": float(grp["amount"].median()),
