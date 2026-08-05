@@ -392,6 +392,130 @@ def build_charm_usage(stem: str, player: str | None = None) -> dict:
     }
 
 
+# A box drawn over a handful of points is a decoration, not a summary — under
+# this many values the spread is shown as bare dots.
+MIN_BOX_N = 5
+
+
+def _box(values: pd.Series) -> dict | None:
+    """Five-number summary with Tukey whiskers (1.5·IQR, clamped to real data)."""
+    if len(values) < MIN_BOX_N:
+        return None
+    q1, med, q3 = (float(values.quantile(q)) for q in (0.25, 0.5, 0.75))
+    iqr = q3 - q1
+    inner = values[(values >= q1 - 1.5 * iqr) & (values <= q3 + 1.5 * iqr)]
+    return {
+        "q1": q1, "med": med, "q3": q3,
+        "lo": float(inner.min()) if len(inner) else float(values.min()),
+        "hi": float(inner.max()) if len(inner) else float(values.max()),
+    }
+
+
+def build_damage_spread(stem: str, player: str | None = None) -> dict:
+    """Per-spell damage distributions, as points plus a box summary.
+
+    Two views of the same filtered rows:
+
+    * ``hits`` — one point per damage instance. A spell that struck seven
+      creatures contributes seven points, so this is the per-creature roll.
+    * ``events`` — one point per damage event (a ``damage_id``, i.e. one cast),
+      the sum of what that cast dealt across every creature it hit.
+
+    What is filtered out, and why it would otherwise distort the shape:
+
+    * unattributed rows and ``damage reflection`` — not a spell we cast;
+    * proc-charm rows (see ``CRIT_CHARMS``) — the charm's own damage instance,
+      a separate roll that has nothing to do with the spell's own numbers;
+    * for ``hits`` only, killing blows — the log records the damage the creature
+      actually took, so a kill is capped at its remaining HP and lands in a long
+      low tail that is an artefact of the creature dying, not of the spell.
+      Event sums keep their kills: a cast is one roll, and dropping every cast
+      that happened to finish something off would cut most of the strong ones.
+
+    Points carry the flags the chart colours by: ``c`` for a critical hit and
+    ``l`` for a Low Blow hit (Low Blow only ever tags crits, so it is a subset).
+    An event counts as critical/Low Blow if any of its hits was.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB"}
+        df = db.load_damage(conn, vid)
+    finally:
+        conn.close()
+
+    empty = {"ready": True, "player": player, "hits": [], "events": []}
+    if df.empty:
+        return empty
+
+    disp = _player_display_map(stem)
+    df = df.copy()
+    df["player"] = [disp.get(p, p) for p in df["player"].tolist()]
+    if player:
+        df = df[df["player"] == player]
+    if df.empty:
+        return empty
+
+    df = _apply_spell_names(df, _load_spell_name_map())
+
+    tags = df["charms"].map(_split_charms) if "charms" in df.columns else pd.Series(
+        [[]] * len(df), index=df.index)
+    is_proc = tags.map(lambda cs: any(c not in CRIT_CHARMS for c in cs))
+    is_reflect = df["source"].fillna("").str.lower() == REFLECT_SOURCE
+    df["crit"] = _as_bool(df["critical"]) if "critical" in df.columns else False
+    df["low"] = tags.map(lambda cs: "low blow charm" in cs)
+    df["killed"] = _as_bool(df["kill"]) if "kill" in df.columns else False
+
+    spells = df[df["source"].map(lambda s: not _is_unknown(s)) & ~is_reflect & ~is_proc]
+    if spells.empty:
+        return empty
+
+    hits = spells[~spells["killed"]]
+    events = spells.groupby(["player", "damage_id", "source"], dropna=False).agg(
+        amount=("amount", "sum"), hits=("amount", "size"),
+        crit=("crit", "max"), low=("low", "max"), frame=("frame", "first"),
+        creature=("creature", "first"), creatures=("creature", "nunique"),
+    ).reset_index()
+
+    def _series(sub: pd.DataFrame, kind: str) -> list[dict]:
+        out = []
+        for source, grp in sub.groupby("source"):
+            pts = [{
+                "v": int(v), "c": bool(c), "l": bool(l), "f": int(f),
+                "n": None if n is None or (isinstance(n, float) and pd.isna(n)) else str(n),
+            } for v, c, l, f, n in zip(
+                grp["amount"], grp["crit"], grp["low"], grp["frame"], grp["creature"])]
+            if kind == "events":
+                # A cast that spanned several creatures has no single creature to
+                # name in the tooltip; it reports its hit count instead.
+                for p, h, nc in zip(pts, grp["hits"], grp["creatures"]):
+                    p["h"] = int(h)
+                    if int(nc) > 1:
+                        p["n"] = None
+            out.append({
+                "source": str(source),
+                "n": len(pts),
+                "crits": int(grp["crit"].sum()),
+                "lows": int(grp["low"].sum()),
+                "box": _box(grp["amount"].astype(float)),
+                "points": pts,
+            })
+        return out
+
+    hit_rows = _series(hits, "hits")
+    event_rows = _series(events, "events")
+
+    # One order for both charts, busiest spell first, so a spell keeps its column.
+    order = {r["source"]: i for i, r in enumerate(
+        sorted(event_rows, key=lambda r: r["n"], reverse=True))}
+    last = len(order)
+    hit_rows.sort(key=lambda r: order.get(r["source"], last))
+    event_rows.sort(key=lambda r: order.get(r["source"], last))
+
+    return {"ready": True, "player": player, "hits": hit_rows, "events": event_rows}
+
+
 def _build_players(df: pd.DataFrame, disp: dict[str, str],
                    duration_s: int | None) -> list[dict]:
     """Per-player roster with the relevance verdict, busiest first.
