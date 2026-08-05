@@ -7,8 +7,10 @@ JSON-serialisable dicts for the Svelte frontend.
 Scope note: the aggregation layer (tiles, timeline, attribution, crit/charm
 rates, distributions, loot) was stripped out — the analysis is being rebuilt
 from scratch. What exists so far: `build_instances` for the damage-instance
-table, `build_report` for the hunt's header meta, and — for the rebuilt
-per-player analysis — `build_spell_usage` and `build_charm_usage`.
+table, `build_report` for the hunt's header meta, `build_creature_healing` for
+the hunt-wide summary, and — for the rebuilt per-player analysis —
+`build_spell_usage`, `build_charm_usage`, `build_crit_rates` and
+`build_damage_spread`.
 The old aggregation code lives in git history (see commit 7f47582's parent).
 """
 
@@ -389,6 +391,171 @@ def build_charm_usage(stem: str, player: str | None = None) -> dict:
             "triggers": sum(r["triggers"] for r in rows),
             "damage": sum(r["damage"] for r in rows if r["kind"] == "proc"),
         },
+    }
+
+
+# Sample floors for the crit-rate charts, in attacks. A ratio over a handful of
+# rolls is noise: at 10% crit, 50 rolls still carry a ±4pp standard error, which
+# is as wide as the differences we are looking for — below these counts the row
+# is reported but kept off the chart.
+MIN_CREATURE_ATTACKS = 50
+MIN_SPELL_CASTS = 50
+
+# One attack = one frame's worth of damage from one player through one source.
+# damage_id maps 1:1 onto frame, so this is the frame grouping; source is in the
+# key because a frame can hold two attacks from the same player (a rune landing
+# on the same frame as a melee swing), and those are two separate rolls.
+_ATTACK_KEY = ["player", "damage_id", "source"]
+
+
+def build_crit_rates(stem: str, player: str | None = None) -> dict:
+    """Critical-hit ratios for one player, per creature and per spell.
+
+    A critical is rolled once per *attack*, not per creature the attack hit, so
+    both charts count over attacks (see ``_ATTACK_KEY``) — never over damage
+    instances, which would count one area spell's roll as many and weight the
+    ratio by how crowded the screen was.
+
+    * ``spells`` — crit casts over casts. This is the character's crit chance as
+      the spell rolls it: a cast counts as critical if any of its hits was.
+    * ``creatures`` — crit attacks over attacks that landed on that creature. An
+      attack counts once per creature *species* it hit, however many individuals
+      of it took damage, and counts as critical when its hits on that species
+      were. What separates one creature from another at all is Low Blow, which
+      adds its own roll on its charmed creature: that creature then reads above
+      the character's own crit chance, and ``low_crits`` splits the share the
+      charm caused out of the bar instead of hiding it.
+
+    ``low_only`` does the same job on the spell rows: crit casts whose only
+    critical hits were Low Blow's, i.e. the charm's doing rather than the base
+    roll's.
+
+    Rows below ``MIN_CREATURE_ATTACKS`` / ``MIN_SPELL_CASTS`` come back with
+    ``enough: False`` — reported in the table, kept off the bars.
+
+    What is excluded from the rolls, and why: proc-charm rows (see
+    ``CRIT_CHARMS``) are the charm's own damage instance and never crit, and
+    ``damage reflection`` is a passive counter-hit that rolls nothing — across
+    every hunt in the DB not one reflection row is critical, and for a knight it
+    is roughly half the damage rows, so leaving either in would drag every rate
+    towards zero. Unattributed attacks stay in the per-creature rolls (the crit
+    flag is read off the same log line as the damage, so it is known even when
+    the source is not) and are dropped from the per-spell rolls, which have no
+    spell to attribute them to.
+
+    Known bias, shared with the charm rates: hits at or under
+    ``damage_summary.MIN_DAMAGE`` never reach the DB, and a proc charm that
+    killed swallows the log line of the real hit behind it. Either can cost an
+    attack its only surviving row on a creature, so the rolls run slightly short.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB"}
+        df = db.load_damage(conn, vid)
+    finally:
+        conn.close()
+
+    zero = {"attacks": 0, "attack_crits": 0, "attack_rate": None,
+            "casts": 0, "cast_crits": 0, "cast_rate": None}
+    empty = {"ready": True, "player": player, "creatures": [], "spells": [],
+             "overall": zero, "min_creature_attacks": MIN_CREATURE_ATTACKS,
+             "min_spell_casts": MIN_SPELL_CASTS}
+    if df.empty:
+        return empty
+
+    disp = _player_display_map(stem)
+    df = df.copy()
+    df["player"] = [disp.get(p, p) for p in df["player"].tolist()]
+    if player:
+        df = df[df["player"] == player]
+    if df.empty:
+        return empty
+
+    df["words"] = df["source"]
+    df = _apply_spell_names(df, _load_spell_name_map())
+
+    tags = df["charms"].map(_split_charms) if "charms" in df.columns else pd.Series(
+        [[]] * len(df), index=df.index)
+    is_proc = tags.map(lambda cs: any(c not in CRIT_CHARMS for c in cs))
+    is_reflect = df["source"].fillna("").str.lower() == REFLECT_SOURCE
+    df["crit"] = _as_bool(df["critical"]) if "critical" in df.columns else False
+    df["low"] = tags.map(lambda cs: "low blow charm" in cs)
+    # A critical hit that Low Blow did not tag is the base roll landing.
+    df["base_crit"] = df["crit"] & ~df["low"]
+
+    rows = df[~is_proc & ~is_reflect]
+    if rows.empty:
+        return empty
+
+    # One row per (attack, creature species): the rolls the creature chart reads.
+    per_creature = rows.groupby(_ATTACK_KEY + ["creature"], dropna=False).agg(
+        crit=("crit", "max"), low=("low", "max"), hits=("crit", "size"),
+    ).reset_index()
+
+    creatures = []
+    for creature, grp in per_creature[per_creature["creature"].notna()].groupby("creature"):
+        attacks = int(len(grp))
+        crits = int(grp["crit"].sum())
+        creatures.append({
+            "name": str(creature),
+            "attacks": attacks,
+            "hits": int(grp["hits"].sum()),
+            "crits": crits,
+            "low_crits": int(grp["low"].sum()),
+            "rate": crits / attacks if attacks else None,
+            "enough": attacks >= MIN_CREATURE_ATTACKS,
+        })
+
+    sourced = rows[rows["source"].map(lambda s: not _is_unknown(s))]
+    casts = sourced.groupby(_ATTACK_KEY, dropna=False).agg(
+        crit=("crit", "max"), base_crit=("base_crit", "max"),
+        hits=("crit", "size"), words=("words", "first"),
+    ).reset_index()
+
+    spells = []
+    for source, grp in casts.groupby("source"):
+        n = int(len(grp))
+        crits = int(grp["crit"].sum())
+        words = grp["words"].iloc[0]
+        spells.append({
+            "source": str(source),
+            # None for runes, whose "incantation" is just the item name again.
+            "words": None if pd.isna(words) or str(words).lower() == str(source).lower()
+                     else str(words),
+            "casts": n,
+            "hits": int(grp["hits"].sum()),
+            "crits": crits,
+            "low_only": int((grp["crit"] & ~grp["base_crit"]).sum()),
+            "rate": crits / n if n else None,
+            "enough": n >= MIN_SPELL_CASTS,
+        })
+
+    # Highest ratio first in both charts; the sample floor already keeps the
+    # rows a lucky handful of rolls would otherwise put on top out of the bars.
+    creatures.sort(key=lambda r: (r["rate"] or 0), reverse=True)
+    spells.sort(key=lambda r: (r["rate"] or 0), reverse=True)
+
+    # Each chart's reference line is the pooled rate in *its* own unit. The
+    # creature chart's rolls are (attack, creature) pairs, so its average is the
+    # crit share across those pairs, not across attacks — an attack that spanned
+    # five species is five rolls on that chart and has to weigh as five here too.
+    n_pairs, n_casts = int(len(per_creature)), int(len(casts))
+    n_pair_crits, n_cast_crits = int(per_creature["crit"].sum()), int(casts["crit"].sum())
+    return {
+        "ready": True,
+        "player": player,
+        "creatures": creatures,
+        "spells": spells,
+        "overall": {
+            "attacks": n_pairs, "attack_crits": n_pair_crits,
+            "attack_rate": n_pair_crits / n_pairs if n_pairs else None,
+            "casts": n_casts, "cast_crits": n_cast_crits,
+            "cast_rate": n_cast_crits / n_casts if n_casts else None,
+        },
+        "min_creature_attacks": MIN_CREATURE_ATTACKS,
+        "min_spell_casts": MIN_SPELL_CASTS,
     }
 
 
