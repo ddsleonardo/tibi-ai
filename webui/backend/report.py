@@ -735,6 +735,56 @@ def build_creature_healing(stem: str) -> dict:
     return {"ready": True, "rows": rows}
 
 
+def build_creature_mana_drain(stem: str) -> dict:
+    """Per-creature mana-drain distributions, shaped like the healing rows.
+
+    The other half of what a creature costs us: not damage taken but mana taken,
+    which for a mana-hungry character is the same thing one step removed.
+
+    One row per creature *and* player: what a species drains per hit is a roll
+    against the target, so two characters standing in the same pack can read
+    differently, and averaging them would hide exactly that. The creature's own
+    boxes stay side by side — rows are ordered by the creature's overall median,
+    then by the player's within it.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB",
+                    "rows": []}
+        df = db.load_mana_drain(conn, vid)
+    finally:
+        conn.close()
+
+    if df.empty:
+        return {"ready": True, "rows": []}
+
+    disp = _player_display_map(stem)
+    df = df.copy()
+    df["player"] = [disp.get(p, p) if isinstance(p, str) else "(unknown)"
+                    for p in df["player"].tolist()]
+    by_creature = df.groupby("creature", dropna=True)["amount"].median()
+
+    rows = []
+    for (creature, player), grp in df.groupby(["creature", "player"], dropna=True):
+        amounts = grp["amount"].astype(float)
+        rows.append({
+            "creature": str(creature),
+            "player": str(player),
+            "n": int(len(grp)),
+            "total": int(grp["amount"].sum()),
+            "median": float(amounts.median()),
+            "box": _box(amounts),
+            "points": [{"v": int(v), "f": int(f), "t": None if pd.isna(t) else str(t)}
+                       for v, f, t in zip(grp["amount"], grp["frame"],
+                                          grp["game_time"])],
+        })
+    rows.sort(key=lambda r: (float(by_creature[r["creature"]]), r["median"]),
+              reverse=True)
+    return {"ready": True, "rows": rows}
+
+
 def _build_players(df: pd.DataFrame, disp: dict[str, str],
                    duration_s: int | None) -> list[dict]:
     """Per-player roster with the relevance verdict, busiest first.
