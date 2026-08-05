@@ -186,6 +186,14 @@
       <h3 class="plot-title">{view.label}</h3>
       <div class="table-wrap">
         <table class="spread-table">
+          <!-- Fixed widths, so the two tables line up column for column even
+               though per-cast numbers are an order of magnitude longer. -->
+          <colgroup>
+            <col class="c-src" />
+            <col class="c-n" />
+            <col span="5" class="c-val" />
+            <col span="2" class="c-n" />
+          </colgroup>
           <thead>
             <tr>
               <th>source</th><th class="num">n</th><th class="num">min</th>
@@ -374,8 +382,17 @@
 
   /* ── Table view ───────────────────────────────────────────────────────── */
   .table-wrap { overflow-x: auto; }
-  .spread-table { width: 100%; border-collapse: collapse; font-family: var(--mono, monospace); font-size: 0.72rem; }
-  .spread-table th, .spread-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .spread-table {
+    width: 100%; min-width: 560px; table-layout: fixed;
+    border-collapse: collapse; font-family: var(--mono, monospace); font-size: 0.72rem;
+  }
+  .c-src { width: 19.5%; }
+  .c-val { width: 11%; }   /* min, q1, median, q3, max */
+  .c-n   { width: 8.5%; }  /* n, crits, low blow */
+  .spread-table th, .spread-table td {
+    text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .spread-table th { color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.62rem; font-weight: 600; }
   .spread-table td { color: var(--text2); }
   .spread-table .num { text-align: right; font-variant-numeric: tabular-nums; }
