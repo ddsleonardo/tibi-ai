@@ -1,8 +1,9 @@
 """
 Global SQLite store for damage + loot stats.
 
-One file (``output/tibiai.db``) holds every hunt's per-hit damage rows and
-per-drop loot rows, keyed to a ``videos`` row by stem. The pipeline keeps
+One file (``output/tibiai.db``) holds every hunt's per-hit damage rows, per-drop
+loot rows and creature self-heals, keyed to a ``videos`` row by stem. The
+pipeline keeps
 writing the per-video CSVs; ``damage_summary.py`` / ``loot_summary.py`` also
 call the ingest helpers here so the same data lands in the DB. The webui report
 endpoint queries the DB (with optional frame windows) instead of re-reading CSVs.
@@ -36,6 +37,9 @@ _LOOT_COLS = [
     "loot_id", "frame", "timestamp", "game_time", "creature", "item",
     "count", "raw_item",
 ]
+# Creature self-heals ("A betrayed wraith healed itself for 537 hitpoints"),
+# lifted straight out of battle_log.json by damage_summary.
+_HEALING_COLS = ["frame", "timestamp", "game_time", "creature", "amount"]
 _BOOL_COLS = {"critical", "kill", "is_bounty", "is_prey", "is_exposed"}
 
 _SCHEMA = """
@@ -88,11 +92,22 @@ CREATE TABLE IF NOT EXISTS loot (
     raw_item  TEXT
 );
 
+CREATE TABLE IF NOT EXISTS healing (
+    id        INTEGER PRIMARY KEY,
+    video_id  INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    frame     INTEGER,
+    timestamp TEXT,
+    game_time TEXT,
+    creature  TEXT,
+    amount    INTEGER
+);
+
 CREATE INDEX IF NOT EXISTS ix_damage_video_frame    ON damage(video_id, frame);
 CREATE INDEX IF NOT EXISTS ix_damage_video_creature ON damage(video_id, creature);
 CREATE INDEX IF NOT EXISTS ix_damage_video_source   ON damage(video_id, source);
 CREATE INDEX IF NOT EXISTS ix_damage_video_player   ON damage(video_id, player);
 CREATE INDEX IF NOT EXISTS ix_loot_video_creature   ON loot(video_id, creature);
+CREATE INDEX IF NOT EXISTS ix_healing_video_creature ON healing(video_id, creature);
 """
 
 
@@ -220,6 +235,12 @@ def ingest_loot(stem: str, df: pd.DataFrame, meta: dict | None = None,
     return _ingest("loot", _LOOT_COLS, stem, df, meta or {}, db_path)
 
 
+def ingest_healing(stem: str, df: pd.DataFrame, meta: dict | None = None,
+                   db_path: Path | str | None = None) -> int:
+    """Replace this video's creature self-heal rows."""
+    return _ingest("healing", _HEALING_COLS, stem, df, meta or {}, db_path)
+
+
 # ---------------------------------------------------------------------------
 # Read helpers (used by the report backend)
 # ---------------------------------------------------------------------------
@@ -242,6 +263,13 @@ def load_damage(conn: sqlite3.Connection, video_id: int,
         params.append(end)
     sql += " ORDER BY frame"
     return pd.read_sql_query(sql, conn, params=params)
+
+
+def load_healing(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:
+    return pd.read_sql_query(
+        "SELECT * FROM healing WHERE video_id = ? ORDER BY frame",
+        conn, params=[video_id],
+    )
 
 
 def load_loot(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:

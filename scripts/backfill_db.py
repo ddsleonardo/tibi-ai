@@ -10,6 +10,7 @@ Usage:
     python scripts/backfill_db.py
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -18,9 +19,17 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from damage_summary import build_healing_table  # noqa: E402
 from lib import db  # noqa: E402
 
 OUTPUT_ROOT = REPO_ROOT / "output"
+
+
+def _read_json(path: Path):
+    if not path.exists():
+        return None
+    with open(path) as f:
+        return json.load(f)
 
 
 def main() -> None:
@@ -45,6 +54,14 @@ def main() -> None:
             df = pd.read_csv(loot_csv)
             n = db.ingest_loot(stem, df)
             print(f"  loot:   {n} rows")
+        # Hunts processed before healing.csv existed still have their battle
+        # log — rebuild the heal rows from it, the way damage_summary does.
+        entries = _read_json(video_dir / "battle_log.json")
+        if entries is not None:
+            heals = build_healing_table(
+                entries, exclude=_read_json(video_dir / "summons.json") or [])
+            n = db.ingest_healing(stem, heals)
+            print(f"  heals:  {n} rows")
         videos += 1
 
     print(f"\nBackfilled {videos} video(s) → {db.DB_PATH}")

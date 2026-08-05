@@ -24,6 +24,7 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 
 DAMAGE_TYPES   = {"damage_dealt", "damage_dealt_by_player"}
+HEAL_TYPE      = "creature_heal"   # "A betrayed wraith healed itself for 537 hitpoints."
 EXP_GAINED     = "experience_gained"
 _RECOVERY_TYPES = {"passive_heal", "mana_gained"}
 
@@ -168,6 +169,32 @@ def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.
     keep = (df["amount"] > min_damage) | (df["source"] == REFLECT_SOURCE)
     df = df[keep].reset_index(drop=True)
     return df
+
+
+# ---------------------------------------------------------------------------
+# Creature healing
+# ---------------------------------------------------------------------------
+
+def build_healing_table(entries: list[dict],
+                        exclude: list[str] | set[str] | None = None) -> pd.DataFrame:
+    """One row per creature self-heal ("A betrayed wraith healed itself for N").
+
+    A creature healing is the log telling us how much of our damage a monster
+    just undid, so it is worth keeping next to the damage table — but it has no
+    attacker and no attribution, hence its own flat table rather than a column.
+    ``exclude`` drops creatures (summons) the damage table also drops.
+    """
+    skip = {c.lower() for c in (exclude or ())}
+    rows = [{
+        "frame":     e["frame"],
+        "timestamp": e["timestamp"],
+        "game_time": e["game_time"],
+        "creature":  e["creature"],
+        "amount":    e["amount"],
+    } for e in entries
+        if e.get("type") == HEAL_TYPE and str(e.get("creature", "")).lower() not in skip]
+    return pd.DataFrame(rows, columns=["frame", "timestamp", "game_time",
+                                       "creature", "amount"])
 
 
 # ---------------------------------------------------------------------------
@@ -794,6 +821,11 @@ def main():
     from lib import db
     n = db.ingest_damage(video_name, df)
     print(f"Ingested {n} damage rows into {db.DB_PATH}")
+
+    heals = build_healing_table(entries, exclude=summons)
+    heals.to_csv(output_dir / "healing.csv", index=False)
+    n = db.ingest_healing(video_name, heals)
+    print(f"Ingested {n} creature self-heal rows")
 
 
 if __name__ == "__main__":
