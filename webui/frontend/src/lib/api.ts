@@ -247,6 +247,28 @@ export interface DamageSpreadData {
   events: SpreadRow[]
 }
 
+/** One creature self-heal on the healing chart. */
+export interface HealPoint {
+  v: number            // hitpoints healed
+  f: number            // video frame
+  t: string | null     // game time
+}
+
+export interface HealRow {
+  creature: string
+  n: number
+  total: number           // hitpoints this creature healed back over the hunt
+  median: number
+  box: SpreadBox | null   // null when there are too few heals to summarise
+  points: HealPoint[]
+}
+
+export interface CreatureHealingData {
+  ready: boolean
+  reason?: string
+  rows: HealRow[]
+}
+
 export interface InstancesData {
   ready: boolean
   reason?: string
@@ -286,6 +308,8 @@ export const api = {
   damageSpread: (name: string, player?: string) =>
     request<DamageSpreadData>(`/videos/${encodeURIComponent(name)}/damage-spread`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
+  creatureHealing: (name: string) =>
+    request<CreatureHealingData>(`/videos/${encodeURIComponent(name)}/creature-healing`),
   frameUrl: (name: string, frame: number, w?: number) =>
     `${base}/videos/${encodeURIComponent(name)}/frame/${frame}${w ? `?w=${w}` : ''}`,
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>

@@ -4,6 +4,7 @@
   import SpellUsageChart from './SpellUsageChart.svelte'
   import CharmChart from './CharmChart.svelte'
   import DamageSpread from './DamageSpread.svelte'
+  import CreatureHealing from './CreatureHealing.svelte'
 
   export let name: string
   export let onClose: () => void
@@ -12,11 +13,15 @@
   let loading = true
   let error = ''
 
-  // ── Tabs: the damage browser plus one per relevant player ───────────────────
-  // `null` is the damage browser (the instance table + frame viewer). Player
-  // tabs — one per player the backend flagged relevant, see
-  // MIN_INSTANCES_PER_MINUTE — are placeholders until their analysis is built.
-  let activeTab: string | null = null
+  // ── Tabs: two hunt-level tabs, then one per relevant player ─────────────────
+  // SUMMARY is hunt-wide analysis that belongs to nobody in particular; BROWSER
+  // is the damage-instance table + frame viewer. Any other value is a player
+  // name — one tab per player the backend flagged relevant, see
+  // MIN_INSTANCES_PER_MINUTE. (Player names are title-cased on the way in, so
+  // they can't collide with these lowercase keys.)
+  const SUMMARY = 'summary'
+  const BROWSER = 'browser'
+  let activeTab: string = SUMMARY
   $: players = meta?.meta?.players ?? []
   $: tabPlayers = players.filter((p) => p.relevant)
   $: activePlayer = tabPlayers.find((p) => p.name === activeTab) ?? null
@@ -277,23 +282,29 @@
   {:else if error}
     <div class="state err">{error}</div>
   {:else}
-    {#if tabPlayers.length}
-      <nav class="tabs" role="tablist">
-        <button class="tab" role="tab" aria-selected={activeTab === null}
-                class:active={activeTab === null} on:click={() => (activeTab = null)}>
-          Damage browser <span class="tab-count">{instances.length.toLocaleString()}</span>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected={activeTab === SUMMARY}
+              class:active={activeTab === SUMMARY} on:click={() => (activeTab = SUMMARY)}>
+        Summary
+      </button>
+      <button class="tab" role="tab" aria-selected={activeTab === BROWSER}
+              class:active={activeTab === BROWSER} on:click={() => (activeTab = BROWSER)}>
+        Damage browser <span class="tab-count">{instances.length.toLocaleString()}</span>
+      </button>
+      {#each tabPlayers as p (p.name)}
+        <button class="tab" role="tab" aria-selected={activeTab === p.name}
+                class:active={activeTab === p.name} on:click={() => (activeTab = p.name)}
+                title="{n(p.instances)} hits · {p.per_min ?? '—'}/min">
+          {p.name} <span class="tab-count">{n(p.instances)}</span>
         </button>
-        {#each tabPlayers as p (p.name)}
-          <button class="tab" role="tab" aria-selected={activeTab === p.name}
-                  class:active={activeTab === p.name} on:click={() => (activeTab = p.name)}
-                  title="{n(p.instances)} hits · {p.per_min ?? '—'}/min">
-            {p.name} <span class="tab-count">{n(p.instances)}</span>
-          </button>
-        {/each}
-      </nav>
-    {/if}
+      {/each}
+    </nav>
 
-    {#if activePlayer}
+    {#if activeTab === SUMMARY}
+      <section class="summary-analysis">
+        <CreatureHealing {name} />
+      </section>
+    {:else if activePlayer}
       <section class="player-analysis">
         <SpellUsageChart {name} player={activePlayer.name} />
         <DamageSpread {name} player={activePlayer.name} />
@@ -463,7 +474,8 @@
   .card h2 { font-size: 0.95rem; margin: 0 0 0.15rem; font-weight: 600; }
 
   /* ── Per-player analysis ──────────────────────────────────────────────── */
-  .player-analysis { display: flex; flex-direction: column; gap: 1rem; }
+  .player-analysis,
+  .summary-analysis { display: flex; flex-direction: column; gap: 1rem; }
 
   /* ── Frame viewer ─────────────────────────────────────────────────────── */
   .frames-layout {
