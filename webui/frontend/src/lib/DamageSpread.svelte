@@ -45,11 +45,12 @@
   type SpreadCat = Cat<SpreadRow, SpreadPoint>
   type SpreadPlot = Plot<SpreadRow, SpreadPoint>
 
-  /** ``splitLow`` keeps Low Blow in its own layer; without it those points are
-   *  simply crits, which is what they are on the per-hit chart. Savage Blow
-   *  always gets its own layer: it amplifies the crits it tags, so its points
-   *  are a different population on both charts. */
-  function plotOf(rows: SpreadRow[], w: number, splitLow: boolean): SpreadPlot {
+  /** ``splitLow`` / ``splitSavage`` keep a crit charm in its own layer; without
+   *  it those points are simply crits. Each chart splits out one charm: Low Blow
+   *  per cast, Savage Blow per hit, where the amplified hits are their own
+   *  population. Splitting both on one chart only muddles it. */
+  function plotOf(rows: SpreadRow[], w: number,
+                  { splitLow = false, splitSavage = false } = {}): SpreadPlot {
     return layout<SpreadRow, SpreadPoint>(rows, w, {
       height: H,
       label: (r) => r.source,
@@ -57,7 +58,8 @@
       points: (r) => r.points,
       value: (p) => p.v,
       layerKeys: ['plain', 'crit', 'low', 'savage'],
-      layer: (p) => (p.s ? 'savage' : splitLow && p.l ? 'low' : p.c ? 'crit' : 'plain'),
+      layer: (p) => (splitSavage && p.s ? 'savage'
+                     : splitLow && p.l ? 'low' : p.c ? 'crit' : 'plain'),
       // Crits (the charm-tagged ones among them) sit in the right half of the
       // band, plain hits in the left, so the two populations can be compared as
       // shapes instead of being read out of one overlapping cloud.
@@ -65,14 +67,16 @@
     })
   }
 
-  // One dot per damage instance, then one dot per cast. Low Blow only gets its
-  // own colour on the cast chart; Savage Blow gets its own on both, and its
-  // legend key and table column only show up when the hunt used the charm.
+  // One dot per damage instance, then one dot per cast. Savage Blow is a mark of
+  // its own on the hit chart, Low Blow on the cast chart; the Savage Blow legend
+  // key and table column only show up when the hunt used the charm.
   $: views = [
-    { kind: 'hit' as const,  label: 'Per hit',  rows: hitRows,   plot: plotOf(hitRows, width, false),
+    { kind: 'hit' as const,  label: 'Per hit',  rows: hitRows,
+      plot: plotOf(hitRows, width, { splitSavage: true }),
       savage: hitRows.some((r) => r.savages > 0) },
-    { kind: 'cast' as const, label: 'Per cast', rows: eventRows, plot: plotOf(eventRows, width, true),
-      savage: eventRows.some((r) => r.savages > 0) },
+    { kind: 'cast' as const, label: 'Per cast', rows: eventRows,
+      plot: plotOf(eventRows, width, { splitLow: true }),
+      savage: false },
   ]
 
   // ── Hover ───────────────────────────────────────────────────────────────────
@@ -246,7 +250,9 @@
         <dt>{hovered.kind === 'hit' ? 'Hit' : 'Cast'}</dt>
         <dd>
           {n(hovered.pt.p.v)}
-          {#if hovered.pt.p.s}<span class="tag savage">savage blow</span>
+          <!-- A cast lumps its hits together, so Savage Blow is not what that
+               number is; per hit it is, and the tag says so. -->
+          {#if hovered.pt.p.s && hovered.kind === 'hit'}<span class="tag savage">savage blow</span>
           {:else if hovered.pt.p.l}<span class="tag low">low blow</span>
           {:else if hovered.pt.p.c}<span class="tag crit">crit</span>{/if}
         </dd>
