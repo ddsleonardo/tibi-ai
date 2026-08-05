@@ -19,7 +19,7 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from damage_summary import build_healing_table  # noqa: E402
+from damage_summary import build_healing_table, build_mana_drain_table  # noqa: E402
 from lib import db  # noqa: E402
 
 OUTPUT_ROOT = REPO_ROOT / "output"
@@ -54,14 +54,18 @@ def main() -> None:
             df = pd.read_csv(loot_csv)
             n = db.ingest_loot(stem, df)
             print(f"  loot:   {n} rows")
-        # Hunts processed before healing.csv existed still have their battle
-        # log — rebuild the heal rows from it, the way damage_summary does.
+        # Hunts processed before healing.csv / mana_drain.csv existed still have
+        # their battle log — rebuild those rows from it, the way damage_summary
+        # does.
         entries = _read_json(video_dir / "battle_log.json")
         if entries is not None:
-            heals = build_healing_table(
-                entries, exclude=_read_json(video_dir / "summons.json") or [])
+            summons = _read_json(video_dir / "summons.json") or []
+            heals = build_healing_table(entries, exclude=summons)
             n = db.ingest_healing(stem, heals)
             print(f"  heals:  {n} rows")
+            drains = build_mana_drain_table(entries, exclude=summons)
+            n = db.ingest_mana_drain(stem, drains)
+            print(f"  drains: {n} rows")
         videos += 1
 
     print(f"\nBackfilled {videos} video(s) → {db.DB_PATH}")

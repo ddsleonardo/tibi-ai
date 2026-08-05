@@ -2,7 +2,8 @@
 Global SQLite store for damage + loot stats.
 
 One file (``output/tibiai.db``) holds every hunt's per-hit damage rows, per-drop
-loot rows and creature self-heals, keyed to a ``videos`` row by stem. The
+loot rows, creature self-heals and mana drains, keyed to a ``videos`` row by
+stem. The
 pipeline keeps
 writing the per-video CSVs; ``damage_summary.py`` / ``loot_summary.py`` also
 call the ingest helpers here so the same data lands in the DB. The webui report
@@ -40,6 +41,10 @@ _LOOT_COLS = [
 # Creature self-heals ("A betrayed wraith healed itself for 537 hitpoints"),
 # lifted straight out of battle_log.json by damage_summary.
 _HEALING_COLS = ["frame", "timestamp", "game_time", "creature", "amount"]
+# Mana a creature drained off a player ("You lose 67 mana due to an attack by
+# a lost berserker"), same provenance as the heals.
+_MANA_DRAIN_COLS = ["frame", "timestamp", "game_time", "player", "creature",
+                    "amount"]
 _BOOL_COLS = {"critical", "kill", "is_bounty", "is_prey", "is_exposed"}
 
 _SCHEMA = """
@@ -102,12 +107,24 @@ CREATE TABLE IF NOT EXISTS healing (
     amount    INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS mana_drain (
+    id        INTEGER PRIMARY KEY,
+    video_id  INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    frame     INTEGER,
+    timestamp TEXT,
+    game_time TEXT,
+    player    TEXT,
+    creature  TEXT,
+    amount    INTEGER
+);
+
 CREATE INDEX IF NOT EXISTS ix_damage_video_frame    ON damage(video_id, frame);
 CREATE INDEX IF NOT EXISTS ix_damage_video_creature ON damage(video_id, creature);
 CREATE INDEX IF NOT EXISTS ix_damage_video_source   ON damage(video_id, source);
 CREATE INDEX IF NOT EXISTS ix_damage_video_player   ON damage(video_id, player);
 CREATE INDEX IF NOT EXISTS ix_loot_video_creature   ON loot(video_id, creature);
 CREATE INDEX IF NOT EXISTS ix_healing_video_creature ON healing(video_id, creature);
+CREATE INDEX IF NOT EXISTS ix_mana_drain_video_creature ON mana_drain(video_id, creature);
 """
 
 
@@ -241,6 +258,12 @@ def ingest_healing(stem: str, df: pd.DataFrame, meta: dict | None = None,
     return _ingest("healing", _HEALING_COLS, stem, df, meta or {}, db_path)
 
 
+def ingest_mana_drain(stem: str, df: pd.DataFrame, meta: dict | None = None,
+                      db_path: Path | str | None = None) -> int:
+    """Replace this video's mana-drain rows."""
+    return _ingest("mana_drain", _MANA_DRAIN_COLS, stem, df, meta or {}, db_path)
+
+
 # ---------------------------------------------------------------------------
 # Read helpers (used by the report backend)
 # ---------------------------------------------------------------------------
@@ -268,6 +291,13 @@ def load_damage(conn: sqlite3.Connection, video_id: int,
 def load_healing(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:
     return pd.read_sql_query(
         "SELECT * FROM healing WHERE video_id = ? ORDER BY frame",
+        conn, params=[video_id],
+    )
+
+
+def load_mana_drain(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:
+    return pd.read_sql_query(
+        "SELECT * FROM mana_drain WHERE video_id = ? ORDER BY frame",
         conn, params=[video_id],
     )
 

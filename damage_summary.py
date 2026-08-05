@@ -26,6 +26,9 @@ import pandas as pd
 DAMAGE_TYPES   = {"damage_dealt", "damage_dealt_by_player"}
 HEAL_TYPE      = "creature_heal"   # "A betrayed wraith healed itself for 537 hitpoints."
 EXP_GAINED     = "experience_gained"
+# "You lose 67 mana due to an attack by a lost berserker", plus the two names
+# the same line for somebody else has carried as postprocess was reworked.
+MANA_DRAIN_TYPES = {"mana_drain", "player_mana_drain", "mana_drain_by_player"}
 _RECOVERY_TYPES = {"passive_heal", "mana_gained"}
 
 DAMAGE_RUNES = {
@@ -195,6 +198,42 @@ def build_healing_table(entries: list[dict],
         if e.get("type") == HEAL_TYPE and str(e.get("creature", "")).lower() not in skip]
     return pd.DataFrame(rows, columns=["frame", "timestamp", "game_time",
                                        "creature", "amount"])
+
+
+# ---------------------------------------------------------------------------
+# Mana drain
+# ---------------------------------------------------------------------------
+
+# Mana Buffer is damage soaked by the mana pool, not a drain: it rides on the
+# same log line but is an order of magnitude bigger (thousands against a median
+# of ~90), so leaving it in would swamp every drain distribution it lands in.
+_MANA_BUFFER = "mana buffer"
+
+
+def build_mana_drain_table(entries: list[dict],
+                           exclude: list[str] | set[str] | None = None) -> pd.DataFrame:
+    """One row per mana-drain hit ("You lose 67 mana due to an attack by a N").
+
+    The mirror image of the damage table — mana a creature took off a player —
+    and like the heals it has no attribution to a spell, so it gets its own flat
+    table. ``player`` is ``you`` for our own drains and the resolved name for
+    anyone else's, matching how the damage table names players. ``exclude``
+    drops creatures (summons) the damage table also drops.
+    """
+    skip = {c.lower() for c in (exclude or ())}
+    rows = [{
+        "frame":     e["frame"],
+        "timestamp": e["timestamp"],
+        "game_time": e["game_time"],
+        "player":    e.get("player", "you"),
+        "creature":  e["creature"],
+        "amount":    e["amount"],
+    } for e in entries
+        if e.get("type") in MANA_DRAIN_TYPES
+        and str(e.get("creature", "")).lower() not in skip
+        and _MANA_BUFFER not in str(e.get("bonus") or "").lower()]
+    return pd.DataFrame(rows, columns=["frame", "timestamp", "game_time",
+                                       "player", "creature", "amount"])
 
 
 # ---------------------------------------------------------------------------
@@ -826,6 +865,11 @@ def main():
     heals.to_csv(output_dir / "healing.csv", index=False)
     n = db.ingest_healing(video_name, heals)
     print(f"Ingested {n} creature self-heal rows")
+
+    drains = build_mana_drain_table(entries, exclude=summons)
+    drains.to_csv(output_dir / "mana_drain.csv", index=False)
+    n = db.ingest_mana_drain(video_name, drains)
+    print(f"Ingested {n} mana-drain rows")
 
 
 if __name__ == "__main__":
