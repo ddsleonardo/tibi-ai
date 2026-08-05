@@ -38,10 +38,11 @@
   $: hasRows = hitRows.length > 0 || eventRows.length > 0
 
   // ── Layout ──────────────────────────────────────────────────────────────────
-  const PAD = { l: 54, r: 14, t: 12, b: 30 }
+  const PAD = { l: 60, r: 14, t: 12, b: 30 }
   const H = 340
   const CHAR_W = 6.6                       // ~11px sans, close enough to lay out
   const BOX_MAX = 44
+  const GAP = 1.5                          // clearance either side of the axis
   let width = 760                          // bound to the card, so the SVG reflows
 
   type Placed = { x: number; y: number; p: SpreadPoint }
@@ -60,8 +61,8 @@
   }
 
   /** Spread the dots of one category so a stack of equal values stays readable.
-   *  Deterministic, so the picture doesn't reshuffle on every re-render. */
-  const jitter = (i: number) => (((i * 2654435761) % 1024) / 1024 - 0.5)
+   *  Deterministic (0…1), so the picture doesn't reshuffle on every re-render. */
+  const jitter = (i: number) => ((i * 2654435761) % 1024) / 1024
 
   function niceTicks(max: number): number[] {
     if (max <= 0) return [0]
@@ -101,8 +102,12 @@
         },
         plain: [], crit: [], low: [],
       }
+      // Crits (Low Blow among them) sit in the right half of the band, plain
+      // hits in the left, so the two populations can be compared as shapes
+      // instead of being read out of one overlapping cloud.
       row.points.forEach((p, k) => {
-        const placed = { x: cx + jitter(k + i * 7919) * spread, y: y(p.v), p }
+        const off = (GAP + jitter(k + i * 7919) * (spread / 2 - GAP)) * (p.c || p.l ? 1 : -1)
+        const placed = { x: cx + off, y: y(p.v), p }
         if (splitLow && p.l) cat.low.push(placed)
         else if (p.c) cat.crit.push(placed)
         else cat.plain.push(placed)
@@ -157,8 +162,6 @@
 
   // ── Formatting ──────────────────────────────────────────────────────────────
   const n = (x: number) => Math.round(x).toLocaleString()
-  const compact = (x: number) =>
-    x >= 10_000 ? `${(x / 1000).toFixed(0)}k` : x >= 1000 ? `${(x / 1000).toFixed(1)}k` : n(x)
   const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s)
   const lo = (r: SpreadRow) => Math.min(...r.points.map((p) => p.v))
   const hi = (r: SpreadRow) => Math.max(...r.points.map((p) => p.v))
@@ -197,7 +200,7 @@
                 <td class="num">{n(r.n)}</td>
                 <td class="num">{n(lo(r))}</td>
                 <td class="num">{r.box ? n(r.box.q1) : '—'}</td>
-                <td class="num">{r.box ? n(r.box.med) : '—'}</td>
+                <td class="num">{n(r.median)}</td>
                 <td class="num">{r.box ? n(r.box.q3) : '—'}</td>
                 <td class="num">{n(hi(r))}</td>
                 <td class="num">{n(r.crits)}</td>
@@ -220,7 +223,7 @@
         {#each view.plot.ticks as t}
           {@const y = PAD.t + view.plot.plotH * (1 - t / view.plot.ymax)}
           <line class="grid" x1={PAD.l} x2={PAD.l + view.plot.plotW} y1={y} y2={y} />
-          <text class="tick" x={PAD.l - 8} y={y + 3.5} text-anchor="end">{compact(t)}</text>
+          <text class="tick" x={PAD.l - 8} y={y + 3.5} text-anchor="end">{n(t)}</text>
         {/each}
 
         {#each view.plot.cats as cat (cat.row.source)}
@@ -285,7 +288,7 @@
     <strong>{hovered.cat.row.source}</strong>
     <span class="tip-words">
       {n(hovered.cat.row.n)} {hovered.kind === 'hit' ? 'hits' : 'casts'}
-      {#if hovered.cat.row.box} · median {n(hovered.cat.row.box.med)}{/if}
+      · median {n(hovered.cat.row.median)}
     </span>
     <dl>
       {#if hovered.cat.row.box}
@@ -359,7 +362,7 @@
   .cat.on .dot.crit, .cat.on .dot.low { fill-opacity: 1; }
   .halo { fill: none; stroke: var(--text); stroke-width: 1.5; }
 
-  .legend { display: flex; gap: 0.9rem; padding-left: 54px; }
+  .legend { display: flex; gap: 0.9rem; padding-left: 60px; }
   .key { font-size: 0.7rem; color: var(--text3); }
   .key::before {
     content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;

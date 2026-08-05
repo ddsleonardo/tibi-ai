@@ -498,22 +498,24 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
                 "n": len(pts),
                 "crits": int(grp["crit"].sum()),
                 "lows": int(grp["low"].sum()),
+                # Always present, even when there are too few points for a box —
+                # it is what the charts sort on.
+                "median": float(grp["amount"].median()),
                 "box": _box(grp["amount"].astype(float)),
                 "points": pts,
             })
+        # Hardest-hitting spell first. Each view sorts on its own median, so the
+        # two charts can disagree: a spell that hits many creatures for little
+        # ranks low per hit and high per cast, which is the point of showing both.
+        out.sort(key=lambda r: r["median"], reverse=True)
         return out
 
-    hit_rows = _series(hits, "hits")
-    event_rows = _series(events, "events")
-
-    # One order for both charts, busiest spell first, so a spell keeps its column.
-    order = {r["source"]: i for i, r in enumerate(
-        sorted(event_rows, key=lambda r: r["n"], reverse=True))}
-    last = len(order)
-    hit_rows.sort(key=lambda r: order.get(r["source"], last))
-    event_rows.sort(key=lambda r: order.get(r["source"], last))
-
-    return {"ready": True, "player": player, "hits": hit_rows, "events": event_rows}
+    return {
+        "ready": True,
+        "player": player,
+        "hits": _series(hits, "hits"),
+        "events": _series(events, "events"),
+    }
 
 
 def _build_players(df: pd.DataFrame, disp: dict[str, str],

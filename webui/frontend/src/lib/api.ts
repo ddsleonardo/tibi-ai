@@ -233,6 +233,7 @@ export interface SpreadRow {
   n: number
   crits: number
   lows: number
+  median: number
   box: SpreadBox | null   // null when there are too few points to summarise
   points: SpreadPoint[]
 }
