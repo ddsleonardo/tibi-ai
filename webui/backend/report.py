@@ -526,6 +526,42 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
     }
 
 
+def build_creature_healing(stem: str) -> dict:
+    """Per-creature self-heal distributions, as points plus a box summary.
+
+    One row per creature that healed itself during the hunt, shaped like the
+    damage spread's rows so both charts share a layout. There is no player
+    dimension: nobody casts these, the creature does, and the interesting
+    question is how big a chunk each species heals back at a time.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB",
+                    "rows": []}
+        df = db.load_healing(conn, vid)
+    finally:
+        conn.close()
+
+    rows = []
+    for creature, grp in df.groupby("creature", dropna=True):
+        amounts = grp["amount"].astype(float)
+        rows.append({
+            "creature": str(creature),
+            "n": int(len(grp)),
+            "total": int(grp["amount"].sum()),
+            "median": float(amounts.median()),
+            "box": _box(amounts),
+            "points": [{"v": int(v), "f": int(f), "t": None if pd.isna(t) else str(t)}
+                       for v, f, t in zip(grp["amount"], grp["frame"],
+                                          grp["game_time"])],
+        })
+    # Biggest healer first, same ordering rule as the damage spread.
+    rows.sort(key=lambda r: r["median"], reverse=True)
+    return {"ready": True, "rows": rows}
+
+
 def _build_players(df: pd.DataFrame, disp: dict[str, str],
                    duration_s: int | None) -> list[dict]:
     """Per-player roster with the relevance verdict, busiest first.

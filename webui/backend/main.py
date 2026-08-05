@@ -346,6 +346,14 @@ def get_damage_spread(name: str, player: str | None = None) -> dict:
     return report.build_damage_spread(Path(name).stem, player=player)
 
 
+@app.get("/api/videos/{name}/creature-healing")
+def get_creature_healing(name: str) -> dict:
+    """Per-creature self-heal distributions, for the healing box plot."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return report.build_creature_healing(Path(name).stem)
+
+
 @app.get("/api/videos/{name}/frame/{frame_no}")
 def get_frame(name: str, frame_no: int, w: int = 0) -> Response:
     """Serve a single video frame by frame index as JPEG (for the frame viewer).
