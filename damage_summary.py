@@ -46,6 +46,18 @@ REFLECT_ELEMENT = "physical"  # reflection dealt to creatures is always physical
 RUNE_ATTRIBUTION_FRAMES  = 12  # max frames between item_use and damage
 SPELL_ATTRIBUTION_FRAMES = 0   # spells and their damage appear on the same frame
 
+# Death Echo strikes twice off a single cast: on impact, then again one second
+# later for half the damage, repeating the first strike's crit. Only the impact
+# has a cast line in the local chat, so frame-equality spell attribution — which
+# needs one — can never see the delayed strike. Window is expressed in seconds
+# rather than frames so it holds whatever the video's fps.
+ECHO_SPELL       = "exevo mort ora"   # Death Echo
+ECHO_DELAY_RANGE = (0.90, 1.20)  # observed 0.98-1.08s; the upper slack is
+                                 # harvest lag (the log line lands on the next
+                                 # frame the change detector fires on)
+ECHO_RATIO       = 0.50          # second strike / first strike, per creature
+ECHO_RATIO_TOL   = 0.02          # OCR + the game's own rounding
+
 _NON_DAMAGE_SPELLS = {"exori kor", "exori moe"}
 
 _CHARM_RE = re.compile(r'(\w[\w ]*charm)', re.IGNORECASE)
@@ -299,6 +311,99 @@ def _assign_spell_sources(df: pd.DataFrame, spell_entries: list[dict]) -> pd.Dat
             df.loc[mask, "source"] = df.loc[mask, "frame"].apply(
                 lambda f, fm=frame_map: _nearest_in(fm, f)
             )
+
+    return df
+
+
+# ---------------------------------------------------------------------------
+# Death Echo's delayed second strike
+# ---------------------------------------------------------------------------
+
+def _ts_seconds(ts: str) -> float:
+    """Seconds into the video from a ``MM:SS.ss`` harvest timestamp."""
+    parts = str(ts).split(":")
+    try:
+        return sum(float(p) * 60 ** i for i, p in enumerate(reversed(parts)))
+    except ValueError:
+        return float("nan")
+
+
+def _echo_match_score(first: pd.DataFrame, second: pd.DataFrame) -> float:
+    """Fraction of ``second``'s hits that read as a half-strength repeat of one
+    in ``first``: same creature, same crit flag, at most half the damage.
+
+    Pairing is greedy and consumes the largest eligible first-strike hit, so two
+    hits on the same creature can't both claim it. The bound is one-sided —
+    anything at or below half passes — because a second strike that kills is
+    capped at the creature's remaining HP and lands *under* half.
+    """
+    pool: dict[tuple, list[int]] = defaultdict(list)
+    for row in first.itertuples():
+        pool[(row.creature, bool(row.critical))].append(row.amount)
+
+    matched = 0
+    for row in second.itertuples():
+        key = (row.creature, bool(row.critical))
+        eligible = [a for a in pool[key]
+                    if a > 0 and row.amount / a <= ECHO_RATIO + ECHO_RATIO_TOL]
+        if eligible:
+            pool[key].remove(max(eligible))
+            matched += 1
+    return matched / len(second) if len(second) else 0.0
+
+
+def _assign_echo_second_hits(df: pd.DataFrame) -> pd.DataFrame:
+    """Attribute Death Echo's delayed second strike, per player.
+
+    For every frame carrying an attributed Death Echo impact, look ~1s ahead for
+    a frame whose hits are *all* still unattributed, and score the candidates on
+    how well they read as a half-strength repeat. The best scorer is tagged with
+    the echo's source and ``is_echo=True``; ties break toward a 1.00s delay.
+
+    Candidate frames must be wholly unattributed. A frame that already carries
+    an attributed hit belongs to a cast of its own, and stealing its leftovers
+    would be guesswork — better to leave those few hits unsourced.
+
+    Must run after :func:`_normalise_spell_sources`, which is what turns OCR'd
+    cast words into the canonical ``ECHO_SPELL`` this matches on.
+    """
+    df = df.copy()
+    df["is_echo"] = False
+    if df.empty or not (df["source"] == ECHO_SPELL).any():
+        return df
+
+    lo, hi = ECHO_DELAY_RANGE
+
+    for player in df["player"].dropna().unique():
+        pdf = df[df["player"] == player]
+        by_frame = {f: g for f, g in pdf.groupby("frame")}
+        frames   = sorted(by_frame)
+        # One timestamp per frame — every hit on a frame shares it.
+        secs = {f: _ts_seconds(g["timestamp"].iloc[0]) for f, g in by_frame.items()}
+
+        impacts = [f for f in frames if (by_frame[f]["source"] == ECHO_SPELL).any()]
+        free    = [f for f in frames if by_frame[f]["source"].isna().all()]
+        claimed: set[int] = set()
+
+        for f in impacts:
+            t = secs[f]
+            i = bisect.bisect_left(free, f)  # frames are monotonic in time
+            best = None
+            for c in free[i:]:
+                delay = secs[c] - t
+                if delay > hi:
+                    break
+                if delay < lo or c in claimed:
+                    continue
+                score = _echo_match_score(by_frame[f], by_frame[c])
+                rank  = (score, -abs(delay - 1.0))
+                if score > 0 and (best is None or rank > best[0]):
+                    best = (rank, c)
+            if best is not None:
+                claimed.add(best[1])
+                rows = by_frame[best[1]].index
+                df.loc[rows, "source"]  = ECHO_SPELL
+                df.loc[rows, "is_echo"] = True
 
     return df
 
@@ -811,16 +916,25 @@ def main():
     after  = int(df["source"].isna().sum())
     print(f"Spell attribution: {before - after} assigned, {after} still unassigned")
 
+    # Normalise OCR'd spell words to canonical names from spells.json. Runs
+    # before the echo pass, which matches on the canonical words, and before the
+    # "(unknown)" fill, which is not a spell and has no business in the matcher.
+    if spell_list:
+        df = _normalise_spell_sources(df, spell_list)
+
+    # Death Echo's delayed second strike, which has no cast line of its own
+    df = _assign_echo_second_hits(df)
+    echo = df["is_echo"]
+    print(f"Death Echo: {int(echo.sum())} second-strike hits over "
+          f"{df.loc[echo, 'frame'].nunique()} casts, "
+          f"{int(df['source'].isna().sum())} still unassigned")
+
     # For non-you players, damage still unattributed after spell matching is
     # invisible in the logs (runes/melee are not shown for other players), so
     # fall back to "(unknown)" to keep those hits in sourced-hit filters.
     # (Must run AFTER spell attribution, or it would mask their spell casts.)
     other_mask = (df["player"] != "you") & df["source"].isna()
     df.loc[other_mask, "source"] = "(unknown)"
-
-    # Normalise OCR'd spell words to canonical names from spells.json
-    if spell_list:
-        df = _normalise_spell_sources(df, spell_list)
 
     # Player normalisation
     df = _normalise_players(df, min_hits=args.min_hits)

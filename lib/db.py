@@ -32,7 +32,7 @@ _DAMAGE_COLS = [
     "damage_id", "frame", "timestamp", "game_time", "player", "creature",
     "amount", "critical", "source", "kill", "bonus_raw", "is_bounty",
     "is_prey", "is_exposed", "charms", "recovery_hp", "recovery_mana",
-    "true_damage", "amount_elem_corrected",
+    "true_damage", "amount_elem_corrected", "is_echo",
 ]
 _LOOT_COLS = [
     "loot_id", "frame", "timestamp", "game_time", "creature", "item",
@@ -45,7 +45,7 @@ _HEALING_COLS = ["frame", "timestamp", "game_time", "creature", "amount"]
 # a lost berserker"), same provenance as the heals.
 _MANA_DRAIN_COLS = ["frame", "timestamp", "game_time", "player", "creature",
                     "amount"]
-_BOOL_COLS = {"critical", "kill", "is_bounty", "is_prey", "is_exposed"}
+_BOOL_COLS = {"critical", "kill", "is_bounty", "is_prey", "is_exposed", "is_echo"}
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS videos (
@@ -81,7 +81,8 @@ CREATE TABLE IF NOT EXISTS damage (
     recovery_hp           INTEGER,
     recovery_mana         INTEGER,
     true_damage           REAL,
-    amount_elem_corrected REAL
+    amount_elem_corrected REAL,
+    is_echo               INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS loot (
@@ -132,6 +133,15 @@ CREATE INDEX IF NOT EXISTS ix_mana_drain_video_creature ON mana_drain(video_id, 
 # Connection / schema
 # ---------------------------------------------------------------------------
 
+# Columns added after the schema first shipped. CREATE TABLE IF NOT EXISTS is a
+# no-op against an existing DB, so each one needs an explicit ALTER here. Keep
+# them last in _SCHEMA too — ALTER TABLE can only append — so a fresh DB and a
+# migrated one end up with identical column order.
+_ADDED_COLUMNS = [
+    ("damage", "is_echo", "INTEGER"),
+]
+
+
 def connect(db_path: Path | str | None = None) -> sqlite3.Connection:
     """Open the DB (creating it + the schema if needed). Foreign keys on."""
     path = Path(db_path) if db_path else DB_PATH
@@ -140,6 +150,11 @@ def connect(db_path: Path | str | None = None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(_SCHEMA)
+    for table, col, decl in _ADDED_COLUMNS:
+        have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if col not in have:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    conn.commit()
     return conn
 
 
