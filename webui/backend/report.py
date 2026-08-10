@@ -197,18 +197,13 @@ def _events(df: pd.DataFrame) -> pd.DataFrame:
     and lands on the same frame as our own spell. Unattributed hits key on NaN
     and become the unknown bucket.
 
-    ``is_echo`` rides along: Death Echo lands a second event off a single cast,
-    so those events carry hits and damage but must not be counted as casts.
-
-    Returns columns: source, words (the raw incantation), hits, damage, is_echo.
+    Returns columns: source, words (the raw incantation), hits, damage.
     """
     df = df.copy()
     df["source"] = df["source"].where(~df["source"].map(_is_unknown))
-    df["is_echo"] = (_as_bool(df["is_echo"]) if "is_echo" in df.columns
-                     else pd.Series(False, index=df.index))
     return df.groupby(["player", "damage_id", "source"], dropna=False).agg(
         hits=("amount", "size"), damage=("amount", "sum"),
-        words=("source_raw", "first"), is_echo=("is_echo", "max"),
+        words=("source_raw", "first"),
     ).reset_index()
 
 
@@ -252,7 +247,7 @@ def build_spell_usage(stem: str, player: str | None = None) -> dict:
     is_reflect = ev["source"].str.lower() == REFLECT_SOURCE
     attributed = ev[ev["source"].notna() & ~is_reflect]
     by_source = attributed.groupby("source").agg(
-        casts=("is_echo", lambda s: int((~s).sum())), hits=("hits", "sum"),
+        casts=("hits", "size"), hits=("hits", "sum"),
         damage=("damage", "sum"), words=("words", "first"),
     ).reset_index()
     by_source = by_source.sort_values("casts", ascending=False)
@@ -274,7 +269,7 @@ def build_spell_usage(stem: str, player: str | None = None) -> dict:
         "unknown": _bucket(ev[ev["source"].isna()]),
         "reflection": _bucket(ev[is_reflect]),
         "totals": {
-            "casts": int((~ev["is_echo"]).sum()),
+            "casts": int(len(ev)),
             "hits": int(ev["hits"].sum()),
             "damage": int(ev["damage"].sum()),
         },
@@ -406,10 +401,12 @@ def build_charm_usage(stem: str, player: str | None = None) -> dict:
 MIN_CREATURE_ATTACKS = 50
 MIN_SPELL_CASTS = 50
 
-# One attack = one frame's worth of damage from one player through one source.
-# damage_id maps 1:1 onto frame, so this is the frame grouping; source is in the
-# key because a frame can hold two attacks from the same player (a rune landing
-# on the same frame as a melee swing), and those are two separate rolls.
+# One attack = one damage_id's worth of damage from one player through one
+# source. damage_id is a frame, bar one case: Death Echo's delayed strike takes
+# the id of the cast it came from, so a cast and its echo are one attack and its
+# repeated crit counts once. Source is in the key because a frame can hold two
+# attacks from the same player (a rune landing on the same frame as a melee
+# swing), and those are two separate rolls.
 _ATTACK_KEY = ["player", "damage_id", "source"]
 
 
@@ -490,13 +487,7 @@ def build_crit_rates(stem: str, player: str | None = None) -> dict:
     # A critical hit that Low Blow did not tag is the base roll landing.
     df["base_crit"] = df["crit"] & ~df["low"]
 
-    # Death Echo's second strike repeats the impact's crit instead of rolling
-    # its own (see damage_summary._assign_echo_second_hits), so keeping it would
-    # enter the same roll into the denominator twice.
-    is_echo = (_as_bool(df["is_echo"]) if "is_echo" in df.columns
-               else pd.Series(False, index=df.index))
-
-    rows = df[~is_proc & ~is_reflect & ~is_echo]
+    rows = df[~is_proc & ~is_reflect]
     if rows.empty:
         return empty
 
@@ -604,6 +595,11 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
     * unattributed rows and ``damage reflection`` — not a spell we cast;
     * proc-charm rows (see ``CRIT_CHARMS``) — the charm's own damage instance,
       a separate roll that has nothing to do with the spell's own numbers;
+    * for ``hits`` only, Death Echo's delayed strike — a deterministic half of
+      the impact rather than a roll of its own, so plotting it would just
+      duplicate every point at half scale and split the distribution in two.
+      ``events`` keeps it: it shares the cast's damage_id, so it sums into that
+      cast's point, which is what a cast of Death Echo actually delivers;
     * for ``hits`` only, killing blows — the log records the damage the creature
       actually took, so a kill is capped at its remaining HP and lands in a long
       low tail that is an artefact of the creature dying, not of the spell.
@@ -650,12 +646,14 @@ def build_damage_spread(stem: str, player: str | None = None) -> dict:
     df["low"] = tags.map(lambda cs: "low blow charm" in cs)
     df["savage"] = tags.map(lambda cs: "savage blow charm" in cs)
     df["killed"] = _as_bool(df["kill"]) if "kill" in df.columns else False
+    df["echo"] = (_as_bool(df["is_echo"]) if "is_echo" in df.columns
+                  else pd.Series(False, index=df.index))
 
     spells = df[df["source"].map(lambda s: not _is_unknown(s)) & ~is_reflect & ~is_proc]
     if spells.empty:
         return empty
 
-    hits = spells[~spells["killed"]]
+    hits = spells[~spells["killed"] & ~spells["echo"]]
     events = spells.groupby(["player", "damage_id", "source"], dropna=False).agg(
         amount=("amount", "sum"), hits=("amount", "size"),
         crit=("crit", "max"), low=("low", "max"), savage=("savage", "max"),
