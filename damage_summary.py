@@ -84,6 +84,9 @@ def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.
 
     damage_id groups by frame only — all hits on the same frame share an ID,
     since same-frame hits must come from the same source (rune or spell).
+    (:func:`_assign_echo_second_hits` later reissues a few of these: Death
+    Echo's delayed strike joins the id of the cast it came from, so the id is
+    one *attack* rather than strictly one frame.)
     """
     rows = []
     damage_id   = 0
@@ -364,6 +367,10 @@ def _assign_echo_second_hits(df: pd.DataFrame) -> pd.DataFrame:
     an attributed hit belongs to a cast of its own, and stealing its leftovers
     would be guesswork — better to leave those few hits unsourced.
 
+    The tagged hits also take on the impact's ``damage_id``, which is what makes
+    one cast one attack for everything downstream: per-cast damage sums both
+    strikes, and the repeated crit enters the rate as the single roll it is.
+
     Must run after :func:`_normalise_spell_sources`, which is what turns OCR'd
     cast words into the canonical ``ECHO_SPELL`` this matches on.
     """
@@ -402,8 +409,9 @@ def _assign_echo_second_hits(df: pd.DataFrame) -> pd.DataFrame:
             if best is not None:
                 claimed.add(best[1])
                 rows = by_frame[best[1]].index
-                df.loc[rows, "source"]  = ECHO_SPELL
-                df.loc[rows, "is_echo"] = True
+                df.loc[rows, "source"]    = ECHO_SPELL
+                df.loc[rows, "is_echo"]   = True
+                df.loc[rows, "damage_id"] = by_frame[f]["damage_id"].iloc[0]
 
     return df
 
