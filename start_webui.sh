@@ -1,23 +1,26 @@
 #!/usr/bin/env bash
-set -e
+# Start both halves of the web UI: the FastAPI backend and the Vite dev server.
+# Ctrl-C stops both.
+set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")" && pwd)"
+cd "$REPO"
+
+# bun is often installed outside the default PATH.
 export PATH="$HOME/node/bin:$PATH"
 
-source "$REPO/.venv/bin/activate"
+command -v uv  >/dev/null || { echo "uv not found — https://docs.astral.sh/uv/"; exit 1; }
+command -v bun >/dev/null || { echo "bun not found — https://bun.sh/"; exit 1; }
 
-# Start backend
-uvicorn webui.backend.main:app --port 8000 --reload &
+uv run tibiai serve --reload &
 BACKEND_PID=$!
 
-# Start frontend
-cd "$REPO/webui/frontend"
-bun run dev &
+(cd "$REPO/frontend" && bun run dev) &
 FRONTEND_PID=$!
 
 cleanup() {
-    kill $BACKEND_PID $FRONTEND_PID 2>/dev/null
-    wait 2>/dev/null
+    kill "$BACKEND_PID" "$FRONTEND_PID" 2>/dev/null || true
+    wait 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 

@@ -25,8 +25,8 @@ saved to font_template/words/ and registered in font_template/words.json.
 
 Usage
 -----
-    python learn_word_glyphs.py videos/prison_minus3_pt1.mp4
-    python learn_word_glyphs.py videos/prison_minus3_pt1.mp4 \\
+    tibiai learn-glyphs videos/prison_minus3_pt1.mp4
+    tibiai learn-glyphs videos/prison_minus3_pt1.mp4 \\
         --sample-rate 0.001 --region server_log --min-run 3
 
 The script requires calibration.json and a per-video background template to

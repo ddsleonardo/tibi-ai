@@ -8,7 +8,7 @@ the web UI's Hunt Planner preset picker doesn't depend on network access
 Stores name + city per place; city is used as a dropdown subtitle.
 
 Usage:
-    python scripts/fetch_hunting_places.py
+    uv run python scripts/fetch_hunting_places.py
 """
 
 import json

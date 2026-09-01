@@ -8,7 +8,8 @@ Saves spells.json under data/. Re-run when the game updates.
 The generated spells.json is consumed by other modules:
 
     import json
-    with open("spells.json") as f:
+    from tibiai.paths import SPELLS_JSON
+    with open(SPELLS_JSON) as f:
         SPELL_BY_WORDS = {s["words"]: s for s in json.load(f) if s.get("words")}
 
 Creature resistances are fetched on demand via fetch_creature_resistance()

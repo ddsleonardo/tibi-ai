@@ -7,7 +7,7 @@ pipeline. Idempotent — safe to re-run (each video's rows are replaced, not
 duplicated).
 
 Usage:
-    python scripts/backfill_db.py
+    uv run python scripts/backfill_db.py
 """
 
 import json

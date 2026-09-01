@@ -2,7 +2,7 @@
 Post-process extracted log: classify messages with templates.
 
 Usage:
-    python postprocess.py <video_path> [--output-dir output/<video>/]
+    tibiai postprocess <video_path> [--output-dir output/<video>/]
 """
 
 import argparse

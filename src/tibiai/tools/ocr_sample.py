@@ -10,8 +10,8 @@ Prints a JSON sentinel on the last line when done:
     {"OCR_SAMPLE_DONE": true, "count": N}
 
 Usage:
-    python ocr_sample.py videos/my_run.mp4
-    python ocr_sample.py videos/my_run.mp4 --frames 10 --region server_log
+    tibiai ocr-sample videos/my_run.mp4
+    tibiai ocr-sample videos/my_run.mp4 --frames 10 --region server_log
 """
 
 from __future__ import annotations

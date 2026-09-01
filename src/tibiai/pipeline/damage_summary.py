@@ -2,8 +2,8 @@
 Build a damage summary table from battle_log.json and spell_log.json.
 
 Usage:
-    python damage_summary.py <video_path>
-    python damage_summary.py <video_path> [--output-dir output/<video>/]
+    tibiai damage <video_path>
+    tibiai damage <video_path> [--output-dir output/<video>/]
 
 Produces output/<video>/damage.csv.
 """

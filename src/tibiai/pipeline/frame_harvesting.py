@@ -13,8 +13,8 @@ Output (per video):
 The manifests produced here are the input to the next pipeline stage (OCR).
 
 Usage:
-    python frame_harvesting.py videos/<video>.mp4
-    python frame_harvesting.py videos/<video>.mp4 --start 60 --end 300 --clean
+    tibiai harvest videos/<video>.mp4
+    tibiai harvest videos/<video>.mp4 --start 60 --end 300 --clean
 """
 
 import argparse
@@ -58,7 +58,7 @@ CHEAP_MIN_PIXELS: int = 20
 CHEAP_SCALE: int = 4  # downscale factor for the cheap pre-filter
 
 # Diff: bottom-line score at or above this → frame has changed
-# Tuned via interactive investigation — see investigations/dev_log.md
+# Tuned via interactive investigation — see notebooks/dev_log.md
 DIFF_THRESHOLD: float = 0.10
 
 # avg lit pixels per mod-13 phase below this → treat as a gap row
@@ -71,7 +71,7 @@ log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Utilities (inlined from extract_log / ocr_template — no project imports)
+# Frame utilities — kept local so this stage has no OCR-engine dependency
 # ---------------------------------------------------------------------------
 
 def load_calibration(path: str) -> dict:
@@ -481,7 +481,7 @@ def main():
 
     if not cal_path.exists():
         print(f"No calibration found at {cal_path}")
-        print(f"Run first:  python calibrate.py {args.video}")
+        print(f"Run first:  tibiai calibrate {args.video}")
         sys.exit(1)
 
     print(f"Using calibration: {cal_path}")

@@ -7,8 +7,8 @@ item="nothing", count=0 row for empty drops so the per-creature kill count is
 just the number of distinct loot_id values per creature.
 
 Usage:
-    python loot_summary.py <video_path>
-    python loot_summary.py <video_path> [--output-dir output/<video>/]
+    tibiai loot <video_path>
+    tibiai loot <video_path> [--output-dir output/<video>/]
 """
 
 import argparse

@@ -10,7 +10,7 @@ Trimmed to the fields the loot summary actually needs:
     article   "a" or "an" (lets the loot parser strip articles cleanly)
 
 Usage:
-    python scripts/fetch_items.py
+    uv run python scripts/fetch_items.py
 """
 
 import json

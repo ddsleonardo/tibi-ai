@@ -16,7 +16,7 @@ Creature sprite URLs are derived from the canonical name
 per-creature, so this stays a single bulk request.
 
 Usage:
-    python scripts/fetch_creatures.py
+    uv run python scripts/fetch_creatures.py
 """
 
 import json

@@ -7,13 +7,13 @@ their setup. They may open it more than once (e.g. first on the wrong weapon);
 we capture every such event and treat the LAST one as canonical by default.
 
 Usage:
-    python extract_proficiency.py "videos/<video>.mp4"
-    python extract_proficiency.py "videos/<video>.mp4" --start 0 --end 60
-    python extract_proficiency.py "videos/<video>.mp4" --debug
+    tibiai proficiency "videos/<video>.mp4"
+    tibiai proficiency "videos/<video>.mp4" --start 0 --end 60
+    tibiai proficiency "videos/<video>.mp4" --debug
 
     # Regenerate the detection skeleton + preview field crops from an example
     # frame where the window is open (a lightweight "calibration"):
-    python extract_proficiency.py "videos/<video>.mp4" --extract-skeleton --at 9
+    tibiai proficiency "videos/<video>.mp4" --extract-skeleton --at 9
 
 Output: output/<video>/proficiency.json
 """

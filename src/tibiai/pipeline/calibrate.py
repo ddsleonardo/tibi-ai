@@ -14,8 +14,8 @@ After the user confirms regions, the script automatically:
      region and saves it as bg_<region>.png.
 
 Usage:
-    python calibrate.py videos/<video>.mp4
-    python calibrate.py videos/<video>.mp4 --rescan-bg   # redo bg only
+    tibiai calibrate videos/<video>.mp4
+    tibiai calibrate videos/<video>.mp4 --rescan-bg   # redo bg only
 """
 
 import argparse

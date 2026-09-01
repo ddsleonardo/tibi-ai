@@ -4,12 +4,12 @@ Enrich items.json with objectclass (from tibiawiki.dev) and weapon proficiency
 text (from the Fandom MediaWiki parse API).
 
 Usage:
-    python enrich_items.py                       # both phases
-    python enrich_items.py --phase objectclass   # objectclass only
-    python enrich_items.py --phase proficiency   # proficiency only
-    python enrich_items.py --limit 10            # first N items (testing)
-    python enrich_items.py --workers 20          # concurrency (default 20)
-    python enrich_items.py --force               # re-fetch already-enriched items
+    tibiai enrich-items                       # both phases
+    tibiai enrich-items --phase objectclass   # objectclass only
+    tibiai enrich-items --phase proficiency   # proficiency only
+    tibiai enrich-items --limit 10            # first N items (testing)
+    tibiai enrich-items --workers 20          # concurrency (default 20)
+    tibiai enrich-items --force               # re-fetch already-enriched items
 """
 
 from __future__ import annotations

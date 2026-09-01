@@ -24,9 +24,9 @@ canonical crop. Each crop contains exactly n_new_lines text rows, padded with
 
 Usage
 -----
-    python run_ocr.py videos/prison_minus3_pt1.mp4
-    python run_ocr.py videos/prison_minus3_pt1.mp4 --region server_log
-    python run_ocr.py videos/prison_minus3_pt1.mp4 --workers 4
+    tibiai ocr videos/prison_minus3_pt1.mp4
+    tibiai ocr videos/prison_minus3_pt1.mp4 --region server_log
+    tibiai ocr videos/prison_minus3_pt1.mp4 --workers 4
 """
 
 from __future__ import annotations
@@ -215,7 +215,7 @@ def run_ocr(
 
         if not manifest_path.exists():
             print(f"\nSkipping '{region}': manifest not found at {manifest_path}")
-            print(f"  Run: python overlap_crops.py {video_path}")
+            print(f"  Run: tibiai crops {video_path}")
             continue
 
         with open(manifest_path) as f:

@@ -14,8 +14,8 @@ Output manifest: [(frame_number, n_new_lines, timestamp, crop_path), ...]
   n_new_lines = int   →  number of new lines that appeared
 
 Usage:
-    python overlap_crops.py videos/<video>.mp4
-    python overlap_crops.py videos/<video>.mp4 --clean
+    tibiai crops videos/<video>.mp4
+    tibiai crops videos/<video>.mp4 --clean
 """
 
 import argparse
@@ -307,7 +307,7 @@ def main():
 
     if not output_dir.exists():
         print(f"Output directory not found: {output_dir}")
-        print(f"Run first:  python frame_harvesting.py {args.video}")
+        print(f"Run first:  tibiai harvest {args.video}")
         sys.exit(1)
 
     # Discover regions from _frames_* folders
@@ -318,7 +318,7 @@ def main():
     )
     if not discovered:
         print(f"No _frames_* folders found in {output_dir}")
-        print(f"Run first:  python frame_harvesting.py {args.video}")
+        print(f"Run first:  tibiai harvest {args.video}")
         sys.exit(1)
 
     if args.regions:
