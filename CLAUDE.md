@@ -76,15 +76,30 @@ commands work from any directory; `TIBIAI_OUTPUT_DIR`, `TIBIAI_VIDEOS_DIR` and
 - Two binarization passes: white text and coloured text (green/yellow damage numbers)
 - Word/phrase glyphs are matched before character glyphs — faster and they stop
   the character matcher mis-reading letters inside common words
-- Ligatures for known collision pairs: `rt`, `tt`, `rf`
-- `MIN_SPACE_GAP = 3px` decides word boundaries
-- Background subtraction (`bg_template.png`) removes static UI chrome first
+  (`WORD_MATCH_THRESHOLD` 0.90, `MATCH_THRESHOLD` 0.85 for single characters)
+- Ligatures for known collision pairs: `rt`, `tt`, `rf`, `ff`
+- `MIN_SPACE_GAP = 4px` decides word boundaries — Tibia's space is 4px wide and
+  a 3px gap is just inter-character spacing. `_MERGED_WORD_FIXES` patches the
+  handful of phrases that genuinely sit at 3px ("yourselffor" → "yourself for")
+- Only digits and `:` are matched over the timestamp zone (`TIMESTAMP_CHARS`);
+  letters and symbols are matched against the message zone alone
+- Background subtraction removes static UI chrome first: the per-video plate at
+  `output/<video>/_calibration/bg_<region>.png`, falling back to the committed
+  `font_template/bg_template.png`
 
 ## Template matching (postprocess)
 
-- Templates in `core/templates.py`: fixed anchors + variable slots (`number`, `text`, `flag`)
-- Fuzzy matching snaps OCR typos to the closest keyword within edit distance 1
-- Entity resolution via the TibiaWiki API, interactive prompt for unknown players
+- `core/templates.py` is a list of `(type_name, compiled regex, extra_fields)`,
+  tried in order, first match wins. Named capture groups become result fields;
+  the names in `_INT_FIELDS` are cast to int. `extra_fields` carries what the
+  wording implies rather than captures — e.g. "your critical attack" sets
+  `{"critical": True}`
+- Two-stage matching: exact first, then again after `_normalize_body` snaps each
+  token to the closest keyword in `_VOCAB` within edit distance 1, which absorbs
+  one wrong character per word. Trailing bonus suffixes — `(active prey bonus)`
+  — are stripped before matching and returned in `bonus`
+- Entity resolution via the TibiaWiki API; OCR'd names are grouped against it
+  with `SequenceMatcher` (0.85), and unknown players prompt interactively
 - Cached in `output/<video>/entity_map.json` so re-runs don't re-query
 
 ## Conventions
