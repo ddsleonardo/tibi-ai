@@ -135,7 +135,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
 
     if not args or args[0] in ("-h", "--help", "--version"):
-        parser.parse_args(args or ["--help"])
+        try:
+            parser.parse_args(args or ["--help"])
+        except SystemExit as exc:  # argparse prints, then exits
+            return exc.code if isinstance(exc.code, int) else 0
         return 0
 
     command, rest = args[0], args[1:]

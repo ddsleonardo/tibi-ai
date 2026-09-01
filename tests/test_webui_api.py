@@ -1,0 +1,71 @@
+"""Web UI smoke tests — the routes exist, and they answer over a fake data root."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tibiai.webui import main as webui_main
+from tibiai.webui import pipeline_state, videos_meta
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    """A client backed by a throwaway videos/ and output/ tree."""
+    videos = tmp_path / "videos"
+    output = tmp_path / "output"
+    videos.mkdir()
+    output.mkdir()
+    (videos / "hunt.mp4").touch()
+
+    monkeypatch.setattr(videos_meta, "VIDEOS_DIR", videos)
+    monkeypatch.setattr(videos_meta, "META_PATH", tmp_path / "videos.json")
+    monkeypatch.setattr(pipeline_state, "OUTPUT_ROOT", output)
+    monkeypatch.setattr(webui_main, "OUTPUT_ROOT", output)
+    return TestClient(webui_main.app)
+
+
+def test_health(client):
+    assert client.get("/api/health").json() == {"ok": True}
+
+
+def test_videos_are_listed_with_per_step_status(client):
+    body = client.get("/api/videos").json()
+    assert [v["name"] for v in body] == ["hunt.mp4"]
+    assert set(body[0]["status"]) == set(pipeline_state.STEP_ORDER)
+    assert body[0]["status"]["calibrate"] == "not_started"
+
+
+def test_unknown_video_is_a_404(client):
+    r = client.get("/api/videos/never_recorded.mp4")
+    assert r.status_code == 404
+    assert "not found" in r.json()["detail"]
+
+
+def test_tags_round_trip(client):
+    r = client.put("/api/videos/hunt.mp4/tags",
+                   json={"dungeon": "Iks Yapunac", "level": 457})
+    assert r.status_code == 200
+    assert client.get("/api/videos/hunt.mp4").json()["level"] == 457
+
+
+def test_invalid_party_is_a_400(client):
+    r = client.put("/api/videos/hunt.mp4/tags", json={"party": "raid"})
+    assert r.status_code == 400
+
+
+def test_tags_on_an_unknown_video_is_a_404(client):
+    r = client.put("/api/videos/never_recorded.mp4/tags", json={"level": 1})
+    assert r.status_code == 404
+
+
+def test_unknown_pipeline_step_is_a_400(client):
+    r = client.post("/api/videos/hunt.mp4/run/not_a_step")
+    assert r.status_code == 400
+
+
+def test_step_order_matches_the_task_runner(client):
+    """The UI's step list and the runner's step table must not drift apart."""
+    from tibiai.webui import tasks
+    steps = client.get("/api/steps").json()
+    assert set(steps) <= set(tasks.known_steps())

@@ -83,6 +83,16 @@ EXPOSE_WEAKNESS_BONUS = 0.04  # flat boost to creature's elemental sensitivity
 # Damage table builder
 # ---------------------------------------------------------------------------
 
+# Column order of the table build_damage_table() produces. Naming them keeps a
+# hunt with no qualifying hits shaped like every other one, so the CSV still
+# gets a header and the DB ingest still finds its columns.
+_DAMAGE_TABLE_COLS = [
+    "damage_id", "frame", "timestamp", "game_time", "player", "creature",
+    "amount", "critical", "source", "kill", "bonus_raw", "is_bounty",
+    "is_prey", "is_exposed", "charms", "recovery_hp", "recovery_mana",
+]
+
+
 def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.DataFrame:
     """Build one row per damage hit from battle_log entries.
 
@@ -185,7 +195,7 @@ def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.
             "recovery_mana": recovery_mana,
         })
 
-    df = pd.DataFrame(rows)
+    df = pd.DataFrame(rows, columns=_DAMAGE_TABLE_COLS)
     if df.empty:
         return df
     keep = (df["amount"] > min_damage) | (df["source"] == REFLECT_SOURCE)

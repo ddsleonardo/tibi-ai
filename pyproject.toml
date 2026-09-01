@@ -48,6 +48,7 @@ dev = [
     "jupyter",
     "matplotlib",
     "nbqa",
+    "httpx>=0.28.1",
 ]
 
 [build-system]
@@ -90,7 +91,9 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Re-exported path constants are imported for downstream use, not used locally.
 "src/tibiai/webui/videos_meta.py" = ["F401"]
-"tests/*" = ["E402"]
+# SIM300 misreads `assert actual == expected` when the expected side is a
+# path expression; tests read better with the value under test on the left.
+"tests/*" = ["E402", "SIM300"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["tibiai"]
