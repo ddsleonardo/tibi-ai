@@ -58,7 +58,7 @@ CHEAP_MIN_PIXELS: int = 20
 CHEAP_SCALE: int = 4  # downscale factor for the cheap pre-filter
 
 # Diff: bottom-line score at or above this → frame has changed
-# Tuned via interactive investigation — see notebooks/dev_log.md
+# Tuned via interactive investigation — see docs/dev_log.md
 DIFF_THRESHOLD: float = 0.10
 
 # avg lit pixels per mod-13 phase below this → treat as a gap row

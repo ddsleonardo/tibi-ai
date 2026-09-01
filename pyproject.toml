@@ -70,7 +70,7 @@ filterwarnings = ["error::DeprecationWarning:tibiai.*"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["notebooks", "frontend"]
+extend-exclude = ["frontend"]
 
 [tool.ruff.lint]
 select = [
