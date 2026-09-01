@@ -1,0 +1,220 @@
+# Usage
+
+Every stage is a subcommand of `tibiai`. The examples use `uv run tibiai …`;
+inside an activated venv, plain `tibiai …` works the same, as does
+`python -m tibiai.pipeline.<stage>` if you prefer addressing modules directly.
+
+Paths resolve against the package, not your shell — you can run these from
+anywhere.
+
+## The short version
+
+```bash
+uv run tibiai calibrate videos/hunt.mp4   # once per capture setup
+uv run tibiai run       videos/hunt.mp4   # everything else
+```
+
+`tibiai run --from ocr videos/hunt.mp4` resumes partway through, which is what
+you want after changing something mid-pipeline.
+
+---
+
+## 1. Calibrate
+
+Finds the Local Chat and Server Log windows in a frame near the end of the
+video, opens a browser to confirm or adjust, then tightens the crop onto the
+font's 13px line grid and captures a background plate for subtraction.
+
+```bash
+uv run tibiai calibrate videos/hunt.mp4
+uv run tibiai calibrate videos/hunt.mp4 --rescan-bg     # redo the background only
+uv run tibiai calibrate videos/hunt.mp4 --no-browser    # headless, for the web UI
+```
+
+Writes `output/hunt/_calibration/` — `calibration.json`, `bg_<region>.png` and
+`linemap_<region>.png`.
+
+Only re-run this when your screen layout changes. If a video has no calibration
+of its own, the pipeline falls back to `output/calibration.json`.
+
+## 2. Harvest frames
+
+Walks the video and saves one crop per frame where a chat region changed. Pixel
+diffing only — no OCR, so this is the cheap pass over the whole recording.
+
+```bash
+uv run tibiai harvest videos/hunt.mp4
+uv run tibiai harvest videos/hunt.mp4 --start 60 --end 300    # a time range, seconds
+uv run tibiai harvest videos/hunt.mp4 --clean                 # discard previous output
+uv run tibiai harvest videos/hunt.mp4 --region server_log     # one region only
+uv run tibiai harvest videos/hunt.mp4 --diff-threshold 5.0    # diff sensitivity
+```
+
+Writes `output/hunt/_frames_<region>/` with `_manifest.json` and `linemap.json`.
+
+## 3. Canonical crops
+
+Works out how many lines are genuinely new between consecutive frames, and cuts
+one crop per event containing only those lines. This is what stops a message
+being read — and counted — twice.
+
+```bash
+uv run tibiai crops videos/hunt.mp4
+uv run tibiai crops videos/hunt.mp4 --clean
+```
+
+Writes `output/hunt/_crops_<region>/` with `_manifest.json`. In a canonical
+crop, text rows always sit at pixel rows 1, 14, 27, … so the OCR stage never
+has to search for them.
+
+## 4. OCR
+
+Reads each crop with the template matcher, in parallel across cores.
+
+```bash
+uv run tibiai ocr videos/hunt.mp4
+uv run tibiai ocr videos/hunt.mp4 --workers 8
+uv run tibiai ocr videos/hunt.mp4 --region server_log
+```
+
+Writes `output/hunt/server_log.json` and `local_chat.json`.
+
+## 5. Post-process
+
+Matches each line against the message templates, resolves whether a name is a
+player or a creature (TibiaWiki, cached in `entity_map.json`), and routes the
+result into the battle, spell and loot logs.
+
+```bash
+uv run tibiai postprocess videos/hunt.mp4
+uv run tibiai postprocess videos/hunt.mp4 --non-interactive   # never prompt
+```
+
+Writes `battle_log.json`, `spell_log.json`, `loot_log.json`,
+`rejected_log.json` and `entity_map.json`.
+
+`rejected_log.json` is the file to read when numbers look wrong — it holds
+every line no template claimed.
+
+## 6. Damage and loot tables
+
+```bash
+uv run tibiai damage videos/hunt.mp4
+uv run tibiai loot   videos/hunt.mp4
+
+uv run tibiai damage videos/hunt.mp4 --min-damage 0    # keep DoT ticks too
+uv run tibiai damage videos/hunt.mp4 --min-hits 100    # who counts as a player
+```
+
+`damage` writes `damage.csv`, `healing.csv` and `mana_drain.csv`; `loot` writes
+`loot.csv`. Both also ingest into `output/tibiai.db`, replacing that hunt's
+existing rows, so re-running never doubles anything.
+
+The damage stage prompts once for your character's modifiers (crit, elemental
+and per-spell bonuses) and stores them in `modifiers.json`. Pass
+`--non-interactive` to reuse what is stored and skip the prompt.
+
+---
+
+## Tools
+
+```bash
+uv run tibiai proficiency  videos/hunt.mp4    # read the Weapon Proficiency window
+uv run tibiai ocr-sample   videos/hunt.mp4    # OCR a few frames as a sanity check
+uv run tibiai learn-glyphs videos/hunt.mp4    # discover new word glyphs
+uv run tibiai enrich-items                    # add wiki data to data/items.json
+uv run tibiai fetch-spells                    # refresh data/spells.json
+```
+
+**`ocr-sample`** is the fastest way to tell whether a calibration is good
+before committing to a full run.
+
+**`learn-glyphs`** samples frames, finds runs of characters that matched
+near-perfectly, and offers them as whole-phrase templates. Confirmed ones land
+in `font_template/words/` and are registered in `words.json`; matching a phrase
+in one shot is both faster and more reliable than assembling it letter by letter.
+
+**`proficiency`** can also rebuild its own detection assets from a frame where
+the window is open:
+
+```bash
+uv run tibiai proficiency videos/hunt.mp4 --extract-skeleton --at 9
+```
+
+Reference data under `data/` is committed, so `enrich-items` and `fetch-spells`
+are only needed after a game update. `scripts/fetch_items.py`,
+`fetch_creatures.py` and `fetch_hunting_places.py` refresh the rest.
+
+---
+
+## Web UI
+
+```bash
+./start_webui.sh          # backend on :8000, frontend on :5173
+```
+
+It lists every video with per-step status, runs any stage with live logs, and
+charts the results — damage spread per spell, crit rates, charm trigger rates,
+creature healing and mana drain.
+
+To run the halves separately:
+
+```bash
+uv run tibiai serve --reload      # backend
+cd frontend && bun run dev        # frontend
+```
+
+---
+
+## Output layout
+
+```
+output/
+  tibiai.db               every hunt's rows, queryable across hunts
+  videos.json             per-video metadata (dungeon, party, level, tags)
+  hunt_presets.json       Hunt Planner presets
+  calibration.json        optional fallback calibration
+  <video>/
+    _calibration/         calibration.json, background plates, line maps
+    _frames_<region>/     harvested crops + manifest
+    _crops_<region>/      canonical per-event crops + manifest
+    server_log.json       OCR output
+    local_chat.json
+    battle_log.json       classified entries, by category
+    spell_log.json
+    loot_log.json
+    rejected_log.json     lines no template matched
+    entity_map.json       cached player/creature classifications
+    modifiers.json        your character's damage modifiers
+    damage.csv            one row per hit
+    healing.csv           creature self-heals
+    mana_drain.csv        mana taken off players
+    loot.csv              one row per dropped item
+    proficiency.json      weapon + perks, if the window was on screen
+```
+
+Set `TIBIAI_OUTPUT_DIR`, `TIBIAI_VIDEOS_DIR` or `TIBIAI_DATA_DIR` to move any
+of these roots elsewhere.
+
+---
+
+## Reference data
+
+`data/items.json` holds 6,443 items with `name`, `plural`, `article`, and two
+fields added by `tibiai enrich-items`:
+
+- `objectclass` — category from TibiaWiki (`"Weapons"`, `"Armor"`, … or `null`)
+- `proficiency` — for weapons, up to 7 perk tiers with text and icon URLs, or
+  `null` where the wiki has no proficiency table
+
+```bash
+uv run tibiai enrich-items                              # both phases, skips done items
+uv run tibiai enrich-items --phase objectclass --force  # refresh categories
+uv run tibiai enrich-items --phase proficiency --force  # refresh weapon perks
+uv run tibiai enrich-items --limit 10                   # try it on a subset
+```
+
+Phase 1 queries `tibiawiki.dev` (20 workers, ~2 min). Phase 2 goes through the
+Fandom MediaWiki parse API — the plain `tibia.fandom.com/wiki/*` URLs return 403
+behind Cloudflare, but `api.php?action=parse` answers normally (10 workers,
+~3 min for 915 weapons).

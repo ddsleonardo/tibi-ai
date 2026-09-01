@@ -1,84 +1,107 @@
 # tibi-ai
 
-A video analysis pipeline for Tibia gameplay footage. Extracts and analyses the in-game Server Log using template-matching OCR (no Tesseract).
+A video analysis pipeline for Tibia gameplay footage. Reads the in-game Server
+Log and Local Chat with template-matching OCR (no Tesseract), and turns them
+into a structured damage/loot log.
 
 ## Project overview
 
-**Goal:** Given a Tibia gameplay video, produce a structured damage/combat log.
+**Goal:** given a Tibia gameplay video, produce a structured combat log.
 
-**Pipeline (4 steps):**
-1. `calibrate.py` — one-time: select the Server Log screen region → `calibration.json`
-   - `extract_proficiency.py` — *(optional, standalone)* scan the first ~60s of a video for the Weapon Proficiency window, read the weapon + selected perks → `output/<video>/proficiency.json`. Runs directly on raw frames (own detector, no log dependency); also invoked on demand by the web UI to pre-fill the Build section.
-2. `extract_log.py` — scan video for log changes, OCR each change → `output/<video>/log.json`
-3. `postprocess.py` — classify log lines against message templates, resolve entity names → `clean_log.json`
-4. `analyse.py` — build damage table, detect skips → `damage.csv`, `skips.json`
+**Pipeline:** every stage is a subcommand of `tibiai` and a module under
+`src/tibiai/pipeline/`. Each stage reads the previous one's output from
+`output/<video>/`.
 
-## Key files
+| # | Command | Module | Produces |
+|---|---------|--------|----------|
+| 1 | `tibiai calibrate` | `pipeline/calibrate.py` | `_calibration/` — regions, background plates, line map |
+| 2 | `tibiai harvest` | `pipeline/frame_harvesting.py` | `_frames_<region>/` — one crop per changed frame |
+| 3 | `tibiai crops` | `pipeline/overlap_crops.py` | `_crops_<region>/` — canonical crops, new lines only |
+| 4 | `tibiai ocr` | `pipeline/run_ocr.py` | `server_log.json`, `local_chat.json` |
+| 5 | `tibiai postprocess` | `pipeline/postprocess.py` | `battle_log.json`, `spell_log.json`, `loot_log.json`, `rejected_log.json` |
+| 6 | `tibiai damage` | `pipeline/damage_summary.py` | `damage.csv`, `healing.csv`, `mana_drain.csv` + DB ingest |
+| 6 | `tibiai loot` | `pipeline/loot_summary.py` | `loot.csv` + DB ingest |
 
-| File | Role |
-|------|------|
-| `ocr_template.py` | Core OCR module. Template-matching using cv2.matchTemplate on an 11px bitmap font. Reusable: import `prepare_glyphs`, `ocr_crop`, `load_bg_template`. |
-| `templates.py` | Message template definitions + fuzzy matcher (`match_line`). Fixed anchors + variable slots. |
-| `extract_log.py` | Two-phase: sequential scan (Phase 1) → parallel OCR with ProcessPoolExecutor (Phase 2). |
-| `postprocess.py` | Classifies entries, resolves player vs creature via TibiaWiki API, interactive prompt for unknowns. |
-| `analyse.py` | Builds damage DataFrame (pandas), groups by attack_id (same frame = area spell), detects message skips. |
-| `extract_proficiency.py` | Standalone CLI: detect the Weapon Proficiency window in a video, read weapon + perks → `proficiency.json`. |
-| `lib/proficiency.py` | Core proficiency detection: window matching (`detect_window`), field reading (`read_proficiency`), layout/skeleton/OCR asset loading. |
-| `calibration.json` | Screen region coordinates for the Server Log area. |
-| `font_template/` | Glyph images + `glyphs.json` metadata + `bg_template.png` background for subtraction. |
+`tibiai run <video>` chains stages 2–6. `tibiai proficiency` is optional and
+standalone: it scans the first ~60s for the Weapon Proficiency window and reads
+the weapon + perks straight off raw frames.
 
-## Running the pipeline
+## Layout
 
-```bash
-source venv/bin/activate
-
-python extract_log.py "videos/<video>.mp4" --clean
-python postprocess.py "videos/<video>.mp4"
-python analyse.py "videos/<video>.mp4"
+```
+src/tibiai/
+    paths.py       every path the project reads or writes — nothing else hardcodes one
+    cli.py         the `tibiai` entry point; dispatch table for every stage
+    core/          ocr.py, templates.py, proficiency.py, db.py, tibiawiki.py
+    pipeline/      the stages above
+    tools/         learn_word_glyphs.py, ocr_sample.py, enrich_items.py
+    webui/         FastAPI backend (main, report, tasks, pipeline_state, videos_meta)
+frontend/          Svelte + Vite web UI
+data/              items.json, creatures.json, spells.json, hunting_places.json
+font_template/     glyph PNGs + glyphs.json / words.json / spells.json + bg_template.png
+scripts/           fetch_*.py (refresh data/), backfill_db.py
+tests/             pytest suite — no video and no network required
+output/            results, tibiai.db, and mutable user state (git-ignored)
+videos/            raw footage (git-ignored)
 ```
 
-Useful flags for `extract_log.py`:
-- `--start 60 --end 300` — process a time range (seconds)
-- `--debug` — save snapshots of every changed frame to `output/<video>/debug_frames/`
-- `--diff-threshold 5.0` — pixel diff sensitivity
+| Module | Role |
+|--------|------|
+| `core/ocr.py` | The OCR engine. `cv2.matchTemplate` over an 11px bitmap font. Import `prepare_glyphs`, `ocr_line`, `ocr_crop`, `load_bg_template`. |
+| `core/templates.py` | Message templates + fuzzy matcher (`match_line`). Fixed anchors, typed slots. |
+| `core/db.py` | SQLite store at `output/tibiai.db`. Idempotent per-video ingest; cross-hunt queries are a JOIN away. |
+| `core/tibiawiki.py` | Single place the TibiaWiki API is called from (`fetch_json`). |
+| `core/proficiency.py` | Weapon Proficiency window detection and field reading. |
+| `webui/report.py` | Queries the DB and shapes JSON for the Svelte charts. |
+| `webui/tasks.py` | Spawns stages as `python -m tibiai.pipeline.<stage>`, streams their logs. |
+
+## Running it
+
+```bash
+uv sync --extra webui
+
+uv run tibiai calibrate videos/<video>.mp4
+uv run tibiai run       videos/<video>.mp4
+./start_webui.sh
+```
+
+`docs/USAGE.md` has every stage's flags. Paths resolve against the package, so
+commands work from any directory; `TIBIAI_OUTPUT_DIR`, `TIBIAI_VIDEOS_DIR` and
+`TIBIAI_DATA_DIR` relocate the data roots.
 
 ## OCR architecture
 
-- Font is Tibia's fixed-width bitmap font: glyphs are 11px tall, 13px stride (11 + 2 gap)
+- Tibia's font is fixed-width: glyphs are 11px tall on a 13px stride (11 + 2 gap)
 - `cv2.matchTemplate` (TM_CCOEFF_NORMED) slides each glyph across binarized line crops
-- Two binarization passes: white text and colored text (green/yellow damage numbers)
+- Two binarization passes: white text and coloured text (green/yellow damage numbers)
+- Word/phrase glyphs are matched before character glyphs — faster and they stop
+  the character matcher mis-reading letters inside common words
 - Ligatures for known collision pairs: `rt`, `tt`, `rf`
-- `MIN_SPACE_GAP = 3px` determines word boundaries
-- Background subtraction (`bg_template.png`) removes static UI elements before OCR
+- `MIN_SPACE_GAP = 3px` decides word boundaries
+- Background subtraction (`bg_template.png`) removes static UI chrome first
 
 ## Template matching (postprocess)
 
-- Templates in `templates.py` define fixed anchors + variable slots (`number`, `text`, `flag`)
-- Fuzzy anchor matching via `SequenceMatcher` (threshold 0.55) handles OCR errors
-- Entity resolution: TibiaWiki API for creature lookup, interactive prompt for players
-- Results cached in `entity_map.json` to avoid re-querying on re-runs
+- Templates in `core/templates.py`: fixed anchors + variable slots (`number`, `text`, `flag`)
+- Fuzzy matching snaps OCR typos to the closest keyword within edit distance 1
+- Entity resolution via the TibiaWiki API, interactive prompt for unknown players
+- Cached in `output/<video>/entity_map.json` so re-runs don't re-query
 
-## Git conventions
+## Conventions
 
-- Commit every change — never leave completed work uncommitted in the working tree.
-- Split big changes into multiple atomic commits, each a single logical unit
-  (e.g. pipeline/data vs UI, or one feature per commit), rather than one large
-  catch-all commit.
+- **Commits**: one logical unit each; split pipeline changes from UI changes.
+  Never leave completed work uncommitted.
+- **Paths**: always through `tibiai.paths`. Never `Path("output")` or
+  `Path(__file__).parent / "data.json"`.
+- **New stage**: register it in `cli.py` `_PIPELINE`, in `webui/tasks.py`
+  `_STEP_MODULE`, and in `webui/pipeline_state.py` `_STEP_MARKERS`.
+- **Before pushing**: `uv run ruff check .` and `uv run pytest`; both run in CI,
+  along with `bun run check` and `bun run build` in `frontend/`.
+- **Tests**: anything that changes a number in `damage.csv` needs one.
 
 ## Environment
 
-- Python 3.12, venv at `./venv/`
-- Key deps: `opencv-python`, `numpy`, `pandas`
-- No GPU required; OCR is CPU-bound and parallelized via `ProcessPoolExecutor`
-
-## Output structure
-
-```
-output/<video_name>/
-  log.json          # raw OCR lines (from extract_log.py)
-  clean_log.json    # classified entries (from postprocess.py)
-  rejected_log.json # unmatched lines
-  entity_map.json   # cached player/creature classifications
-  damage.csv        # per-hit damage table (from analyse.py)
-  skips.json        # potential missed-frame warnings
-```
+- Python 3.12, uv-managed venv at `./.venv/`
+- Runtime deps: `opencv-python`, `numpy`, `pandas`; web UI extra adds
+  `fastapi`, `uvicorn`, `pydantic`, `requests`, `beautifulsoup4`
+- No GPU. OCR is CPU-bound and parallelized with `ProcessPoolExecutor`.
