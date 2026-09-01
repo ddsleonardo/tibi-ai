@@ -2277,5 +2277,113 @@
     "auto_generated": true,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "enlightenment": {
+    "file": "words/enlightenment.png",
+    "width": 94,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "hydrophytes": {
+    "file": "words/hydrophytes.png",
+    "width": 81,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "venerable": {
+    "file": "words/venerable.png",
+    "width": 65,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "spellbook": {
+    "file": "words/spellbook.png",
+    "width": 62,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "tropical": {
+    "file": "words/tropical.png",
+    "width": 50,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "stalker": {
+    "file": "words/stalker.png",
+    "width": 46,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "flotsam": {
+    "file": "words/flotsam.png",
+    "width": 49,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "glacier": {
+    "file": "words/glacier.png",
+    "width": 45,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "turtle": {
+    "file": "words/turtle.png",
+    "width": 36,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "brooch": {
+    "file": "words/brooch.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "branch": {
+    "file": "words/branch.png",
+    "width": 44,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "foam": {
+    "file": "words/foam.png",
+    "width": 33,
+    "height": 11,
+    "source": "learn_word_glyphs",
+    "auto_generated": true,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
