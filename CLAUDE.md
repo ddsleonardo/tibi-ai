@@ -64,7 +64,8 @@ frontend/          Svelte + Vite web UI
 data/              items.json, creatures.json, spells.json, hunting_places.json
 font_template/     glyph PNGs + glyphs.json / words.json / spells.json + bg_template.png
 scripts/           fetch_*.py (refresh data/), backfill_db.py
-docs/              USAGE.md (every stage's flags), dev_log.md (design history)
+docs/              USAGE.md (every stage's flags), ASSUMPTIONS.md (what each
+                   stage takes for granted), dev_log.md (design history)
 tests/             pytest suite — no video and no network required
 output/            results, tibiai.db, and mutable user state (git-ignored)
 videos/            raw footage (git-ignored)
