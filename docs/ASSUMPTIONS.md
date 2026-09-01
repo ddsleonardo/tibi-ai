@@ -52,8 +52,7 @@ That is what makes `offset = rough_line_ys[0] - 1` safe and fixes
 
 **8. Somewhere in the first 30 s each region is completely empty of text.**
 `scan_video_for_bg` keeps the frame with the fewest lit pixels as the background
-plate. Mouse-cursor pixels inflate the count, so a cursor-free frame naturally
-wins. `--bg-extend` extends the search; `--bg-at` overrides it by hand. A plate
+plate. `--bg-extend` extends the search; `--bg-at` overrides it by hand. A plate
 harvested from a frame that still had text leaves ghost pixels subtracted out of
 every later frame.
 
