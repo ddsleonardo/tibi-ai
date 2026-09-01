@@ -23,7 +23,7 @@ uv run pytest
 cd frontend && bun run check
 ```
 
-CI runs exactly these.
+There is no CI — these are the checks, and running them is on you.
 
 ## Where things live
 

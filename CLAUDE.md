@@ -110,8 +110,8 @@ commands work from any directory; `TIBIAI_OUTPUT_DIR`, `TIBIAI_VIDEOS_DIR` and
   `Path(__file__).parent / "data.json"`.
 - **New stage**: register it in `cli.py` `_PIPELINE`, in `webui/tasks.py`
   `_STEP_MODULE`, and in `webui/pipeline_state.py` `_STEP_MARKERS`.
-- **Before pushing**: `uv run ruff check .` and `uv run pytest`; both run in CI,
-  along with `bun run check` and `bun run build` in `frontend/`.
+- **Before pushing**: `uv run ruff check .` and `uv run pytest`, plus
+  `bun run check` and `bun run build` in `frontend/`. No CI runs them for you.
 - **Tests**: anything that changes a number in `damage.csv` needs one.
 
 ## Environment
