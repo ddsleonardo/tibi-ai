@@ -11,18 +11,13 @@ Usage:
 """
 
 import json
-import sys
 from pathlib import Path
 
 import pandas as pd
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
-
-from damage_summary import build_healing_table, build_mana_drain_table  # noqa: E402
-from lib import db  # noqa: E402
-
-OUTPUT_ROOT = REPO_ROOT / "output"
+from tibiai.core import db
+from tibiai.paths import OUTPUT_ROOT
+from tibiai.pipeline.damage_summary import build_healing_table, build_mana_drain_table
 
 
 def _read_json(path: Path):

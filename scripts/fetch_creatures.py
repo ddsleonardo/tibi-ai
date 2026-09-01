@@ -1,11 +1,11 @@
 """
-One-time fetch of the TibiaWiki creature table → /home/donleo/tibi-ai/creatures.json.
+One-time fetch of the TibiaWiki creature table → data/creatures.json.
 
 Run when you need to refresh the static creature list. The output is committed
 to the repo so the web UI's Hunt Planner doesn't depend on network access at
 request time (mirrors scripts/fetch_items.py).
 
-Reuses the element-field mapping and modifier parser from lib/fetch_wiki_api.py
+Reuses the element-field mapping and modifier parser from tibiai.core.tibiawiki
 so there is a single source of truth for how TibiaWiki damage modifiers are read.
 
 Elemental modifiers are stored as percentages (100 = neutral, >100 = weakness,
@@ -20,15 +20,9 @@ Usage:
 """
 
 import json
-import sys
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
-
-from lib.fetch_wiki_api import ELEMENT_FIELD, _parse_mod, fetch_json  # noqa: E402
-
-OUT = REPO_ROOT / "creatures.json"
+from tibiai.core.tibiawiki import ELEMENT_FIELD, _parse_mod, fetch_json
+from tibiai.paths import CREATURES_JSON as OUT
 
 
 def _image_url(name: str) -> str:

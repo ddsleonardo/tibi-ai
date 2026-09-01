@@ -1,10 +1,10 @@
 """
-One-time fetch of the TibiaWiki item table → /home/donleo/tibi-ai/items.json.
+One-time fetch of the TibiaWiki item table → data/items.json.
 
 Run when you need to refresh the static item list. The output is committed to
 the repo so the rest of the pipeline doesn't depend on network access.
 
-Trimmed to the fields loot_summary.py actually needs:
+Trimmed to the fields the loot summary actually needs:
     name      canonical (Title Case) name from the wiki
     plural    canonical plural (or null when the wiki has no plural set)
     article   "a" or "an" (lets the loot parser strip articles cleanly)
@@ -14,15 +14,9 @@ Usage:
 """
 
 import json
-import sys
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
-
-from lib.fetch_wiki_api import clean_str, fetch_json  # noqa: E402
-
-OUT = REPO_ROOT / "items.json"
+from tibiai.core.tibiawiki import clean_str, fetch_json
+from tibiai.paths import ITEMS_JSON as OUT
 
 
 def main() -> None:

@@ -1,13 +1,36 @@
-venv/
-__pycache__/
+# --- Data roots (large, machine-local) ---------------------------------------
+# output/ holds pipeline results, the stats DB and mutable user state
+# (videos.json, hunt_presets.json, the fallback calibration.json).
 output/
 videos/
+
+# --- Python -------------------------------------------------------------------
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Images -------------------------------------------------------------------
+# Screenshots and debug frames are regeneratable; the glyph templates are not.
 *.png
 !font_template/**/*.png
 !font_template/*.png
-# Regeneratable debug preview from extract_proficiency.py --extract-skeleton
+!frontend/public/*.png
+!docs/**/*.png
+# Regeneratable debug preview from `tibiai proficiency --extract-skeleton`
 font_template/proficiency/layout_preview.png
-*.bak
 
-# Hunt Planner presets — mutable runtime user data
-hunt_presets.json
+# --- Editors / tooling --------------------------------------------------------
+.claude/settings.local.json
+.idea/
+.DS_Store
+*.bak
+*.swp

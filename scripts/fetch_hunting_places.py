@@ -1,5 +1,5 @@
 """
-One-time fetch of the TibiaWiki hunting-place list → hunting_places.json.
+One-time fetch of the TibiaWiki hunting-place list → data/hunting_places.json.
 
 Run when you need to refresh the list. The output is committed to the repo so
 the web UI's Hunt Planner preset picker doesn't depend on network access
@@ -12,15 +12,9 @@ Usage:
 """
 
 import json
-import sys
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))
-
-from lib.fetch_wiki_api import clean_str, fetch_json  # noqa: E402
-
-OUT = REPO_ROOT / "hunting_places.json"
+from tibiai.core.tibiawiki import clean_str, fetch_json
+from tibiai.paths import HUNTING_PLACES_JSON as OUT
 
 
 def main() -> None:
