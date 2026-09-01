@@ -31,7 +31,8 @@ __all__ = [
     "GLYPH_DIR", "GLYPH_META", "WORDS_META", "WORDS_DIR", "SPELLS_META",
     "BG_TEMPLATE", "PROFICIENCY_DIR", "ITEMS_JSON", "CREATURES_JSON",
     "SPELLS_JSON", "HUNTING_PLACES_JSON", "DB_PATH", "VIDEOS_META",
-    "HUNT_PRESETS", "GLOBAL_CALIBRATION", "output_dir", "calibration_path",
+    "HUNT_PRESETS", "GLOBAL_CALIBRATION", "ensure_data_roots", "output_dir",
+    "calibration_path",
 ]
 
 
@@ -70,6 +71,18 @@ VIDEOS_META        = OUTPUT_ROOT / "videos.json"
 HUNT_PRESETS       = OUTPUT_ROOT / "hunt_presets.json"
 # Optional repo-wide fallback used when a video has no calibration of its own.
 GLOBAL_CALIBRATION = OUTPUT_ROOT / "calibration.json"
+
+
+def ensure_data_roots() -> None:
+    """Create the writable roots if they are missing.
+
+    A fresh clone has neither `output/` nor `videos/` — they are git-ignored —
+    so anything that opens them on startup (the web UI mounts `output/` as a
+    static route) has to be able to count on them existing. Importing this
+    module stays free of side effects; callers ask for the directories.
+    """
+    OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
+    VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def output_dir(video: str | Path) -> Path:

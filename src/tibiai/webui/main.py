@@ -26,34 +26,28 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from tibiai.paths import (
-    CREATURES_JSON as _CREATURES_PATH,
-)
-from tibiai.paths import (
-    HUNT_PRESETS as _HUNT_PRESETS_PATH,
-)
-from tibiai.paths import (
-    HUNTING_PLACES_JSON as _HUNTING_PLACES_PATH,
-)
-from tibiai.paths import (
-    ITEMS_JSON as _ITEMS_PATH,
-)
-from tibiai.paths import (
-    OUTPUT_ROOT,
-)
-from tibiai.paths import (
-    WORDS_DIR as _FONT_WORDS_DIR,
-)
-from tibiai.paths import (
-    WORDS_META as _WORDS_META_PATH,
-)
+from tibiai import paths
 from tibiai.webui import pipeline_state, report, tasks, videos_meta
+
+# Every path this module touches, named once. `paths` is the single source of
+# truth; these are local aliases so the handlers below stay readable.
+OUTPUT_ROOT          = paths.OUTPUT_ROOT
+_FONT_WORDS_DIR      = paths.WORDS_DIR
+_WORDS_META_PATH     = paths.WORDS_META
+_ITEMS_PATH          = paths.ITEMS_JSON
+_CREATURES_PATH      = paths.CREATURES_JSON
+_HUNTING_PLACES_PATH = paths.HUNTING_PLACES_JSON
+_HUNT_PRESETS_PATH   = paths.HUNT_PRESETS
 
 _VALID_ELEMENTS  = {"D", "H", "F", "I", "P", "N", "E", ""}
 _weapons_cache:        list[dict] | None = None
 _bazaar_cache:         list[dict] | None = None
 _creatures_cache:      list[dict] | None = None
 _hunting_places_cache: list[dict] | None = None
+
+# A fresh checkout has no output/ or videos/ yet, and the static mount at the
+# bottom of this module needs output/ to exist before the app is built.
+paths.ensure_data_roots()
 
 app = FastAPI(title="tibi-ai webui")
 
