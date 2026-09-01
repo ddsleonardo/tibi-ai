@@ -4,6 +4,30 @@ A video analysis pipeline for Tibia gameplay footage. Reads the in-game Server
 Log and Local Chat with template-matching OCR (no Tesseract), and turns them
 into a structured damage/loot log.
 
+## Constraints
+
+**Nothing that costs money, and GitHub is the only place this is hosted.**
+These override any default notion of what a "production-ready" repo needs.
+
+- **No CI/CD.** GitHub Actions was added and then deliberately removed
+  (commit `17a7612`). Do not re-add it, and do not offer it as the fix for
+  "nothing runs the tests automatically" — that is the accepted trade-off.
+  The checks are run by hand; see Conventions.
+- **Nothing hosted or deployed.** No cloud host for the web UI, no managed
+  database, no container registry, no object storage, no domain. Everything
+  runs on localhost.
+- **No paid APIs or billable keys.** The only external endpoints are the free
+  `tibiawiki.dev`, `tibia.fandom.com`, `static.tibia.com` and
+  `finalfantasy.fandom.com`, and their results are cached to disk.
+- **No paid GitHub features:** Codespaces, Git LFS, private-repo Actions
+  minutes.
+- **No publishing elsewhere** — not PyPI, not Docker Hub. The package is built
+  so it installs cleanly from a checkout, not so it can be released.
+
+A free tier is not automatically acceptable: anything metered that can turn
+into a bill is out. If a task appears to require one of these, say so and stop
+rather than setting it up.
+
 ## Project overview
 
 **Goal:** given a Tibia gameplay video, produce a structured combat log.
