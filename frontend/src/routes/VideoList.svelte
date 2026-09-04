@@ -9,6 +9,15 @@
   let steps: string[] = []
   let error = ''
   let timer: ReturnType<typeof setInterval>
+  let sortDir: 'asc' | 'desc' = 'asc'
+
+  // numeric collation so ..._457 sorts before ..._1000, not after it
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+  // Derived, so the 5s poll refreshes the rows without dropping the sort.
+  $: sorted = [...videos].sort(
+    (a, b) => (sortDir === 'asc' ? 1 : -1) * byName.compare(a.name, b.name),
+  )
 
   async function load() {
     try {
@@ -23,6 +32,10 @@
     timer = setInterval(load, 5000)
   })
   onDestroy(() => clearInterval(timer))
+
+  function toggleSort() {
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc'
+  }
 
   function tagsDisplay(tags: string[]) {
     return tags.join(', ')
@@ -39,7 +52,13 @@
   <table>
     <thead>
       <tr>
-        <th>Filename</th>
+        <th aria-sort={sortDir === 'asc' ? 'ascending' : 'descending'}>
+          <button
+            class="sort-btn"
+            on:click={toggleSort}
+            title="Sort by filename ({sortDir === 'asc' ? 'ascending' : 'descending'})"
+          >Filename<span class="arrow">{sortDir === 'asc' ? '▲' : '▼'}</span></button>
+        </th>
         <th>Dungeon</th>
         <th>Party</th>
         <th>Level</th>
@@ -50,7 +69,7 @@
       </tr>
     </thead>
     <tbody>
-      {#each videos as v}
+      {#each sorted as v (v.name)}
         <tr class="video-row">
           <td class="name-cell">
             <button class="link-btn" on:click={() => onSelect(v.name)}>{v.name}</button>
@@ -97,6 +116,13 @@
               font-size: 0.85rem; padding: 0; font-weight: 500;
               text-decoration: none; transition: color 0.1s; }
   .link-btn:hover { color: #93c5fd; text-decoration: underline; }
+
+  .sort-btn { background: none; border: none; padding: 0; cursor: pointer;
+              font: inherit; color: inherit; letter-spacing: inherit;
+              text-transform: inherit; display: inline-flex; align-items: center;
+              gap: 0.35em; transition: color 0.1s; }
+  .sort-btn:hover { color: var(--text); }
+  .arrow { font-size: 0.65em; line-height: 1; }
 
   .error { color: var(--red); font-size: 0.85rem; }
 </style>
