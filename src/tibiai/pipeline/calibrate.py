@@ -37,6 +37,14 @@ from tibiai.paths import output_dir as output_dir_for
 
 GLYPH_HEIGHT: int = 11   # pixel height of each text glyph (11px glyph + 2px gap = 13px stride)
 
+# A chat window's horizontal rules are lit edge to edge; the densest row of text
+# measured across a window is ~40% lit, so anything above this is structural.
+FULL_ROW_FILL: float = 0.70
+# Distance from the panel's bottom border up to the input box's top rule: 20px
+# at 1440p, 16px at 1280p. 60px leaves room for a larger UI scale without
+# reaching far enough up to swallow a text line.
+INPUT_BOX_MAX_HEIGHT: int = 60
+
 
 # ── Frame extraction ────────────────────────────────────────────────────────────
 
@@ -73,6 +81,47 @@ def _cluster(xs: list[int], gap: int = 5) -> list[list[int]]:
     return groups
 
 
+def _find_text_area_bottom(
+    bw: np.ndarray, x_left: int, x_right: int, y_top: int
+) -> int | None:
+    """Return the row where the chat *text* area ends, or None if undetectable.
+
+    A chat panel closes with two full-width rules about 20 px apart::
+
+        ... last text line ...
+        ───────────────────  separator between the text area and the input box
+        [ input box       ]
+        ───────────────────  panel bottom border
+
+    Both rules span the full window width; text never does (the densest text
+    row measured is ~40% lit). So we take every row below ``y_top`` that is
+    ``FULL_ROW_FILL`` lit across the chat span: the lowest is the panel border,
+    and a second one within ``INPUT_BOX_MAX_HEIGHT`` above it is the separator
+    we actually want. The returned row is exclusive — cropping to it stops on
+    the last text row and leaves the rule itself out.
+
+    When the panel border is the only rule found (a window whose input box is
+    off-screen, say), that row is returned instead.
+    """
+    span  = bw[:, x_left:x_right]
+    width = span.shape[1]
+    if width <= 0:
+        return None
+    fill = span.sum(axis=1) / 255 / width
+
+    # Skip the first few rows: the tab-bar rules sit just under y_top.
+    first = y_top + 3 * GAME_LINE_STRIDE
+    full_rows = [y for y in range(first, len(fill)) if fill[y] >= FULL_ROW_FILL]
+    if not full_rows:
+        return None
+
+    y_panel = full_rows[-1]
+    above   = [y for y in full_rows if y_panel - INPUT_BOX_MAX_HEIGHT <= y < y_panel]
+    # Topmost, so a panel with extra chrome errs towards dropping a text line
+    # rather than towards feeding input-box pixels to the OCR.
+    return above[0] if above else y_panel
+
+
 def auto_detect(frame: np.ndarray) -> dict:
     """Detect Local Chat and Server Log regions from the frame.
 
@@ -85,6 +134,8 @@ def auto_detect(frame: np.ndarray) -> dict:
       into clusters, and use the two LARGEST inter-cluster gaps to identify the
       Local Chat interior (smaller) and Server Log interior (larger).  The cluster
       immediately before the second-largest gap is the window separator.
+    - The text area stops above the chat input box, not at the panel border —
+      see ``_find_text_area_bottom``.
 
     Returns {local_chat: {x,y,w,h}, server_log: {x,y,w,h}}.
     """
@@ -110,12 +161,14 @@ def auto_detect(frame: np.ndarray) -> dict:
             "Could not detect horizontal chat top border (no consecutive high-sum "
             "row pair found in the bottom half of the frame)."
         )
-    y_top    = y_border + 3
-    y_bottom = fh - 3
+    y_top = y_border + 3
 
     # ── 2. Find vertical borders and window bounds via top-2-gaps ─────────────
-    chat_h   = y_bottom - y_top
-    col_sums = bw[y_top:y_bottom, :].sum(axis=0) / 255
+    # The vertical borders run the whole panel height, input box included, so a
+    # rough bottom is good enough here; step 3 tightens it.
+    y_rough_bottom = fh - 3
+    chat_h   = y_rough_bottom - y_top
+    col_sums = bw[y_top:y_rough_bottom, :].sum(axis=0) / 255
     col_threshold = chat_h * 0.85
 
     border_cols = sorted([x for x in range(50, fw - 50) if col_sums[x] >= col_threshold])
@@ -142,6 +195,11 @@ def auto_detect(frame: np.ndarray) -> dict:
     x_chat_right = right_outer[0] - 1   # pixel just before right sidebar border
     x_sep_start  = separator[0]   - 1   # Local Chat ends here
     x_sep_end    = separator[-1]  + 1   # Server Log starts here
+
+    # ── 3. Drop the input box off the bottom ─────────────────────────────────
+    y_bottom = _find_text_area_bottom(bw, x_chat_left, x_chat_right, y_top)
+    if y_bottom is None:
+        y_bottom = y_rough_bottom
 
     return {
         "local_chat": {
