@@ -397,7 +397,10 @@ def _assign_echo_second_hits(df: pd.DataFrame) -> pd.DataFrame:
 
     for player in df["player"].dropna().unique():
         pdf = df[df["player"] == player]
-        by_frame = dict(pdf.groupby("frame"))
+        # iter() first: a GroupBy carries a `keys` attribute (the grouping spec,
+        # here the string "frame"), so dict() takes it for a mapping and calls
+        # that string. Handing dict() a plain iterator of pairs sidesteps it.
+        by_frame = dict(iter(pdf.groupby("frame")))
         frames   = sorted(by_frame)
         # One timestamp per frame — every hit on a frame shares it.
         secs = {f: _ts_seconds(g["timestamp"].iloc[0]) for f, g in by_frame.items()}

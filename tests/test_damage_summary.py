@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pandas as pd
+
 from tibiai.pipeline import damage_summary as ds
 
 
@@ -112,3 +114,99 @@ def test_parse_spell_bonuses_keeps_multi_word_spell_names():
         "exevo gran mas vis": 10.0,
         "exori vis": 5.0,
     }
+
+
+# ---------------------------------------------------------------------------
+# Death Echo's delayed second strike
+# ---------------------------------------------------------------------------
+
+def echo_row(frame, secs, creature, amount, *, player="you", source=None,
+             damage_id=1, critical=False):
+    """One row shaped the way build_damage_table leaves them for echo tagging."""
+    return {
+        "player": player, "frame": frame, "timestamp": f"{secs:.2f}",
+        "source": source, "creature": creature, "amount": amount,
+        "critical": critical, "damage_id": damage_id,
+    }
+
+
+def echo_df(rows):
+    return pd.DataFrame(rows)
+
+
+def cast(frame, secs, damage_id=1, **kw):
+    """The impact frame of a Death Echo cast: already attributed to the spell."""
+    return echo_row(frame, secs, source=ds.ECHO_SPELL, damage_id=damage_id, **kw)
+
+
+def test_echo_second_strike_inherits_the_cast_source_and_id():
+    """A half-strength repeat ~1s later is the same attack, so it joins its id."""
+    df = ds._assign_echo_second_hits(echo_df([
+        cast(100, 10.00, creature="Iks Yapunac",  amount=400),
+        cast(100, 10.00, creature="Mitmah Scout", amount=380),
+        echo_row(160, 11.00, "Iks Yapunac",  200, damage_id=2),
+        echo_row(160, 11.00, "Mitmah Scout", 190, damage_id=2),
+    ]))
+    second = df[df["frame"] == 160]
+    assert second["is_echo"].all()
+    assert (second["source"] == ds.ECHO_SPELL).all()
+    assert (second["damage_id"] == 1).all()          # folded into the cast
+    assert not df[df["frame"] == 100]["is_echo"].any()
+
+
+def test_echo_leaves_hits_that_are_too_strong_to_be_a_repeat():
+    """75% of the first strike is a separate attack, not the echo."""
+    df = ds._assign_echo_second_hits(echo_df([
+        cast(100, 10.00, creature="Iks Yapunac", amount=400),
+        echo_row(160, 11.00, "Iks Yapunac", 300, damage_id=2),
+    ]))
+    assert not df["is_echo"].any()
+    assert df.loc[df["frame"] == 160, "source"].isna().all()
+
+
+def test_echo_ignores_frames_outside_the_delay_window():
+    df = ds._assign_echo_second_hits(echo_df([
+        cast(100, 10.00, creature="Iks Yapunac", amount=400),
+        echo_row(130, 10.40, "Iks Yapunac", 200, damage_id=2),   # too soon
+        echo_row(280, 13.00, "Iks Yapunac", 200, damage_id=3),   # too late
+    ]))
+    assert not df["is_echo"].any()
+
+
+def test_echo_will_not_claim_a_frame_that_already_has_a_source():
+    """A frame carrying an attributed hit belongs to a cast of its own."""
+    df = ds._assign_echo_second_hits(echo_df([
+        cast(100, 10.00, creature="Iks Yapunac", amount=400),
+        echo_row(160, 11.00, "Iks Yapunac",  200, source="exori", damage_id=2),
+        echo_row(160, 11.00, "Mitmah Scout", 190, damage_id=2),
+    ]))
+    assert not df["is_echo"].any()
+
+
+def test_two_casts_cannot_claim_the_same_echo_frame():
+    df = ds._assign_echo_second_hits(echo_df([
+        cast(100, 10.00, creature="Iks Yapunac", amount=400, damage_id=1),
+        cast(105, 10.05, creature="Iks Yapunac", amount=360, damage_id=2),
+        echo_row(160, 11.00, "Iks Yapunac", 200, damage_id=3),
+    ]))
+    claimed = df[df["is_echo"]]
+    assert len(claimed) == 1
+    assert claimed["damage_id"].nunique() == 1
+
+
+def test_echo_does_not_cross_players():
+    """One player's cast cannot claim another player's unattributed frame."""
+    df = ds._assign_echo_second_hits(echo_df([
+        cast(100, 10.00, creature="Iks Yapunac", amount=400, player="you"),
+        echo_row(160, 11.00, "Iks Yapunac", 200, player="Someone", damage_id=2),
+    ]))
+    assert not df["is_echo"].any()
+
+
+def test_a_log_without_death_echo_is_untouched_but_flagged():
+    df = ds._assign_echo_second_hits(echo_df([
+        echo_row(100, 10.00, "Iks Yapunac", 400, source="exori gran"),
+        echo_row(160, 11.00, "Iks Yapunac", 200),
+    ]))
+    assert df["is_echo"].tolist() == [False, False]
+    assert df.loc[df["frame"] == 160, "source"].isna().all()
