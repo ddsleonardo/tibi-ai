@@ -27,6 +27,7 @@ import sys
 import tempfile
 import threading
 import webbrowser
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -44,6 +45,9 @@ FULL_ROW_FILL: float = 0.70
 # at 1440p, 16px at 1280p. 60px leaves room for a larger UI scale without
 # reaching far enough up to swallow a text line.
 INPUT_BOX_MAX_HEIGHT: int = 60
+# Seconds to keep the calibration server up after the work finishes, so the
+# page can show the final state before the process exits.
+_STATUS_LINGER: float = 10.0
 
 
 # ── Frame extraction ────────────────────────────────────────────────────────────
@@ -459,7 +463,7 @@ function render() {
   svL('h-lx', lx); svR('h-lsep', lsep); svL('h-rsep', rsep); svR('h-rx', rx);
   shT('h-ty', ty); shB('h-by', by);
 
-  document.getElementById('status').textContent =
+  if (!confirmed) document.getElementById('status').textContent =
     'LocalChat  x=' + Math.round(lx)   + '  w=' + Math.round(lsep-lx)  + '  |  ' +
     'sep='           + Math.round(rsep-lsep)                              + 'px  |  ' +
     'ServerLog  x=' + Math.round(rsep) + '  w=' + Math.round(rx-rsep)  + '  |  ' +
@@ -484,18 +488,46 @@ drag('h-rx',   true,  () => rx,   v => { rx   = Math.max(rsep + 20,  Math.min(v,
 drag('h-ty',   false, () => ty,   v => { ty   = Math.max(0,           Math.min(v, by   - 20)); });
 drag('h-by',   false, () => by,   v => { by   = Math.max(ty   + 20,  Math.min(v, OH));         });
 
+let confirmed = false;
+
+// The work that follows Confirm (line map, then the background scan) runs in
+// the CLI process, so the page has to ask how far along it is.
+let pollMisses = 0;
+function poll() {
+  fetch('/status')
+    .then(r => r.json())
+    .then(s => {
+      pollMisses = 0;
+      document.getElementById('status').textContent = s.message;
+      if (s.phase === 'done' || s.phase === 'error') {
+        document.getElementById('btn').textContent = s.phase === 'done' ? 'Done' : 'Failed';
+        document.getElementById('status').style.color = s.phase === 'done' ? '#50f082' : '#f87171';
+        return;   // terminal — stop polling
+      }
+      setTimeout(poll, 500);
+    })
+    .catch(() => {
+      // The server is torn down once the page has seen the final state, so a
+      // few misses in a row means we missed it rather than that it is stuck.
+      if (++pollMisses >= 5) {
+        document.getElementById('status').textContent =
+          'Lost contact with the calibration server — check the task log.';
+        return;
+      }
+      setTimeout(poll, 1000);
+    });
+}
+
 function confirm_() {
   const data = {
     local_chat: { x: Math.round(lx   + CROP_X), y: Math.round(ty + CROP_Y), w: Math.round(lsep-lx),  h: Math.round(by-ty) },
     server_log: { x: Math.round(rsep + CROP_X), y: Math.round(ty + CROP_Y), w: Math.round(rx-rsep),  h: Math.round(by-ty) },
   };
+  confirmed = true;
+  document.getElementById('btn').textContent = 'Working ...';
+  document.getElementById('btn').disabled = true;
   fetch('/save', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) })
-    .then(r => r.text())
-    .then(t => {
-      document.getElementById('status').textContent = t;
-      document.getElementById('btn').textContent  = 'Saved!';
-      document.getElementById('btn').disabled = true;
-    });
+    .then(() => poll());
 }
 
 img.onload = render;
@@ -530,8 +562,20 @@ def _make_html(regions: dict, crop_x: int, crop_y: int, cw: int, ch: int) -> str
 _CROP_PAD = 50   # px of context shown outside the detected chat area
 
 
-def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path, open_browser: bool = True) -> None:
-    """Serve the calibration UI, block until the user confirms, then save."""
+def run_browser_ui(
+    frame: np.ndarray,
+    regions: dict,
+    output_path: Path,
+    open_browser: bool = True,
+    on_confirm: Callable[[], None] | None = None,
+    port: int = 8765,
+) -> None:
+    """Serve the calibration UI, block until the user confirms, then save.
+
+    ``on_confirm`` runs after the regions are written and *before* the server
+    is torn down, so the page can poll ``/status`` and report the work as it
+    happens instead of sitting on "please wait" forever.
+    """
     fh, fw = frame.shape[:2]
     lc, sl = regions["local_chat"], regions["server_log"]
 
@@ -550,7 +594,9 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path, open_bro
     with open(html_file, "w") as f:
         f.write(_make_html(regions, x0, y0, cw, ch))
 
-    done = threading.Event()
+    done = threading.Event()   # set when the user confirms
+    seen = threading.Event()   # set once the page has read a terminal phase
+    state = {"phase": "waiting", "message": "Waiting for you to confirm the regions ..."}
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -561,6 +607,15 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path, open_bro
                 self._serve_file(html_file, "text/html")
             elif self.path == "/frame.png":
                 self._serve_file(frame_file, "image/png")
+            elif self.path == "/status":
+                payload = json.dumps(state).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+                if state["phase"] in ("done", "error"):
+                    seen.set()
             else:
                 self.send_response(404)
                 self.end_headers()
@@ -583,23 +638,38 @@ def run_browser_ui(frame: np.ndarray, regions: dict, output_path: Path, open_bro
             # the browser closes, using the video mid frame for line analysis.
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_text(json.dumps(submitted, indent=2))
+            state.update(phase="working",
+                         message="Regions saved - computing line map, please wait ...")
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
-            self.wfile.write(b"Regions saved - computing line map, please wait ...")
+            self.wfile.write(state["message"].encode())
             done.set()
 
-    srv = http.server.HTTPServer(("127.0.0.1", 8765), Handler)
+    srv = http.server.HTTPServer(("127.0.0.1", port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
-    url = "http://localhost:8765/"
+    url = f"http://localhost:{port}/"
     print(f"Calibration UI at {url}")
     if open_browser:
         webbrowser.open(url)
 
     done.wait()
-    srv.shutdown()
-    shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        if on_confirm is not None:
+            on_confirm()
+    except Exception as exc:
+        state.update(phase="error", message=f"Calibration failed: {exc}")
+        raise
+    else:
+        state.update(phase="done", message="Done - calibration complete. You can close this tab.")
+    finally:
+        # Serve just long enough for the page to pick up the final phase. The
+        # timeout keeps a closed tab from stranding the CLI.
+        seen.wait(timeout=_STATUS_LINGER)
+        srv.shutdown()
+        srv.server_close()   # shutdown() only stops serving; the port stays bound
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ── Post-calibration processing ────────────────────────────────────────────────
@@ -757,8 +827,13 @@ def main():
             "server_log": {"x": mid, "y": y0, "w": fw - mid, "h": fh - y0},
         }
 
-    run_browser_ui(frame, regions, cal_path, open_browser=not args.no_browser)
-    post_calibration(args.video, cal_path, args.bg_from, args.bg_to, args.bg_extend)
+    run_browser_ui(
+        frame, regions, cal_path,
+        open_browser=not args.no_browser,
+        on_confirm=lambda: post_calibration(
+            args.video, cal_path, args.bg_from, args.bg_to, args.bg_extend
+        ),
+    )
     print("\nDone. You can now run frame_harvesting.py.")
 
 

@@ -240,7 +240,18 @@ def calibrate_ui() -> HTMLResponse:
         raise HTTPException(status_code=503, detail="Calibration server not running") from exc
     html = html.replace('src="/frame.png"', 'src="/api/calibrate/frame.png"')
     html = html.replace("fetch('/save',", "fetch('/api/calibrate/save',")
+    html = html.replace("fetch('/status')", "fetch('/api/calibrate/status')")
     return HTMLResponse(html)
+
+
+@app.get("/api/calibrate/status")
+def calibrate_status() -> dict:
+    """Proxy the calibration progress the page polls after confirming."""
+    try:
+        with urllib.request.urlopen(f"{_CAL}/status") as r:
+            return json.loads(r.read())
+    except urllib.error.URLError as exc:
+        raise HTTPException(status_code=503, detail="Calibration server not running") from exc
 
 
 @app.get("/api/calibrate/frame.png")
