@@ -106,3 +106,69 @@ def test_regions_fall_back_to_borders_without_scrollbars():
 def test_auto_detect_needs_a_top_border():
     with pytest.raises(ValueError, match="horizontal chat top border"):
         calibrate.auto_detect(np.zeros((FH, FW, 3), np.uint8))
+
+
+# ---------------------------------------------------------------------------
+# Line tightening
+# ---------------------------------------------------------------------------
+
+STRIDE   = calibrate.GAME_LINE_STRIDE
+GLYPH    = calibrate.GLYPH_HEIGHT
+REGION_Y = 100
+
+
+def _text_frame(height: int) -> np.ndarray:
+    """A frame of text rows: GLYPH lit rows then a 2px gap, on a STRIDE cadence.
+
+    The first glyph row sits at crop row 2, so phase detection lands on 2 and
+    tightening skips one row to put lines on phase 1.
+    """
+    f = np.zeros((REGION_Y + height, 200, 3), np.uint8)
+    for y in range(2, height):
+        if (y - 2) % STRIDE < GLYPH:
+            f[REGION_Y + y, 10:120] = 255
+    return f
+
+
+def _tighten(height: int):
+    region = {"x": 0, "y": REGION_Y, "w": 200, "h": height}
+    return calibrate.tighten_to_lines(region, _text_frame(height))
+
+
+def _harvester_lines(tightened: dict) -> list[int]:
+    """The line map frame_harvesting.build_line_map would derive from the crop."""
+    h = tightened["h"]
+    return [y for y in range(h)
+            if y % STRIDE == tightened["line_start_phase"] and y + GLYPH <= h]
+
+
+def test_tightening_keeps_a_last_line_whose_glyphs_fit():
+    """A region ending right after the glyphs still yields that line.
+
+    Flooring to whole strides would drop it, and it is the newest line — the
+    one frames_differ watches — so losing it delays every update by a line.
+    """
+    n = 5
+    tightened, line_ys = _tighten(STRIDE * n)   # room for n glyph rows, not n strides
+    assert len(line_ys) == n
+    assert tightened["h"] == STRIDE * n - 1     # short by the trailing gap row only
+    assert line_ys[-1] + GLYPH <= tightened["h"]
+
+
+def test_tightened_crop_never_exceeds_the_region():
+    for height in range(STRIDE * 3, STRIDE * 5):
+        tightened, _ = _tighten(height)
+        assert tightened["y"] + tightened["h"] <= REGION_Y + height
+
+
+def test_tightening_agrees_with_the_harvester_line_map():
+    """calibrate and frame_harvesting must derive the same lines from a crop."""
+    for height in range(STRIDE * 3, STRIDE * 6):
+        tightened, line_ys = _tighten(height)
+        assert _harvester_lines(tightened) == line_ys, f"disagreed at h={height}"
+
+
+def test_a_full_stride_of_slack_is_left_on_whole_strides():
+    """With room to spare the height stays an exact multiple, as before."""
+    tightened, line_ys = _tighten(STRIDE * 5 + 1)
+    assert tightened["h"] == STRIDE * len(line_ys)

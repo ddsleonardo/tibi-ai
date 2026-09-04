@@ -8,7 +8,7 @@ confirm or adjust, then saves the result.
 After the user confirms regions, the script automatically:
   1. Seeks to the video midpoint and uses mod-13 analysis to locate exact line
      positions, then tightens y/h so the crop starts on the first text row and
-     covers an integer number of complete 13px strides (line_start_phase = 0).
+     covers every line whose glyph rows fit (line_start_phase = 1).
   2. Saves linemap_<region>.png visualisations overlaid on that same frame.
   3. Scans the first --scan-seconds of the video for the emptiest frame per
      region and saves it as bg_<region>.png.
@@ -233,7 +233,10 @@ def auto_detect(frame: np.ndarray) -> dict:
 def tighten_to_lines(region: dict, frame: np.ndarray) -> tuple[dict, list[int]]:
     """Use mod-GAME_LINE_STRIDE analysis to find where text lines actually land
     in the rough region crop, then return a tightened {y, h} and the resulting
-    line_ys (always [0, 13, 26, ...] in the tightened crop).
+    line_ys (always [1, 14, 27, ...] in the tightened crop).
+
+    The height covers whole strides except possibly the last line, which keeps
+    its glyph rows even when the region ends before its trailing gap row.
 
     frame must contain actual text in the region for reliable phase detection.
     Returns:
@@ -274,9 +277,18 @@ def tighten_to_lines(region: dict, frame: np.ndarray) -> tuple[dict, list[int]]:
 
     # Never grow past the user-submitted region: clamp n_lines so the tightened
     # h cannot exceed the rough h (after accounting for the top offset).
+    #
+    # A line is usable once its GLYPH_HEIGHT glyph rows fit — the trailing gap
+    # row is not part of the text, and build_line_map applies exactly that rule
+    # (`y + GLYPH_HEIGHT <= H`). The crop keeps one gap row on top, so line i
+    # ends at row 1 + i*STRIDE + GLYPH_HEIGHT and n lines need n*STRIDE - 1
+    # rows. Flooring to whole strides instead would drop a fully readable last
+    # line whenever the region ends right after its glyphs — and that line is
+    # the newest one, which frames_differ keys on, so every update would go
+    # unnoticed until the following line pushed it up into view.
     max_h   = H - offset
-    n_lines = min(n_lines, max_h // GAME_LINE_STRIDE)
-    new_h   = n_lines * GAME_LINE_STRIDE
+    n_lines = min(n_lines, (max_h + 1) // GAME_LINE_STRIDE)
+    new_h   = min(n_lines * GAME_LINE_STRIDE, max_h)
 
     tightened = dict(r)   # copy x, w, and any other keys
     tightened["y"] = new_y
