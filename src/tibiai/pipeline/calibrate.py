@@ -134,6 +134,8 @@ def auto_detect(frame: np.ndarray) -> dict:
       into clusters, and use the two LARGEST inter-cluster gaps to identify the
       Local Chat interior (smaller) and Server Log interior (larger).  The cluster
       immediately before the second-largest gap is the window separator.
+    - Each interior ends at that window's scrollbar, not at its border: the
+      cluster closing the gap is the scrollbar divider ~12px further in.
     - The text area stops above the chat input box, not at the panel border —
       see ``_find_text_area_bottom``.
 
@@ -188,12 +190,17 @@ def auto_detect(frame: np.ndarray) -> dict:
     # The two largest gaps are the chat window interiors (Local Chat and Server Log).
     idx1, idx2 = sorted([gaps[0][1], gaps[1][1]])
     left_outer  = clusters[idx1]      # cluster just before the Local Chat interior
+    lc_close    = clusters[idx1 + 1]  # cluster just after  the Local Chat interior
     separator   = clusters[idx2]      # cluster just before the Server Log interior
-    right_outer = clusters[idx2 + 1]  # cluster just after the Server Log interior
+    right_outer = clusters[idx2 + 1]  # cluster just after  the Server Log interior
 
+    # Each interior is closed by its own scrollbar divider, ~12px inside the
+    # window border, so take the cluster that ends the gap rather than the one
+    # that starts the next. A window with nothing to scroll has no divider and
+    # lc_close is then the separator itself, which is the edge we want anyway.
     x_chat_left  = left_outer[-1] + 1   # pixel just inside left sidebar border
-    x_chat_right = right_outer[0] - 1   # pixel just before right sidebar border
-    x_sep_start  = separator[0]   - 1   # Local Chat ends here
+    x_chat_right = right_outer[0] - 1   # pixel just before the Server Log scrollbar
+    x_sep_start  = lc_close[0]    - 1   # pixel just before the Local Chat scrollbar
     x_sep_end    = separator[-1]  + 1   # Server Log starts here
 
     # ── 3. Drop the input box off the bottom ─────────────────────────────────

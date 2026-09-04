@@ -1,8 +1,8 @@
 """Region auto-detection, exercised on synthetic frames.
 
 The frames here are the chat layout reduced to what `auto_detect` keys on: a
-2px top border, three vertical border columns, rows of "text", and the two
-rules that bracket the input box at the bottom.
+2px top border, the vertical border columns, each window's scrollbar divider,
+rows of "text", and the two rules that bracket the input box at the bottom.
 """
 
 from __future__ import annotations
@@ -15,22 +15,33 @@ from tibiai.pipeline import calibrate
 FH, FW = 600, 800
 TOP_BORDER  = 300          # 2px rule at rows 300-301; y_top lands on 304
 X_LEFT, X_SEP, X_RIGHT = 100, 300, 700
+SCROLLBAR_W = 12           # divider to window border, as measured in real footage
+X_LC_BAR    = X_SEP   - SCROLLBAR_W   # Local Chat's text/scrollbar divider
+X_SL_BAR    = X_RIGHT - SCROLLBAR_W   # Server Log's text/scrollbar divider
 INPUT_RULE  = 560          # separator between the text area and the input box
 PANEL_RULE  = 580          # panel bottom border
 
 
-def _frame(*, input_box: bool = True, panel_border: bool = True) -> np.ndarray:
+def _frame(
+    *, input_box: bool = True, panel_border: bool = True, scrollbars: bool = True
+) -> np.ndarray:
     """A BGR frame carrying the chat chrome and nothing else."""
     f = np.zeros((FH, FW, 3), np.uint8)
     y_top = TOP_BORDER + 3
 
     f[TOP_BORDER : TOP_BORDER + 2, :] = 255              # 2px chat top border
-    for x in (X_LEFT, X_SEP, X_SEP + 1, X_RIGHT):        # vertical borders
+    borders = [X_LEFT, X_SEP, X_SEP + 1, X_RIGHT]
+    if scrollbars:
+        borders += [X_LC_BAR, X_SL_BAR]
+    for x in borders:
         f[y_top:FH, x] = 255
 
-    # Text: 40% of the window width lit, the densest a real row gets.
+    # Text: 40% of each window's own interior, the densest a real row gets.
+    lc_end = (X_LC_BAR if scrollbars else X_SEP) - X_LEFT
+    sl_end = (X_SL_BAR if scrollbars else X_RIGHT) - X_SEP
     for y in range(y_top + 60, INPUT_RULE - 20, calibrate.GAME_LINE_STRIDE):
-        f[y : y + 8, X_LEFT + 1 : X_LEFT + 1 + int(0.40 * (X_RIGHT - X_LEFT))] = 255
+        f[y : y + 8, X_LEFT + 1 : X_LEFT + 1 + int(0.40 * lc_end)] = 255
+        f[y : y + 8, X_SEP  + 2 : X_SEP  + 2 + int(0.40 * sl_end)] = 255
 
     if input_box:
         f[INPUT_RULE, X_LEFT : X_RIGHT + 1] = 255
@@ -41,7 +52,7 @@ def _frame(*, input_box: bool = True, panel_border: bool = True) -> np.ndarray:
 
 def _bottom(frame: np.ndarray) -> int | None:
     return calibrate._find_text_area_bottom(
-        calibrate._binarize(frame), X_LEFT + 1, X_RIGHT, TOP_BORDER + 3
+        calibrate._binarize(frame), X_LEFT + 1, X_SL_BAR, TOP_BORDER + 3
     )
 
 
@@ -71,6 +82,25 @@ def test_auto_detect_excludes_the_input_box_from_both_regions():
     for r in regions.values():
         assert r["y"] + r["h"] == INPUT_RULE
     assert regions["server_log"]["w"] > regions["local_chat"]["w"]
+
+
+def test_regions_stop_at_their_own_scrollbar():
+    """Each window's crop ends at its scrollbar divider, not at its border."""
+    r = calibrate.auto_detect(_frame())
+    lc, sl = r["local_chat"], r["server_log"]
+    assert lc["x"] + lc["w"] == X_LC_BAR - 1
+    assert sl["x"] + sl["w"] == X_SL_BAR - 1
+    # The gap left between the two windows spans the whole scrollbar, not the
+    # 1px the border-to-border reading used to give.
+    assert sl["x"] - (lc["x"] + lc["w"]) > SCROLLBAR_W
+
+
+def test_regions_fall_back_to_borders_without_scrollbars():
+    """A window with nothing to scroll has no divider; the border is the edge."""
+    r = calibrate.auto_detect(_frame(scrollbars=False))
+    lc, sl = r["local_chat"], r["server_log"]
+    assert lc["x"] + lc["w"] == X_SEP - 1
+    assert sl["x"] + sl["w"] == X_RIGHT - 1
 
 
 def test_auto_detect_needs_a_top_border():
