@@ -21,7 +21,7 @@ import json
 import pandas as pd
 
 from tibiai.core import db
-from tibiai.paths import SPELLS_JSON, output_dir
+from tibiai.paths import ITEMS_JSON, SPELLS_JSON, output_dir
 
 DAMAGE_RUNES = {
     "great fireball", "avalanche", "stone shower",
@@ -74,6 +74,26 @@ def _load_spell_name_map() -> dict[str, str]:
     with open(path) as f:
         spells = json.load(f)
     return {s["words"]: s["name"] for s in spells if s.get("words") and s.get("name")}
+
+
+def _load_item_facts() -> dict[str, dict]:
+    """{lowercase item name: {stackable, npcvalue}} from data/items.json.
+
+    Loot rows store the canonical name lowercased (`_normalize_item` does that),
+    while items.json keeps the wiki's Title Case, so the key is lowered here.
+    Both fields are absent until `tibiai enrich-items` has run.
+    """
+    if not ITEMS_JSON.exists():
+        return {}
+    with open(ITEMS_JSON) as f:
+        items = json.load(f)
+    facts = {}
+    for it in items:
+        name = (it.get("name") or "").strip().lower()
+        if name:
+            facts[name] = {"stackable": it.get("stackable"),
+                           "npcvalue": it.get("npcvalue")}
+    return facts
 
 
 def _apply_spell_names(df: pd.DataFrame, name_map: dict[str, str]) -> pd.DataFrame:
@@ -840,10 +860,14 @@ def build_loot_summary(stem: str) -> dict:
     counting the empty ones, which is the figure that scales to loot per hour.
     They coincide only for an item that drops every time.
 
-    ``min``/``max`` are filled where the range carries information: coins, whose
-    stacks always vary, plus any item that did not drop in ones every time. An
-    item whose every drop was a single unit has ``avg_per_drop`` of exactly 1.0
-    and a range of 1-1, which is only noise in the column.
+    ``min``/``max`` are filled for stackable items — the ones that can drop in
+    quantity, so a range means something. A non-stackable always drops singly
+    and its range would be a column of 1s. Stackability comes from items.json,
+    so an item the wiki does not know (an OCR misread, say) gets no range.
+
+    ``value_per_kill`` prices the loot at what an NPC pays (``npcvalue``) and
+    divides by kills. Items with no recorded npcvalue count as zero and are
+    tallied in ``unpriced`` so the figure can be read with that in mind.
     """
     conn = db.connect()
     try:
@@ -869,33 +893,47 @@ def build_loot_summary(stem: str) -> dict:
                   .sum().reset_index())
     kills_by_creature = df.groupby("creature")["loot_id"].nunique()
 
+    facts = _load_item_facts()
+
     rows = []
     for creature, grp in per_kill.groupby("creature", dropna=True):
         kills = int(kills_by_creature.get(creature, 0))
         if kills <= 0:
             continue
-        items = []
+        items, unpriced = [], 0
         for item, sub in grp.groupby("item", dropna=True):
-            counts = sub["count"].astype(float)
-            is_coin = str(item).strip().lower() in COIN_ITEMS
-            # Integer-exact rather than testing avg_per_drop against 1.0: the
-            # two agree, but only because every count is a whole unit.
-            varies = bool(counts.min() != 1 or counts.max() != 1)
-            ranged = is_coin or varies
+            counts   = sub["count"].astype(float)
+            key      = str(item).strip().lower()
+            fact     = facts.get(key, {})
+            npcvalue = fact.get("npcvalue")
+            total    = int(counts.sum())
+            if not npcvalue:
+                unpriced += 1
             items.append({
                 "item":         str(item),
-                "is_coin":      is_coin,
+                "is_coin":      key in COIN_ITEMS,
+                "stackable":    bool(fact.get("stackable")),
                 "drops":        int(len(sub)),
                 "drop_rate":    float(len(sub) / kills),
-                "total":        int(counts.sum()),
+                "total":        total,
                 "avg_per_drop": float(counts.mean()),
-                "avg_per_kill": float(counts.sum() / kills),
-                "min":          int(counts.min()) if ranged else None,
-                "max":          int(counts.max()) if ranged else None,
+                "avg_per_kill": float(total / kills),
+                "min":          int(counts.min()) if fact.get("stackable") else None,
+                "max":          int(counts.max()) if fact.get("stackable") else None,
+                "npcvalue":     int(npcvalue) if npcvalue else None,
+                "value_total":  int(total * npcvalue) if npcvalue else 0,
             })
         # Most reliable drops first; it reads like a loot table that way.
         items.sort(key=lambda r: (-r["drop_rate"], -r["total"], r["item"]))
-        rows.append({"creature": str(creature), "kills": kills, "items": items})
+        value_total = sum(i["value_total"] for i in items)
+        rows.append({
+            "creature":       str(creature),
+            "kills":          kills,
+            "items":          items,
+            "value_total":    value_total,
+            "value_per_kill": float(value_total / kills),
+            "unpriced":       unpriced,
+        })
 
     rows.sort(key=lambda r: -r["kills"])
     return {"ready": True, "rows": rows, "kills": int(df["loot_id"].nunique())}

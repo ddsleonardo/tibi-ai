@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import pytest
 
@@ -11,11 +13,23 @@ from tibiai.webui import report
 
 @pytest.fixture
 def loot_db(tmp_path, monkeypatch):
-    """Point db.connect() at a throwaway file and ingest rows into it."""
-    path = tmp_path / "tibiai.db"
-    monkeypatch.setattr(db, "DB_PATH", path)
+    """Throwaway DB and items.json, so neither the live data nor the wiki matter.
 
-    def _ingest(rows: list[dict], stem: str = "hunt") -> dict:
+    `items` shapes the reference data the report reads: each entry is
+    (name, stackable, npcvalue). An item left out of it is one items.json does
+    not know — an OCR misread, say.
+    """
+    path = tmp_path / "tibiai.db"
+    items_path = tmp_path / "items.json"
+    monkeypatch.setattr(db, "DB_PATH", path)
+    monkeypatch.setattr(report, "ITEMS_JSON", items_path)
+    items_path.write_text("[]")
+
+    def _ingest(rows: list[dict], items: list[tuple] | None = None,
+                stem: str = "hunt") -> dict:
+        items_path.write_text(json.dumps([
+            {"name": n, "stackable": st, "npcvalue": v} for n, st, v in (items or [])
+        ]))
         df = pd.DataFrame([{
             "loot_id": r["kill"], "frame": 100 + r["kill"], "timestamp": "0.00",
             "game_time": "00:01:00", "creature": r["creature"], "item": r["item"],
@@ -62,70 +76,94 @@ def test_the_two_averages_differ_when_an_item_skips_kills(loot_db):
     assert shroom["avg_per_kill"] == 2.0
 
 
-def test_coins_carry_a_range(loot_db):
-    result = loot_db([
-        drop(0, "Weeper", "gold coin", 10),
-        drop(1, "Weeper", "gold coin", 90),
-        drop(2, "Weeper", "crystal coin", 3),
-        drop(2, "Weeper", "platinum coin", 7),
-    ])
+def test_stackable_items_carry_a_range(loot_db):
+    result = loot_db(
+        [drop(0, "Weeper", "gold coin", 10), drop(1, "Weeper", "gold coin", 90)],
+        items=[("gold coin", True, 1)],
+    )
     gold = _item(result, "Weeper", "gold coin")
     assert (gold["min"], gold["max"]) == (10, 90)
-    for coin in ("gold coin", "crystal coin", "platinum coin"):
-        assert _item(result, "Weeper", coin)["is_coin"]
+    assert gold["stackable"] and gold["is_coin"]
 
 
 def test_a_stackable_non_coin_carries_a_range_too(loot_db):
-    """Anything that ever drops in multiples has a range worth showing."""
-    result = loot_db([
-        drop(0, "Weeper", "crystalline arrow", 5),
-        drop(1, "Weeper", "crystalline arrow", 12),
-    ])
+    """Stackability is what earns the range, not being currency."""
+    result = loot_db(
+        [drop(0, "Weeper", "crystalline arrow", 5),
+         drop(1, "Weeper", "crystalline arrow", 12)],
+        items=[("crystalline arrow", True, 4)],
+    )
     arrow = _item(result, "Weeper", "crystalline arrow")
     assert not arrow["is_coin"]
     assert (arrow["min"], arrow["max"]) == (5, 12)
 
 
-def test_an_item_that_only_ever_drops_one_has_no_range(loot_db):
-    """min = max = 1 is noise, so the cells stay empty."""
-    result = loot_db([
-        drop(0, "Weeper", "great health potion", 1),
-        drop(1, "Weeper", "great health potion", 1),
-    ])
-    potion = _item(result, "Weeper", "great health potion")
-    assert potion["avg_per_drop"] == 1.0
-    assert potion["min"] is None and potion["max"] is None
-    assert not potion["is_coin"]
+def test_a_stackable_that_only_dropped_singles_still_shows_its_range(loot_db):
+    """The rule is stackability, not whether this hunt happened to vary."""
+    result = loot_db(
+        [drop(0, "Weeper", "onyx chip", 1)],
+        items=[("onyx chip", True, 500)],
+    )
+    assert (_item(result, "Weeper", "onyx chip")["min"],
+            _item(result, "Weeper", "onyx chip")["max"]) == (1, 1)
 
 
-def test_one_multiple_is_enough_to_earn_a_range(loot_db):
-    """Two singles and a double still vary, so the range is shown."""
-    result = loot_db([
-        drop(0, "Weeper", "iron ore", 1),
-        drop(1, "Weeper", "iron ore", 1),
-        drop(2, "Weeper", "iron ore", 2),
-    ])
-    ore = _item(result, "Weeper", "iron ore")
-    assert ore["avg_per_drop"] != 1.0
-    assert (ore["min"], ore["max"]) == (1, 2)
+def test_non_stackable_items_have_no_range(loot_db):
+    result = loot_db(
+        [drop(0, "Weeper", "magma legs", 1)],
+        items=[("magma legs", False, 11000)],
+    )
+    legs = _item(result, "Weeper", "magma legs")
+    assert legs["min"] is None and legs["max"] is None
+    assert not legs["stackable"]
 
 
-def test_a_coin_keeps_its_range_even_dropping_singles(loot_db):
-    """Coins are ranged on principle, not on whether this hunt varied."""
-    result = loot_db([drop(0, "Weeper", "platinum coin", 1)])
-    coin = _item(result, "Weeper", "platinum coin")
-    assert (coin["min"], coin["max"]) == (1, 1)
+def test_an_item_the_wiki_does_not_know_gets_no_range(loot_db):
+    """An OCR misread is absent from items.json, so nothing is claimed of it."""
+    result = loot_db([drop(0, "Weeper", "blazing none", 3)])
+    junk = _item(result, "Weeper", "blazing none")
+    assert junk["min"] is None and junk["max"] is None
+    assert junk["npcvalue"] is None and junk["value_total"] == 0
 
 
-def test_a_split_coin_stack_ranges_over_kill_totals(loot_db):
-    """The range is over what a kill yielded, not over the log's entries."""
-    result = loot_db([
-        drop(0, "Weeper", "gold coin", 100),
-        drop(0, "Weeper", "gold coin", 11),   # same kill → 111
-        drop(1, "Weeper", "gold coin", 40),
-    ])
-    gold = _item(result, "Weeper", "gold coin")
-    assert (gold["min"], gold["max"]) == (40, 111)
+# ---------------------------------------------------------------------------
+# Value per kill
+# ---------------------------------------------------------------------------
+
+def test_value_per_kill_prices_loot_at_npc_rates(loot_db):
+    """2 kills: 100 + 40 platinum at 100gp, plus one 11,000gp pair of legs."""
+    result = loot_db(
+        [drop(0, "Weeper", "platinum coin", 100),
+         drop(0, "Weeper", "magma legs", 1),
+         drop(1, "Weeper", "platinum coin", 40)],
+        items=[("platinum coin", True, 100), ("magma legs", False, 11000)],
+    )
+    row = result["rows"][0]
+    assert _item(result, "Weeper", "platinum coin")["value_total"] == 14_000
+    assert _item(result, "Weeper", "magma legs")["value_total"] == 11_000
+    assert row["value_total"] == 25_000
+    assert row["value_per_kill"] == 12_500.0
+    assert row["unpriced"] == 0
+
+
+def test_unpriced_items_count_as_zero_and_are_tallied(loot_db):
+    result = loot_db(
+        [drop(0, "Weeper", "platinum coin", 10),
+         drop(0, "Weeper", "demonic matter", 2)],
+        items=[("platinum coin", True, 100), ("demonic matter", True, 0)],
+    )
+    row = result["rows"][0]
+    assert _item(result, "Weeper", "demonic matter")["value_total"] == 0
+    assert row["value_total"] == 1_000
+    assert row["unpriced"] == 1
+
+
+def test_value_per_kill_is_zero_when_nothing_is_priced(loot_db):
+    result = loot_db([drop(0, "Weeper", "mystery blob", 5)])
+    row = result["rows"][0]
+    assert row["value_total"] == 0
+    assert row["value_per_kill"] == 0.0
+    assert row["unpriced"] == 1
 
 
 def test_items_are_ordered_by_how_reliably_they_drop(loot_db):

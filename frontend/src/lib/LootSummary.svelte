@@ -39,6 +39,12 @@
     v >= 100 ? Math.round(v).toLocaleString()
              : v >= 10 ? v.toFixed(1) : v.toFixed(2)
   const pct = (v: number) => (v * 100 >= 99.95 ? '100' : (v * 100).toFixed(1)) + '%'
+  // Loot value runs from a few gold to millions; a k/m suffix keeps the header
+  // one glance wide.
+  const gold = (v: number) =>
+    v >= 1e6 ? (v / 1e6).toFixed(2) + 'm'
+             : v >= 1e3 ? (v / 1e3).toFixed(1) + 'k'
+                        : Math.round(v).toLocaleString()
 </script>
 
 <div class="card loot-card">
@@ -67,6 +73,10 @@
             <span class="chev" class:closed={collapsed[c.creature]}>▾</span>
             <h3>{c.creature}</h3>
             <span class="kills">{c.kills.toLocaleString()} kills</span>
+            <span
+              class="value"
+              title="{Math.round(c.value_per_kill).toLocaleString()} gold per kill at NPC prices ({c.value_total.toLocaleString()} total){c.unpriced ? ` — ${c.unpriced} item${c.unpriced === 1 ? '' : 's'} have no recorded value and count as zero` : ''}"
+            >{gold(c.value_per_kill)} gp/kill{#if c.unpriced}<span class="warn">*</span>{/if}</span>
             <span class="items-n">{c.items.length} item{c.items.length === 1 ? '' : 's'}</span>
           </button>
 
@@ -150,10 +160,13 @@
   }
   .chev.closed { transform: rotate(-90deg); }
   h3 { font-size: 0.82rem; margin: 0; font-weight: 600; color: var(--text); }
-  .kills, .items-n {
+  .kills, .items-n, .value {
     font-family: var(--mono, monospace); font-size: 0.68rem; color: var(--text3);
     font-variant-numeric: tabular-nums;
   }
+  .value { color: var(--text2); }
+  /* Marks a total that under-counts: some drops have no price on the wiki. */
+  .warn { color: var(--text3); }
   .items-n { margin-left: auto; }
 
   /* Eight numeric columns do not fit every viewport; scroll the table, never

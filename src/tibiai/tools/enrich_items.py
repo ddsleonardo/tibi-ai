@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-Enrich items.json with objectclass (from tibiawiki.dev) and weapon proficiency
-text (from the Fandom MediaWiki parse API).
+Enrich items.json with per-item wiki fields (objectclass, stackable, npcvalue —
+from tibiawiki.dev) and weapon proficiency text (from the Fandom MediaWiki
+parse API).
 
 Usage:
     tibiai enrich-items                       # both phases
-    tibiai enrich-items --phase objectclass   # objectclass only
+    tibiai enrich-items --phase fields        # objectclass/stackable/npcvalue
     tibiai enrich-items --phase proficiency   # proficiency only
     tibiai enrich-items --limit 10            # first N items (testing)
     tibiai enrich-items --workers 20          # concurrency (default 20)
@@ -16,8 +17,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from tibiai.paths import ITEMS_JSON
@@ -27,42 +31,113 @@ TIBIAWIKI_ITEMS = "https://tibiawiki.dev/api/items"
 FANDOM_PARSE    = "https://tibia.fandom.com/api.php"
 
 
-# ── Phase 1: objectclass ──────────────────────────────────────────────────────
+# ── Phase 1: per-item wiki fields ─────────────────────────────────────────────
+# One request per item carries the whole infobox, so every field we want comes
+# out of the same fetch. (`items?expand=true` would give the lot in one call,
+# but the API answers that with 413 now — see scripts/fetch_items.py.)
 
-def fetch_objectclass(name: str) -> str | None:
-    url_name = urllib.parse.quote(name.replace(" ", "_"), safe="")
+# Field name on the wiki → key we store it under, with the parser for its value.
+_ITEM_FIELDS = ("objectclass", "stackable", "npcvalue")
+
+_RETRIES = 3
+_BACKOFF = 1.0   # seconds before the first retry, doubling after that
+
+
+def _as_bool(v) -> bool | None:
+    """Wiki yes/no, in whatever case the page happens to use."""
+    if v is None:
+        return None
+    s = str(v).strip().lower()
+    return True if s == "yes" else False if s == "no" else None
+
+
+def _as_int(v) -> int | None:
+    """Wiki numbers, which sometimes carry thousands separators."""
+    if v is None:
+        return None
+    s = str(v).replace(",", "").strip()
     try:
-        with urllib.request.urlopen(
-            f"{TIBIAWIKI_ITEMS}/{url_name}", timeout=10
-        ) as r:
-            return json.loads(r.read()).get("objectclass")
-    except Exception:
+        return int(s)
+    except ValueError:
         return None
 
 
-def run_objectclass(items: list[dict], workers: int, force: bool) -> None:
+def fetch_item_fields(name: str) -> tuple[dict | None, str | None]:
+    """Return (fields, error) for one item.
+
+    ``fields`` is None when the fetch failed, which means "ask again next run";
+    a dict with None values means the wiki answered and simply records nothing.
+    The error string is kept so a failed run can say *why* rather than just how
+    many — a silent `except Exception` once turned an 87% failure rate into a
+    run that looked like it had worked.
+
+    Retries transient failures with a widening pause. tibiawiki.dev is a free
+    service and the whole item list is thousands of requests, so this backs off
+    rather than hammering.
+    """
+    url_name = urllib.parse.quote(name.replace(" ", "_"), safe="")
+    url = f"{TIBIAWIKI_ITEMS}/{url_name}"
+    last = "unknown"
+    for attempt in range(_RETRIES):
+        try:
+            with urllib.request.urlopen(url, timeout=15) as r:
+                data = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            last = f"HTTP {e.code}"
+            if e.code == 404:            # the wiki has no such page; do not retry
+                return None, last
+        except Exception as e:           # noqa: BLE001 — reported, not swallowed
+            last = type(e).__name__
+        else:
+            return {
+                "objectclass": data.get("objectclass"),
+                "stackable":   _as_bool(data.get("stackable")),
+                "npcvalue":    _as_int(data.get("npcvalue")),
+            }, None
+        if attempt < _RETRIES - 1:
+            time.sleep(_BACKOFF * (2 ** attempt))
+    return None, last
+
+
+def run_fields(items: list[dict], workers: int, force: bool) -> None:
     todo = [
         item for item in items
-        if force or "objectclass" not in item
+        if force or any(f not in item for f in _ITEM_FIELDS)
     ]
     if not todo:
-        print("objectclass: all items already enriched (use --force to re-fetch)")
+        print("fields: all items already enriched (use --force to re-fetch)")
         return
 
-    print(f"objectclass: fetching for {len(todo)} items with {workers} workers…")
+    print(f"fields: fetching {', '.join(_ITEM_FIELDS)} for {len(todo)} items "
+          f"with {workers} workers…")
     done = 0
+    errors: Counter[str] = Counter()
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(fetch_objectclass, item["name"]): item for item in todo}
+        futures = {pool.submit(fetch_item_fields, item["name"]): item for item in todo}
         for future in as_completed(futures):
             item = futures[future]
-            item["objectclass"] = future.result()
+            fields, err = future.result()
+            if fields is None:
+                # Leave the keys absent so the next run retries this item
+                # rather than caching a fetch failure as "the wiki has none".
+                errors[err or "unknown"] += 1
+            else:
+                item.update(fields)
             done += 1
-            if done % 100 == 0 or done == len(todo):
+            if done % 500 == 0 or done == len(todo):
                 print(f"  {done}/{len(todo)}", flush=True)
 
-    weapons = sum(1 for i in items if i.get("objectclass") == "Weapons")
-    nulls   = sum(1 for i in items if i.get("objectclass") is None)
-    print(f"objectclass done — {weapons} Weapons, {nulls} not found")
+    weapons   = sum(1 for i in items if i.get("objectclass") == "Weapons")
+    stackable = sum(1 for i in items if i.get("stackable") is True)
+    valued    = sum(1 for i in items if (i.get("npcvalue") or 0) > 0)
+    missing   = sum(1 for i in items if "npcvalue" not in i)
+    failed    = sum(errors.values())
+    print(f"fields done — {weapons} Weapons, {stackable} stackable, "
+          f"{valued} with an npcvalue > 0")
+    if failed:
+        why = ", ".join(f"{n}x {e}" for e, n in errors.most_common())
+        print(f"  {failed} fetches FAILED ({why})")
+        print(f"  {missing} items still have no fields — re-run to pick them up")
 
 
 # ── Phase 2: proficiency ──────────────────────────────────────────────────────
@@ -171,12 +246,15 @@ def run_proficiency(items: list[dict], workers: int, force: bool) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--phase", choices=["objectclass", "proficiency"],
+    # "objectclass" kept as an alias: the phase grew to fetch more than that,
+    # but the old name is in docs/USAGE.md and in muscle memory.
+    ap.add_argument("--phase", choices=["fields", "objectclass", "proficiency"],
                     help="Run only this phase (default: both)")
     ap.add_argument("--limit", type=int, default=None,
                     help="Process only the first N items (for testing)")
-    ap.add_argument("--workers", type=int, default=20,
-                    help="Concurrent HTTP workers (default 20)")
+    ap.add_argument("--workers", type=int, default=8,
+                    help="Concurrent HTTP workers (default 8; tibiawiki.dev is "
+                         "a free service and starts erroring under a burst)")
     ap.add_argument("--force", action="store_true",
                     help="Re-fetch even if field already present")
     args = ap.parse_args()
@@ -185,11 +263,11 @@ def main() -> None:
     if args.limit:
         items = items[: args.limit]
 
-    run_oc   = args.phase in (None, "objectclass")
+    run_fld  = args.phase in (None, "fields", "objectclass")
     run_prof = args.phase in (None, "proficiency")
 
-    if run_oc:
-        run_objectclass(items, args.workers, args.force)
+    if run_fld:
+        run_fields(items, args.workers, args.force)
         _save(items)
 
     if run_prof:

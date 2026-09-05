@@ -312,20 +312,28 @@ export interface CreatureBoxRow {
 export interface LootItem {
   item: string
   is_coin: boolean
+  stackable: boolean
   drops: number
   drop_rate: number
   total: number
   avg_per_drop: number
   avg_per_kill: number
-  /** Coins only — everything else drops in ones, so the range says nothing. */
+  /** Stackables only — a non-stackable always drops singly. */
   min: number | null
   max: number | null
+  /** What an NPC pays, per unit. Null when the wiki records none. */
+  npcvalue: number | null
+  value_total: number
 }
 
 export interface LootCreature {
   creature: string
   kills: number
   items: LootItem[]
+  value_total: number
+  value_per_kill: number
+  /** Distinct items with no npcvalue, so they counted as zero. */
+  unpriced: number
 }
 
 export interface LootSummaryData {
