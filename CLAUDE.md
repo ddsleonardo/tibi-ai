@@ -4,6 +4,10 @@ A video analysis pipeline for Tibia gameplay footage. Reads the in-game Server
 Log and Local Chat with template-matching OCR (no Tesseract), and turns them
 into a structured damage/loot log.
 
+## Instructions
+
+- Shortest output possible, always.
+
 ## Constraints
 
 **Nothing that costs money, and GitHub is the only place this is hosted.**

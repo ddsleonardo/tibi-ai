@@ -77,10 +77,16 @@ def test_bottom_ignores_a_rule_far_above_the_panel_border():
 
 
 def test_auto_detect_excludes_the_input_box_from_both_regions():
+    """The crop stops on the rule above the input box, keeping the rule row.
+
+    That row lands in the last line's gap, never in a glyph band, and gives
+    tighten_to_lines a whole stride to close on.
+    """
     regions = calibrate.auto_detect(_frame())
     assert set(regions) == {"local_chat", "server_log"}
     for r in regions.values():
-        assert r["y"] + r["h"] == INPUT_RULE
+        assert r["y"] + r["h"] == INPUT_RULE + 1
+        assert r["y"] + r["h"] < PANEL_RULE          # input box still excluded
     assert regions["server_log"]["w"] > regions["local_chat"]["w"]
 
 
@@ -93,6 +99,14 @@ def test_regions_stop_at_their_own_scrollbar():
     # The gap left between the two windows spans the whole scrollbar, not the
     # 1px the border-to-border reading used to give.
     assert sl["x"] - (lc["x"] + lc["w"]) > SCROLLBAR_W
+
+
+def test_auto_detect_keeps_the_bottom_inside_the_frame():
+    """The spare row cannot push the crop past the last row of the frame."""
+    f = _frame(panel_border=False)
+    f[FH - 1, X_LEFT : X_RIGHT + 1] = 255      # rule on the very last row
+    for r in calibrate.auto_detect(f).values():
+        assert r["y"] + r["h"] <= FH
 
 
 def test_regions_fall_back_to_borders_without_scrollbars():

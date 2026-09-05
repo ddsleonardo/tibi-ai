@@ -36,6 +36,11 @@ on the upper of the last two, provided they sit within `INPUT_BOX_MAX_HEIGHT`
 the crop there; none at all falls back to `fh - 3`, and the bottom line or two
 of every crop is then whatever the player has typed into the input box.
 
+The rule row itself is kept, one px below where the text ends. It lands in the
+last line's *gap* row, never in a glyph band, so it is never read as text —
+and it is the row that lets `tighten_to_lines` close on a whole stride rather
+than clipping the final line's trailing gap. See [10].
+
 **4. Window interiors are the two largest gaps between filled column clusters.**
 Vertical borders are columns ≥85% lit inside the chat area. The larger of the
 two gaps is the Server Log, the smaller is Local Chat, and the cluster between

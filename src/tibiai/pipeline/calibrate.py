@@ -141,7 +141,8 @@ def auto_detect(frame: np.ndarray) -> dict:
     - Each interior ends at that window's scrollbar, not at its border: the
       cluster closing the gap is the scrollbar divider ~12px further in.
     - The text area stops above the chat input box, not at the panel border —
-      see ``_find_text_area_bottom``.
+      see ``_find_text_area_bottom``; the separating rule itself is kept as the
+      final gap row so the last text line gets a whole stride.
 
     Returns {local_chat: {x,y,w,h}, server_log: {x,y,w,h}}.
     """
@@ -211,6 +212,12 @@ def auto_detect(frame: np.ndarray) -> dict:
     y_bottom = _find_text_area_bottom(bw, x_chat_left, x_chat_right, y_top)
     if y_bottom is None:
         y_bottom = y_rough_bottom
+    else:
+        # Keep the rule row itself. It falls in the last line's *gap*, never in
+        # a glyph band, so it is never read as text — and the spare row lets
+        # tighten_to_lines close on a whole stride instead of clipping that
+        # line's trailing gap, which is the margin the line map needs.
+        y_bottom = min(y_bottom + 1, fh)
 
     return {
         "local_chat": {
