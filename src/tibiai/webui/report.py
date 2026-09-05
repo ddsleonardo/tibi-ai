@@ -10,7 +10,7 @@ from scratch. What exists so far: `build_instances` for the damage-instance
 table, `build_report` for the hunt's header meta, `build_creature_healing` for
 the hunt-wide summary, and — for the rebuilt per-player analysis —
 `build_spell_usage`, `build_charm_usage`, `build_crit_rates` and
-`build_damage_spread`.
+`build_damage_spread`. `build_loot_summary` covers per-creature drops.
 The old aggregation code lives in git history (see commit 7f47582's parent).
 """
 
@@ -27,6 +27,10 @@ DAMAGE_RUNES = {
     "great fireball", "avalanche", "stone shower",
     "thunderstorm", "sudden death",
 }
+
+# Stackable currency: the only loot whose drop size varies enough for a
+# min/max to say anything. Everything else drops in ones.
+COIN_ITEMS = {"gold coin", "platinum coin", "crystal coin"}
 
 # Not a spell — a passive counter-hit, tagged as its own source by
 # damage_summary so it can be told apart from what we actually cast.
@@ -821,6 +825,75 @@ def _build_players(df: pd.DataFrame, disp: dict[str, str],
         })
     players.sort(key=lambda p: p["instances"], reverse=True)
     return players
+
+
+def build_loot_summary(stem: str) -> dict:
+    """Per-creature item drops: how often each item drops, and how much of it.
+
+    Counts are summed per kill before anything else. Tibia splits a large coin
+    stack across several entries of one loot message ("100 gold coins, 11 gold
+    coins"), and that is one drop of 111 rather than two drops averaging 55.
+
+    Two averages, because they answer different questions. ``avg_per_drop``
+    divides by the kills that actually dropped the item — the stack size you
+    see when it lands. ``avg_per_kill`` divides by every kill of that creature,
+    counting the empty ones, which is the figure that scales to loot per hour.
+    They coincide only for an item that drops every time.
+
+    ``min``/``max`` are filled for coins alone. Coin stacks vary, so their range
+    carries information; everything else drops in ones and the range would just
+    be a column of 1s.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB",
+                    "rows": []}
+        df = db.load_loot(conn, vid)
+    finally:
+        conn.close()
+
+    if df.empty:
+        return {"ready": True, "rows": [], "kills": 0}
+
+    df = df.copy()
+    df["count"] = pd.to_numeric(df["count"], errors="coerce")
+    df = df.dropna(subset=["creature", "item", "loot_id"])
+    if df.empty:
+        return {"ready": True, "rows": [], "kills": 0}
+
+    # One row per (kill, item): a split stack is a single drop.
+    per_kill = (df.groupby(["creature", "loot_id", "item"], dropna=True)["count"]
+                  .sum().reset_index())
+    kills_by_creature = df.groupby("creature")["loot_id"].nunique()
+
+    rows = []
+    for creature, grp in per_kill.groupby("creature", dropna=True):
+        kills = int(kills_by_creature.get(creature, 0))
+        if kills <= 0:
+            continue
+        items = []
+        for item, sub in grp.groupby("item", dropna=True):
+            counts = sub["count"].astype(float)
+            is_coin = str(item).strip().lower() in COIN_ITEMS
+            items.append({
+                "item":         str(item),
+                "is_coin":      is_coin,
+                "drops":        int(len(sub)),
+                "drop_rate":    float(len(sub) / kills),
+                "total":        int(counts.sum()),
+                "avg_per_drop": float(counts.mean()),
+                "avg_per_kill": float(counts.sum() / kills),
+                "min":          int(counts.min()) if is_coin else None,
+                "max":          int(counts.max()) if is_coin else None,
+            })
+        # Most reliable drops first; it reads like a loot table that way.
+        items.sort(key=lambda r: (-r["drop_rate"], -r["total"], r["item"]))
+        rows.append({"creature": str(creature), "kills": kills, "items": items})
+
+    rows.sort(key=lambda r: -r["kills"])
+    return {"ready": True, "rows": rows, "kills": int(df["loot_id"].nunique())}
 
 
 def build_report(stem: str) -> dict:

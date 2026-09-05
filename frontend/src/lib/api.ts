@@ -309,6 +309,32 @@ export interface CreatureBoxRow {
   points: CreatureBoxPoint[]
 }
 
+export interface LootItem {
+  item: string
+  is_coin: boolean
+  drops: number
+  drop_rate: number
+  total: number
+  avg_per_drop: number
+  avg_per_kill: number
+  /** Coins only — everything else drops in ones, so the range says nothing. */
+  min: number | null
+  max: number | null
+}
+
+export interface LootCreature {
+  creature: string
+  kills: number
+  items: LootItem[]
+}
+
+export interface LootSummaryData {
+  ready: boolean
+  reason?: string
+  rows: LootCreature[]
+  kills?: number
+}
+
 export interface CreatureBoxData {
   ready: boolean
   reason?: string
@@ -359,6 +385,8 @@ export const api = {
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
   creatureHealing: (name: string) =>
     request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/creature-healing`),
+  lootSummary: (name: string) =>
+    request<LootSummaryData>(`/videos/${encodeURIComponent(name)}/loot-summary`),
   manaDrain: (name: string) =>
     request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/mana-drain`),
   frameUrl: (name: string, frame: number, w?: number) =>

@@ -374,6 +374,14 @@ def get_creature_healing(name: str) -> dict:
     return report.build_creature_healing(Path(name).stem)
 
 
+@app.get("/api/videos/{name}/loot-summary")
+def get_loot_summary(name: str) -> dict:
+    """Per-creature loot drops, for the loot table on the summary tab."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return report.build_loot_summary(Path(name).stem)
+
+
 @app.get("/api/videos/{name}/mana-drain")
 def get_mana_drain(name: str) -> dict:
     """Per-creature mana-drain distributions, for the mana-drain box plot."""

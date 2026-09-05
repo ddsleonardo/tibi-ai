@@ -7,6 +7,7 @@
   import CritRates from './CritRates.svelte'
   import CreatureHealing from './CreatureHealing.svelte'
   import ManaDrain from './ManaDrain.svelte'
+  import LootSummary from './LootSummary.svelte'
 
   export let name: string
   export let onClose: () => void
@@ -304,6 +305,7 @@
 
     {#if activeTab === SUMMARY}
       <section class="summary-analysis">
+        <LootSummary {name} />
         <CreatureHealing {name} />
         <ManaDrain {name} />
       </section>
