@@ -10,8 +10,16 @@
   /** Creature name → collapsed. Everything starts open. */
   let collapsed: Record<string, boolean> = {}
 
-  async function load(video: string) {
-    loading = true
+  /** Which cell is being priced (creature + item), and the text in its input.
+   *  The price itself is per item, but only the row that was clicked turns
+   *  into a field. */
+  let editing: string | null = null
+  let draft = ''
+  let saving = false
+  let saveErr = ''
+
+  async function load(video: string, silent = false) {
+    if (!silent) loading = true
     error = ''
     try {
       const r = await api.lootSummary(video)
@@ -24,9 +32,55 @@
     }
   }
 
+  const cellKey = (creature: string, item: string) => `${creature}\u0000${item}`
+
+  function startEdit(creature: string, item: string, current: number | null) {
+    editing = cellKey(creature, item)
+    draft = current == null ? '' : String(current)
+    saveErr = ''
+  }
+
+  /** Save the typed price. Blank clears the override and the wiki's value
+   *  comes back. Prices are per item, not per hunt, so the whole summary is
+   *  refetched: the same drop under another creature, and every gp/kill
+   *  header, moves with it. */
+  async function commitEdit(creature: string, item: string) {
+    if (editing !== cellKey(creature, item)) return
+    const text = draft.trim()
+    const value = text === '' ? null : Math.round(Number(text))
+    if (value !== null && (!Number.isFinite(value) || value < 0)) {
+      saveErr = `"${text}" is not a gold amount`
+      return
+    }
+    editing = null
+    saving = true
+    saveErr = ''
+    try {
+      await api.setItemValue(item, value)
+      await load(name, true)
+    } catch (e) {
+      saveErr = e instanceof Error ? e.message : String(e)
+    } finally {
+      saving = false
+    }
+  }
+
+  function onKey(e: KeyboardEvent, creature: string, item: string) {
+    if (e.key === 'Enter') commitEdit(creature, item)
+    else if (e.key === 'Escape') { editing = null; saveErr = '' }
+  }
+
+  /** The input replaces a cell mid-table; focus has to follow it there. */
+  function focusInput(node: HTMLInputElement) {
+    node.focus()
+    node.select()
+  }
+
   $: if (name !== loadedKey) {
     loadedKey = name
     collapsed = {}
+    editing = null
+    saveErr = ''
     load(name)
   }
 
@@ -62,6 +116,7 @@
   {:else if !rows.length}
     <div class="state">No loot recorded for this hunt.</div>
   {:else}
+    {#if saveErr}<div class="save-err">{saveErr}</div>{/if}
     <div class="creatures">
       {#each rows as c (c.creature)}
         <section class="creature">
@@ -93,6 +148,7 @@
                     <th class="num">Min</th>
                     <th class="num">Max</th>
                     <th class="num">Total</th>
+                    <th class="num" title="What an NPC pays per unit — click to edit">Unit gp</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -111,6 +167,30 @@
                       <td class="num dim">{it.min ?? '—'}</td>
                       <td class="num dim">{it.max ?? '—'}</td>
                       <td class="num dim">{it.total.toLocaleString()}</td>
+                      <td class="num unit">
+                        {#if editing === cellKey(c.creature, it.item)}
+                          <input
+                            class="unit-input"
+                            type="text" inputmode="numeric"
+                            placeholder="—"
+                            bind:value={draft}
+                            use:focusInput
+                            on:keydown={(e) => onKey(e, c.creature, it.item)}
+                            on:blur={() => commitEdit(c.creature, it.item)}
+                          />
+                        {:else}
+                          <button
+                            class="unit-btn"
+                            class:custom={it.custom_value}
+                            class:unset={it.npcvalue == null}
+                            disabled={saving}
+                            title={it.custom_value
+                              ? 'Your price, not the wiki’s — click to change, clear to restore'
+                              : 'Click to set a price'}
+                            on:click={() => startEdit(c.creature, it.item, it.npcvalue)}
+                          >{it.npcvalue == null ? '—' : it.npcvalue.toLocaleString()}</button>
+                        {/if}
+                      </td>
                     </tr>
                   {/each}
                 </tbody>
@@ -169,10 +249,10 @@
   .warn { color: var(--text3); }
   .items-n { margin-left: auto; }
 
-  /* Eight numeric columns do not fit every viewport; scroll the table, never
+  /* Nine numeric columns do not fit every viewport; scroll the table, never
      the page. */
   .table-wrap { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: 0.76rem; min-width: 560px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.76rem; min-width: 640px; }
   th {
     padding: 0.4rem 0.6rem; text-align: left; font-size: 0.62rem; font-weight: 600;
     text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3);
@@ -210,4 +290,31 @@
     background: rgba(96, 165, 250, 0.32);
   }
   .rate-text { position: relative; }
+
+  /* The unit price is the one editable number here, so it reads as a field:
+     a bare number until hover, an input once clicked. */
+  .unit { padding: 0.2rem 0.35rem; }
+  .unit-btn, .unit-input {
+    width: 4.6rem; height: 20px; padding: 0 0.35rem; border-radius: 3px;
+    font: inherit; font-family: var(--mono, monospace); font-size: 0.76rem;
+    font-variant-numeric: tabular-nums; text-align: right;
+  }
+  .unit-btn {
+    background: none; border: 1px solid transparent; color: var(--text2);
+    cursor: pointer;
+  }
+  .unit-btn:hover:not(:disabled) { border-color: var(--border); background: var(--surface2); }
+  .unit-btn:disabled { cursor: default; opacity: 0.5; }
+  .unit-btn.unset { color: var(--text3); }
+  /* A price the wiki did not supply: keep it visibly the user's own. */
+  .unit-btn.custom { color: var(--text); font-weight: 600; }
+  .unit-input {
+    background: var(--surface2); border: 1px solid var(--blue);
+    color: var(--text); outline: none;
+  }
+
+  .save-err {
+    margin-bottom: 0.5rem; color: var(--red);
+    font-family: var(--mono, monospace); font-size: 0.7rem;
+  }
 </style>

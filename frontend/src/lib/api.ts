@@ -321,8 +321,10 @@ export interface LootItem {
   /** Stackables only — a non-stackable always drops singly. */
   min: number | null
   max: number | null
-  /** What an NPC pays, per unit. Null when the wiki records none. */
+  /** What an NPC pays, per unit. Null when neither the wiki nor the user has one. */
   npcvalue: number | null
+  /** True when npcvalue is a price the user typed in, not the wiki's. */
+  custom_value: boolean
   value_total: number
 }
 
@@ -395,6 +397,10 @@ export const api = {
     request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/creature-healing`),
   lootSummary: (name: string) =>
     request<LootSummaryData>(`/videos/${encodeURIComponent(name)}/loot-summary`),
+  itemValues: () => request<Record<string, number>>('/item-values'),
+  /** Set one item's NPC unit price, or clear the override with null. */
+  setItemValue: (item: string, value: number | null) =>
+    request<Record<string, number>>('/item-values', json('PUT', { item, value })),
   manaDrain: (name: string) =>
     request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/mana-drain`),
   frameUrl: (name: string, frame: number, w?: number) =>
