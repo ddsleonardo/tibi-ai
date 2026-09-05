@@ -840,9 +840,10 @@ def build_loot_summary(stem: str) -> dict:
     counting the empty ones, which is the figure that scales to loot per hour.
     They coincide only for an item that drops every time.
 
-    ``min``/``max`` are filled for coins alone. Coin stacks vary, so their range
-    carries information; everything else drops in ones and the range would just
-    be a column of 1s.
+    ``min``/``max`` are filled where the range carries information: coins, whose
+    stacks always vary, plus any item that did not drop in ones every time. An
+    item whose every drop was a single unit has ``avg_per_drop`` of exactly 1.0
+    and a range of 1-1, which is only noise in the column.
     """
     conn = db.connect()
     try:
@@ -877,6 +878,10 @@ def build_loot_summary(stem: str) -> dict:
         for item, sub in grp.groupby("item", dropna=True):
             counts = sub["count"].astype(float)
             is_coin = str(item).strip().lower() in COIN_ITEMS
+            # Integer-exact rather than testing avg_per_drop against 1.0: the
+            # two agree, but only because every count is a whole unit.
+            varies = bool(counts.min() != 1 or counts.max() != 1)
+            ranged = is_coin or varies
             items.append({
                 "item":         str(item),
                 "is_coin":      is_coin,
@@ -885,8 +890,8 @@ def build_loot_summary(stem: str) -> dict:
                 "total":        int(counts.sum()),
                 "avg_per_drop": float(counts.mean()),
                 "avg_per_kill": float(counts.sum() / kills),
-                "min":          int(counts.min()) if is_coin else None,
-                "max":          int(counts.max()) if is_coin else None,
+                "min":          int(counts.min()) if ranged else None,
+                "max":          int(counts.max()) if ranged else None,
             })
         # Most reliable drops first; it reads like a loot table that way.
         items.sort(key=lambda r: (-r["drop_rate"], -r["total"], r["item"]))

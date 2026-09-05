@@ -62,22 +62,59 @@ def test_the_two_averages_differ_when_an_item_skips_kills(loot_db):
     assert shroom["avg_per_kill"] == 2.0
 
 
-def test_coins_carry_a_range_and_other_items_do_not(loot_db):
+def test_coins_carry_a_range(loot_db):
     result = loot_db([
         drop(0, "Weeper", "gold coin", 10),
-        drop(0, "Weeper", "great health potion", 1),
         drop(1, "Weeper", "gold coin", 90),
         drop(2, "Weeper", "crystal coin", 3),
         drop(2, "Weeper", "platinum coin", 7),
     ])
     gold = _item(result, "Weeper", "gold coin")
     assert (gold["min"], gold["max"]) == (10, 90)
-    assert gold["is_coin"]
-    for coin in ("crystal coin", "platinum coin"):
+    for coin in ("gold coin", "crystal coin", "platinum coin"):
         assert _item(result, "Weeper", coin)["is_coin"]
+
+
+def test_a_stackable_non_coin_carries_a_range_too(loot_db):
+    """Anything that ever drops in multiples has a range worth showing."""
+    result = loot_db([
+        drop(0, "Weeper", "crystalline arrow", 5),
+        drop(1, "Weeper", "crystalline arrow", 12),
+    ])
+    arrow = _item(result, "Weeper", "crystalline arrow")
+    assert not arrow["is_coin"]
+    assert (arrow["min"], arrow["max"]) == (5, 12)
+
+
+def test_an_item_that_only_ever_drops_one_has_no_range(loot_db):
+    """min = max = 1 is noise, so the cells stay empty."""
+    result = loot_db([
+        drop(0, "Weeper", "great health potion", 1),
+        drop(1, "Weeper", "great health potion", 1),
+    ])
     potion = _item(result, "Weeper", "great health potion")
+    assert potion["avg_per_drop"] == 1.0
     assert potion["min"] is None and potion["max"] is None
     assert not potion["is_coin"]
+
+
+def test_one_multiple_is_enough_to_earn_a_range(loot_db):
+    """Two singles and a double still vary, so the range is shown."""
+    result = loot_db([
+        drop(0, "Weeper", "iron ore", 1),
+        drop(1, "Weeper", "iron ore", 1),
+        drop(2, "Weeper", "iron ore", 2),
+    ])
+    ore = _item(result, "Weeper", "iron ore")
+    assert ore["avg_per_drop"] != 1.0
+    assert (ore["min"], ore["max"]) == (1, 2)
+
+
+def test_a_coin_keeps_its_range_even_dropping_singles(loot_db):
+    """Coins are ranged on principle, not on whether this hunt varied."""
+    result = loot_db([drop(0, "Weeper", "platinum coin", 1)])
+    coin = _item(result, "Weeper", "platinum coin")
+    assert (coin["min"], coin["max"]) == (1, 1)
 
 
 def test_a_split_coin_stack_ranges_over_kill_totals(loot_db):

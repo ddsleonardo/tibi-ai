@@ -56,13 +56,6 @@
   {:else if !rows.length}
     <div class="state">No loot recorded for this hunt.</div>
   {:else}
-    <p class="note">
-      Counts are summed per kill, so a split stack (“100 gold coins, 11 gold coins”)
-      is one drop of 111. <strong>Avg/drop</strong> averages the kills that dropped
-      the item; <strong>avg/kill</strong> averages every kill, including the empty
-      ones. Min/max are shown for coins, whose stacks actually vary.
-    </p>
-
     <div class="creatures">
       {#each rows as c (c.creature)}
         <section class="creature">
@@ -128,19 +121,13 @@
   .loot-card { max-width: 900px; }
   .loot-head {
     display: flex; align-items: baseline; justify-content: space-between;
-    gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem;
+    gap: 1rem; flex-wrap: wrap; margin-bottom: 0.85rem;
   }
   h2 { font-size: 0.95rem; margin: 0; font-weight: 600; }
   .sub {
     font-family: var(--mono, monospace); font-size: 0.7rem; color: var(--text3);
     font-variant-numeric: tabular-nums;
   }
-  .note {
-    font-size: 0.7rem; color: var(--text3); line-height: 1.45;
-    margin: 0 0 0.9rem; max-width: 68ch;
-  }
-  .note strong { color: var(--text2); font-weight: 600; }
-
   .state {
     padding: 2rem 0; text-align: center; color: var(--text2);
     font-family: var(--mono, monospace); font-size: 0.8rem;
