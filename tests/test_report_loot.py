@@ -21,15 +21,19 @@ def loot_db(tmp_path, monkeypatch):
     """
     path = tmp_path / "tibiai.db"
     items_path = tmp_path / "items.json"
+    values_path = tmp_path / "item_values.json"
     monkeypatch.setattr(db, "DB_PATH", path)
     monkeypatch.setattr(report, "ITEMS_JSON", items_path)
+    monkeypatch.setattr(report, "ITEM_VALUES", values_path)
     items_path.write_text("[]")
 
     def _ingest(rows: list[dict], items: list[tuple] | None = None,
-                stem: str = "hunt") -> dict:
+                stem: str = "hunt", overrides: dict | None = None) -> dict:
         items_path.write_text(json.dumps([
             {"name": n, "stackable": st, "npcvalue": v} for n, st, v in (items or [])
         ]))
+        if overrides is not None:
+            values_path.write_text(json.dumps(overrides))
         df = pd.DataFrame([{
             "loot_id": r["kill"], "frame": 100 + r["kill"], "timestamp": "0.00",
             "game_time": "00:01:00", "creature": r["creature"], "item": r["item"],
@@ -200,3 +204,59 @@ def test_a_video_with_no_loot_is_reported_as_such(tmp_path, monkeypatch):
     result = report.build_loot_summary("never_ingested")
     assert result["ready"] is False
     assert result["rows"] == []
+
+
+# ---------------------------------------------------------------------------
+# User-edited unit prices
+# ---------------------------------------------------------------------------
+
+def test_an_override_replaces_the_wiki_price(loot_db):
+    result = loot_db(
+        [drop(0, "Weeper", "magma legs", 1)],
+        items=[("magma legs", False, 11000)],
+        overrides={"magma legs": 30000},
+    )
+    legs = _item(result, "Weeper", "magma legs")
+    assert legs["npcvalue"] == 30_000 and legs["custom_value"]
+    assert legs["value_total"] == 30_000
+    assert result["rows"][0]["value_per_kill"] == 30_000.0
+
+
+def test_an_override_prices_an_item_the_wiki_does_not_know(loot_db):
+    """items.json has no entry at all — the typed price still counts."""
+    result = loot_db(
+        [drop(0, "Weeper", "blazing none", 3)],
+        overrides={"blazing none": 7},
+    )
+    junk = _item(result, "Weeper", "blazing none")
+    assert junk["npcvalue"] == 7 and junk["value_total"] == 21
+    assert result["rows"][0]["unpriced"] == 0
+
+
+def test_an_override_is_matched_case_insensitively(loot_db):
+    """Loot rows are lowercased; what the user typed need not be."""
+    result = loot_db(
+        [drop(0, "Weeper", "onyx chip", 2)],
+        items=[("onyx chip", True, 500)],
+        overrides={"Onyx Chip": 450},
+    )
+    assert _item(result, "Weeper", "onyx chip")["npcvalue"] == 450
+
+
+def test_a_wiki_price_is_not_flagged_as_custom(loot_db):
+    result = loot_db(
+        [drop(0, "Weeper", "onyx chip", 1)],
+        items=[("onyx chip", True, 500)],
+        overrides={"magma legs": 30000},
+    )
+    assert not _item(result, "Weeper", "onyx chip")["custom_value"]
+
+
+def test_a_junk_overrides_file_is_ignored(loot_db, tmp_path):
+    """Half-written JSON must not take the whole loot table down."""
+    (tmp_path / "item_values.json").write_text("{not json")
+    result = loot_db(
+        [drop(0, "Weeper", "onyx chip", 1)],
+        items=[("onyx chip", True, 500)],
+    )
+    assert _item(result, "Weeper", "onyx chip")["npcvalue"] == 500

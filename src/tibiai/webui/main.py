@@ -382,6 +382,38 @@ def get_loot_summary(name: str) -> dict:
     return report.build_loot_summary(Path(name).stem)
 
 
+class ItemValueUpdate(BaseModel):
+    item:  str
+    value: int | None = None       # null clears the override
+
+
+@app.get("/api/item-values")
+def get_item_values() -> dict:
+    """The user's NPC unit-price overrides, keyed by lowercased item name."""
+    return report.load_item_value_overrides()
+
+
+@app.put("/api/item-values")
+def put_item_value(body: ItemValueUpdate) -> dict:
+    """Set (or, with a null value, clear) one item's unit price.
+
+    Prices are a property of the item, not of the hunt, so the override is
+    global: every video's loot table picks it up on its next read.
+    """
+    key = body.item.strip().lower()
+    if not key:
+        raise HTTPException(status_code=400, detail="item is required")
+    if body.value is not None and body.value < 0:
+        raise HTTPException(status_code=400, detail="value must not be negative")
+    values = report.load_item_value_overrides()
+    if body.value is None:
+        values.pop(key, None)
+    else:
+        values[key] = body.value
+    _write_json(paths.ITEM_VALUES, dict(sorted(values.items())))
+    return values
+
+
 @app.get("/api/videos/{name}/mana-drain")
 def get_mana_drain(name: str) -> dict:
     """Per-creature mana-drain distributions, for the mana-drain box plot."""

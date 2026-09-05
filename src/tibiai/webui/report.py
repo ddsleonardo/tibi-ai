@@ -21,7 +21,7 @@ import json
 import pandas as pd
 
 from tibiai.core import db
-from tibiai.paths import ITEMS_JSON, SPELLS_JSON, output_dir
+from tibiai.paths import ITEM_VALUES, ITEMS_JSON, SPELLS_JSON, output_dir
 
 DAMAGE_RUNES = {
     "great fireball", "avalanche", "stone shower",
@@ -76,23 +76,55 @@ def _load_spell_name_map() -> dict[str, str]:
     return {s["words"]: s["name"] for s in spells if s.get("words") and s.get("name")}
 
 
+def load_item_value_overrides() -> dict[str, int]:
+    """{lowercase item name: unit price} the user typed into the loot table.
+
+    The wiki's npcvalue is missing for plenty of drops and wrong for a few, so
+    the report lets it be edited; the edit is kept here rather than in
+    data/items.json, which `tibiai enrich-items` rewrites wholesale.
+    """
+    if not ITEM_VALUES.exists():
+        return {}
+    try:
+        with open(ITEM_VALUES) as f:
+            raw = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for name, value in raw.items():
+        try:
+            out[str(name).strip().lower()] = int(value)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
 def _load_item_facts() -> dict[str, dict]:
-    """{lowercase item name: {stackable, npcvalue}} from data/items.json.
+    """{lowercase item name: {stackable, npcvalue, custom_value}} for the report.
 
     Loot rows store the canonical name lowercased (`_normalize_item` does that),
     while items.json keeps the wiki's Title Case, so the key is lowered here.
-    Both fields are absent until `tibiai enrich-items` has run.
+    `stackable` and `npcvalue` are absent until `tibiai enrich-items` has run.
+
+    A user override from `load_item_value_overrides` replaces npcvalue and sets
+    `custom_value`, and can name an item items.json has never heard of.
     """
-    if not ITEMS_JSON.exists():
-        return {}
-    with open(ITEMS_JSON) as f:
-        items = json.load(f)
-    facts = {}
-    for it in items:
-        name = (it.get("name") or "").strip().lower()
-        if name:
-            facts[name] = {"stackable": it.get("stackable"),
-                           "npcvalue": it.get("npcvalue")}
+    facts: dict[str, dict] = {}
+    if ITEMS_JSON.exists():
+        with open(ITEMS_JSON) as f:
+            items = json.load(f)
+        for it in items:
+            name = (it.get("name") or "").strip().lower()
+            if name:
+                facts[name] = {"stackable": it.get("stackable"),
+                               "npcvalue": it.get("npcvalue"),
+                               "custom_value": False}
+    for name, value in load_item_value_overrides().items():
+        fact = facts.setdefault(name, {"stackable": None, "npcvalue": None})
+        fact["npcvalue"] = value
+        fact["custom_value"] = True
     return facts
 
 
@@ -867,7 +899,8 @@ def build_loot_summary(stem: str) -> dict:
 
     ``value_per_kill`` prices the loot at what an NPC pays (``npcvalue``) and
     divides by kills. Items with no recorded npcvalue count as zero and are
-    tallied in ``unpriced`` so the figure can be read with that in mind.
+    tallied in ``unpriced`` so the figure can be read with that in mind. A price
+    the user typed in overrides the wiki's and is flagged ``custom_value``.
     """
     conn = db.connect()
     try:
@@ -921,6 +954,7 @@ def build_loot_summary(stem: str) -> dict:
                 "min":          int(counts.min()) if fact.get("stackable") else None,
                 "max":          int(counts.max()) if fact.get("stackable") else None,
                 "npcvalue":     int(npcvalue) if npcvalue else None,
+                "custom_value": bool(fact.get("custom_value")),
                 "value_total":  int(total * npcvalue) if npcvalue else 0,
             })
         # Most reliable drops first; it reads like a loot table that way.
