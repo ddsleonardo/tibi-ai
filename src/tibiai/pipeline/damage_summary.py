@@ -90,6 +90,7 @@ _DAMAGE_TABLE_COLS = [
     "damage_id", "frame", "timestamp", "game_time", "player", "creature",
     "amount", "critical", "source", "kill", "bonus_raw", "is_bounty",
     "is_prey", "is_exposed", "charms", "recovery_hp", "recovery_mana",
+    "skip",
 ]
 
 
@@ -193,6 +194,9 @@ def build_damage_table(entries: list[dict], min_damage: int = MIN_DAMAGE) -> pd.
             "charms":       ", ".join(charms) if charms else None,
             "recovery_hp":  recovery_hp,
             "recovery_mana": recovery_mana,
+            # Set by _flag_skipped_frames once the crops manifest is read; the
+            # column exists from the start so the table's shape never varies.
+            "skip":          False,
         })
 
     df = pd.DataFrame(rows, columns=_DAMAGE_TABLE_COLS)
@@ -329,6 +333,41 @@ def _assign_spell_sources(df: pd.DataFrame, spell_entries: list[dict]) -> pd.Dat
                 lambda f, fm=frame_map: _nearest_in(fm, f)
             )
 
+    return df
+
+
+# ---------------------------------------------------------------------------
+# Frame skips
+# ---------------------------------------------------------------------------
+
+def load_skipped_frames(output_dir: Path, region: str = "server_log") -> set[int]:
+    """Frames the overlap pass could not tie to the one before it.
+
+    `overlap_crops` records these as ``n_new_lines: None`` — a *full scroll*:
+    the last line of the previous crop is nowhere in this one, so the window
+    turned over completely between two harvested frames. One area spell landing
+    on a screenful of creatures does that easily, since every kill contributes
+    a damage line plus its heal, mana, experience and loot lines.
+
+    It matters here because a full scroll is the one case where the log may
+    have outrun the window: anything beyond the lines still on screen scrolled
+    past unseen, so a frame flagged this way can be *missing* hits, and totals
+    that lean on it are lower bounds.
+    """
+    manifest = output_dir / f"_crops_{region}" / "_manifest.json"
+    if not manifest.exists():
+        return set()
+    with open(manifest) as f:
+        entries = json.load(f)
+    # Frame 0 is a full scroll by construction — there is no frame before it.
+    return {e["frame_number"] for e in entries
+            if e.get("n_new_lines") is None and e["frame_number"] != 0}
+
+
+def _flag_skipped_frames(df: pd.DataFrame, skipped: set[int]) -> pd.DataFrame:
+    """Mark rows whose frame overflowed the log window."""
+    df = df.copy()
+    df["skip"] = df["frame"].isin(skipped) if skipped else False
     return df
 
 
@@ -930,6 +969,19 @@ def main():
     if df.empty:
         print("No damage entries found.")
         return
+
+    # Frame skips: full scrolls, where the log may have outrun the window.
+    skipped = load_skipped_frames(output_dir)
+    df = _flag_skipped_frames(df, skipped)
+    if skipped:
+        hit = sorted(skipped & set(df["frame"].unique()))
+        print(f"\nFrame skips: {len(skipped)} full scrolls in the server log, "
+              f"{len(hit)} of them carrying damage")
+        for fr in hit:
+            sub = df[df["frame"] == fr]
+            print(f"  frame {fr:7d}  t={sub['timestamp'].iloc[0]:>9}  "
+                  f"{len(sub):3d} hits  {int(sub['amount'].sum()):8d} damage")
+        print("  (a full scroll may have lost lines, so these are lower bounds)")
 
     # Spell attribution
     before = int(df["source"].isna().sum())

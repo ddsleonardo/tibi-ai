@@ -31,7 +31,7 @@ _DAMAGE_COLS = [
     "damage_id", "frame", "timestamp", "game_time", "player", "creature",
     "amount", "critical", "source", "kill", "bonus_raw", "is_bounty",
     "is_prey", "is_exposed", "charms", "recovery_hp", "recovery_mana",
-    "true_damage", "amount_elem_corrected", "is_echo",
+    "true_damage", "amount_elem_corrected", "is_echo", "skip",
 ]
 _LOOT_COLS = [
     "loot_id", "frame", "timestamp", "game_time", "creature", "item",
@@ -44,7 +44,8 @@ _HEALING_COLS = ["frame", "timestamp", "game_time", "creature", "amount"]
 # a lost berserker"), same provenance as the heals.
 _MANA_DRAIN_COLS = ["frame", "timestamp", "game_time", "player", "creature",
                     "amount"]
-_BOOL_COLS = {"critical", "kill", "is_bounty", "is_prey", "is_exposed", "is_echo"}
+_BOOL_COLS = {"critical", "kill", "is_bounty", "is_prey", "is_exposed", "is_echo",
+              "skip"}
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS videos (
@@ -81,7 +82,8 @@ CREATE TABLE IF NOT EXISTS damage (
     recovery_mana         INTEGER,
     true_damage           REAL,
     amount_elem_corrected REAL,
-    is_echo               INTEGER
+    is_echo               INTEGER,
+    skip                  INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS loot (
@@ -138,6 +140,7 @@ CREATE INDEX IF NOT EXISTS ix_mana_drain_video_creature ON mana_drain(video_id, 
 # migrated one end up with identical column order.
 _ADDED_COLUMNS = [
     ("damage", "is_echo", "INTEGER"),
+    ("damage", "skip", "INTEGER"),
 ]
 
 

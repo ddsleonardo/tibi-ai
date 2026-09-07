@@ -11129,297 +11129,395 @@
     "name": "Prepared Bucket",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Terramite Eggs",
     "plural": "terramite eggs",
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 50
   },
   {
     "name": "Sample of Monster Blood",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 250
   },
   {
     "name": "Gnomish Cuirass",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Werecrocodile Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Blackened Hand Mirror",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Gear Wheel",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 500
   },
   {
     "name": "Horned Helmet",
     "plural": "horned helmets",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 155
   },
   {
     "name": "Dirty Turban",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 120
   },
   {
     "name": "Pastry Dragon",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": null
   },
   {
     "name": "Gnarlhound Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Gryphon Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Bag of Screws",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Beer",
     "plural": "vials of beer",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Blessed Acorn",
     "plural": "blessed acorns",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Piece of Scarab Shell",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 45
   },
   {
     "name": "Time-Particle Extractor",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Half Empty Picture Album (Adventurer's Guild)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bast Legs",
     "plural": "bast legs",
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Energuardian of Tales Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Gummy Rotworm",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Spirit Container (Ratha-Full)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Lion Crest",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 270
   },
   {
     "name": "Dawnfire Sherwani",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Bonelord Tome (Replica)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Powerful Bash Scroll",
     "plural": null,
     "article": "a",
-    "objectclass": "Imbuement Scrolls"
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Bulltaur Hoof",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 540
   },
   {
     "name": "Wind-Up Key",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Empty Potion Flask (Small)",
     "plural": "empty potion flasks",
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 5
   },
   {
     "name": "Icy Knight Axe",
     "plural": null,
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 2000
   },
   {
     "name": "Merudri Brooch",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Feedbag",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Hot Firecatcher Urn",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Raccoon Backpack",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Intricate Bash Scroll",
     "plural": null,
     "article": "an",
-    "objectclass": null
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Batwing Hat",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 8000
   },
   {
     "name": "Holy Resilience",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Mummified Demon Finger",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Golden Rune Emblem (Paralyze)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Raven Herb",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Dragon's Tail",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 100
   },
   {
     "name": "Misguided Bully Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Oven Kit",
     "plural": null,
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Heart of the Mountain (Item)",
     "plural": "hearts of the mountain",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Crude Wood Planks",
     "plural": "crude wood planks",
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Honeycomb",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 40
   },
   {
     "name": "Rod of Remedy (Overcharged)",
     "plural": "rods of remedy",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Spellbook of Mind Control",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 13000
   },
   {
     "name": "Souleater Trophy",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 7500
   },
   {
     "name": "Plain Remedy Hammer",
@@ -11467,37 +11565,49 @@
           "title": "Club Skill Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Tortoise Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Gnome Shovel",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Yellow Pillow",
     "plural": "yellow pillows",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Ritual Scissors",
     "plural": null,
     "article": null,
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Shadow Ashes",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Umbral Master Bow",
@@ -11555,44 +11665,58 @@
           "title": "Mana Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Druid's Apparition Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Insectoid Scout Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Greater Marksman Gem",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 10000
   },
   {
     "name": "Mean Paladin Spear",
     "plural": null,
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Forbidden Fruit",
     "plural": "forbidden fruits",
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Iron Token",
     "plural": "iron tokens",
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Ornate Remedy Blade",
@@ -11640,105 +11764,139 @@
           "title": "Sword Skill Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Cheese",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Chopper of Mayhem (Charged)",
     "plural": "choppers of mayhem",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Brinebrute Claw",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 2600
   },
   {
     "name": "Renegade Knight Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Demon Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Great Fireball Rune",
     "plural": null,
     "article": "a",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Brown Flask",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Red Spell Wand",
     "plural": null,
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Birthday Cup",
     "plural": "birthday cups",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Vial of Distilled Water",
     "plural": "Vials of Distilled Water",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Scarab Cheese",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Golden Rune Emblem (Avalanche)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Cursed Prospector Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "String of Mending",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "White Lion Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Beach Bag",
     "plural": "beach bags",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Umbral Bow",
@@ -11796,37 +11954,49 @@
           "title": "Mana Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Ewer (Silver)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Demon Helmet",
     "plural": "demon helmets",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 40000
   },
   {
     "name": "Orclops Doomhauler Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Flask of Medusa's Ointment",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Troll Legionnaire Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Earth Orcish Maul Replica",
@@ -11874,74 +12044,98 @@
           "title": "Earth Magic Level"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Ice Cube (Tusks)",
     "plural": "ice cubes",
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Metal Spats",
     "plural": "metal spats",
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 2000
   },
   {
     "name": "Gold Coin",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 1
   },
   {
     "name": "Silencer Excretion",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Lump of Chocolate Dough",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Basalt Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 5800
   },
   {
     "name": "Green Tunic",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Haunted Dragon Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Personal Letter of Adlerauge I",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Elven Wand",
     "plural": null,
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Ghost Charm",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "The Stomper",
@@ -11987,375 +12181,499 @@
           "title": "Extra Damage Against Undead"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Book of Orc Language",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Icy Heroic Axe",
     "plural": null,
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 30000
   },
   {
     "name": "Human Teeth",
     "plural": "human teeth",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 2000
   },
   {
     "name": "Piece of Royal Satin",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bell",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Plushie of Tentugly",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Badger Fur (Decoration)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Powerful Electrify Scroll",
     "plural": null,
     "article": "a",
-    "objectclass": "Imbuement Scrolls"
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Worn Soft Boots",
     "plural": "worn soft boots",
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "The Rain Coat",
     "plural": "the rain coat",
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Blood Crystal (Charged)",
     "plural": "blood crystals",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Nightmare Beast Santa",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Partially Charged Lodestone",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Animate Dead Rune",
     "plural": null,
     "article": "an",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Medusa Skull",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Idol of the Forge",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 950
   },
   {
     "name": "Vial of Medusa Blood",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Artist's Easel (with Canvas)",
     "plural": null,
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Veggie Casserole",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Majestic Shield",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Inert Astral Shaper Rune",
     "plural": "inert astral shaper runes",
     "article": "an",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Draccoon Santa",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Friendship Amulet (Replica)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Golden Newspaper",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Slayer of Remedy",
     "plural": "slayers of remedy",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Cookbook",
     "plural": "cookbooks",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Ogre Nose Ring",
     "plural": "ogre nose rings",
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 210
   },
   {
     "name": "Alchemist's Boots",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Death Gaze",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Cultish Robe",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 150
   },
   {
     "name": "Silver Rune Emblem (Destroy Field)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Berserk Potion",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 500
   },
   {
     "name": "Cobra Hood",
     "plural": "cobra hoods",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Goldhanded Cultist Bride Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Piece of a Broken Amulet (Nose)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bucket Full of Water",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Bar of Chocolate",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Rorc Feather",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 70
   },
   {
     "name": "Bag of Smuggled Goods",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Giant Sapphire",
     "plural": "giant sapphires",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 50000
   },
   {
     "name": "Dwarven Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Fur Armor",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 5000
   },
   {
     "name": "Sorc and Druid Attack Rune",
     "plural": null,
     "article": "a",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Honey Elemental Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Swan Feather Cloak",
     "plural": "swan feather cloaks",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Sea Serpent Trophy",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 10000
   },
   {
     "name": "Rough Clay Statue",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Part of an Old Map (Bottom Left)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Universal Tool",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Pirate Backpack",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Damaged Steel Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Cinder Wyrmling Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Fan Doll of Queen Eloise",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Adventurer Backpack",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Mutated Rat Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Powerful Snake Skin Scroll",
     "plural": null,
     "article": "a",
-    "objectclass": "Imbuement Scrolls"
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Beetroot",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Lizard Zaogun Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Moon Pin",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 18000
   },
   {
     "name": "Astral Glyph",
     "plural": "astral glyphs",
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Choking Fear Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Inferniarch Battleaxe",
@@ -12413,171 +12731,227 @@
           "title": "Mana Perk"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Pirate Cutthroat Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Vibrant Phantom Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Werewolf Fur",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 380
   },
   {
     "name": "Golden Rune Emblem (Light Magic Missile)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Acolyte of Darkness Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Crystalline Arrow Earth",
     "plural": null,
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Statue of Abyssador",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 4000
   },
   {
     "name": "Gauze Bandage",
     "plural": "gauze bandages",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 90
   },
   {
     "name": "Rat Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Gingerbread Key",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Big Bone",
     "plural": "big bones",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Lavaworm Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Bashmu Tongue",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 400
   },
   {
     "name": "Gnome Helmet",
     "plural": "gnome helmets",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Deepworm Spike Roots",
     "plural": "deepworm spike roots",
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 650
   },
   {
     "name": "Horse Soul Core (Gray)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Wand of Plague",
     "plural": "wands of plague",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 1000
   },
   {
     "name": "Folded Artefact Carpet VII",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Golden Axe",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Weapons",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Mushroom Sniffer Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Purified Soul (Netherworld)",
     "plural": "purified souls",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 260
   },
   {
     "name": "Vein of Ore",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 330
   },
   {
     "name": "Cup",
     "plural": "cups",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Coral Powder",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Mooh'Tah Warrior Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Backpack of Holding",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Nightmare Teddy",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Jungle Rod",
@@ -12643,43 +13017,57 @@
           "title": "Ice Critical Hit Chance"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Tiger Eye",
     "plural": "tiger eyes",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 350
   },
   {
     "name": "The Lower Left Part of a Map",
     "plural": null,
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Malice's Spine",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 850000
   },
   {
     "name": "Dark Armor",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 400
   },
   {
     "name": "Versicolour Fireworks Powder",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Yielowax",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 600
   },
   {
     "name": "Chain Bolter",
@@ -12725,116 +13113,154 @@
           "title": "Powerful Foe Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 40000
   },
   {
     "name": "Strange Red Powder (Used)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Hydra Balloon",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Torn Book",
     "plural": "torn books",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Empty Cask",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Dragon Statue Kit",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Picture of Venore's Statue",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Eggs of a Sacred Snake",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Golem Head",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Mandrake",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 5000
   },
   {
     "name": "Coloured Egg (Blue)",
     "plural": "coloured eggs",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Teleport Crystal",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Coloured Egg (Green)",
     "plural": "coloured eggs",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Insectoid Eggs",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Forged Glowing Key",
     "plural": "forged glowing keys",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Slayer of Mayhem",
     "plural": "slayers of mayhem",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Golden Raid Token",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Butterfly Conservation Kit (Yellow)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "White Bishop Token",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Ferumbras' Staff (Failed)",
@@ -12894,19 +13320,25 @@
           "title": "Extra Damage Against Human"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Necromantic Rust",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 390
   },
   {
     "name": "Werewolf Painting (Moon)",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Underworld Rod",
@@ -12958,85 +13390,113 @@
           "title": "Rune Critical Extra Damage"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 4400
   },
   {
     "name": "Yalahari Armor",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Afflicted Strider Worms",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 500
   },
   {
     "name": "Sweet and Sugary Substance",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Efreet Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Purple Bag",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Flower Pot (Lizard Tongue, Permanent)",
     "plural": "flower pots",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Folded Orange Cake Carpet",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Label",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Powerful Dragon Hide Scroll",
     "plural": null,
     "article": "a",
-    "objectclass": "Imbuement Scrolls"
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Ring of Secret Thoughts",
     "plural": "Rings of Secret Thoughts",
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Christmas Token",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Sulphurous Stone",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 100
   },
   {
     "name": "Stonerefiner's Skull",
     "plural": "stonerefiner's skulls",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 100
   },
   {
     "name": "Crude Umbral Axe",
@@ -13080,214 +13540,284 @@
           "title": "Auto-Attack Critical Hit Chance"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Chain Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 17
   },
   {
     "name": "Insane Siren Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Lovely Fireworks Rocket",
     "plural": null,
     "article": "a",
-    "objectclass": "Fireworks"
+    "objectclass": "Fireworks",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Can of Grease",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Hammer of Remedy (Heavily Charged)",
     "plural": "hammers of remedy",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Vile Grandmaster Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Essence of Wishful Thinking",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Make-Do Boots",
     "plural": "make-do boots",
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.2",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Shimmer Swimmer",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": true,
+    "npcvalue": 3000
   },
   {
     "name": "Balloon No.3",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.0",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.1",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.6",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Half Empty Picture Album (Halls of Hope)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.7",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.4",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Intense Healing Rune (Item)",
     "plural": null,
     "article": "an",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.5",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Silver and a Golden Hand",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Light Magic Missile Rune (Weak)",
     "plural": null,
     "article": "a",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.8",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Balloon No.9",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Green Energy Ball",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Sineater Wing",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 2100
   },
   {
     "name": "Pirate Knee Breeches",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 200
   },
   {
     "name": "Curious Matter",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 430
   },
   {
     "name": "Exercise Shield",
     "plural": "exercise shields",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "The Witches' Grimoire",
     "plural": "the witches' grimoires",
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Book of Prayers",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 120
   },
   {
     "name": "Lesser Marksman Gem",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 2500
   },
   {
     "name": "Earth Crystal Mace",
     "plural": null,
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 12000
   },
   {
     "name": "Tiara of Power",
     "plural": "tiaras of power",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Charged Ethereal Ring",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Broken Iks Spear",
@@ -13335,25 +13865,33 @@
           "title": "Extra Damage Against Extra Dimensional"
         }
       ]
-    ]
+    ],
+    "stackable": true,
+    "npcvalue": 685
   },
   {
     "name": "Sanguine Greaves",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Chasm Spawn Abdomen",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 240
   },
   {
     "name": "Mystical Hourglass",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 700
   },
   {
     "name": "Plain Mayhem Slayer",
@@ -13401,147 +13939,195 @@
           "title": "Sword Skill Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Demon Trophy",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 40000
   },
   {
     "name": "Cuckoo Clock (Movable)",
     "plural": "cuckoo clocks",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Nilsor's Waterskin",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Crossbow of Mayhem (Overcharged)",
     "plural": "crossbows of mayhem",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Shopping Bag",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 20
   },
   {
     "name": "Bony Tail",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 210
   },
   {
     "name": "Soft Hammer",
     "plural": "soft hammers",
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Phantasm Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Ape Fur",
     "plural": "ape fur",
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 120
   },
   {
     "name": "Brigadeiro",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 2640
   },
   {
     "name": "Drillworm Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Tunic",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Wand of Carving (Overcharged)",
     "plural": "wands of carving",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Supreme Health Potion",
     "plural": "supreme health potions",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Blue Goanna Scale",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 230
   },
   {
     "name": "Hireling Sex Change Rune",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Big Reward Box",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Fireball Rune",
     "plural": null,
     "article": "a",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Master Archer's Armor",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Whoopee Cushion",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Sea Serpent Scale",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 520
   },
   {
     "name": "Flotsam",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 330
   },
   {
     "name": "Piece of Ebony",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Falcon Wand",
@@ -13619,67 +14205,89 @@
           "title": "Critical Extra Damage"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Carrion Casserole",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Fur Boots",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 2000
   },
   {
     "name": "Unstable Ring of Ending",
     "plural": null,
     "article": "an",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bronze Hand",
     "plural": null,
     "article": "a",
-    "objectclass": "Quest Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Strange Yellow Powder",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Stag Shinguards",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Midnight Asura Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Undead Prospector Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Unstable Darklight Matter",
     "plural": null,
     "article": "an",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bog Frog Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Umbral Axe",
@@ -13737,13 +14345,17 @@
           "title": "Mana Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Cateroide's Doll",
     "plural": "Cateroide's dolls",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Umbral Master Crossbow",
@@ -13801,7 +14413,9 @@
           "title": "Mana Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Wand of Decay",
@@ -13839,86 +14453,114 @@
           "title": "Spell Damage Perk"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 1000
   },
   {
     "name": "Cheese (Orcsoberfest)",
     "plural": null,
     "article": null,
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Unholy Book",
     "plural": "unholy books",
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 30000
   },
   {
     "name": "Small Dragon Tear",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Crystal Ring",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 250
   },
   {
     "name": "Painting of Thais",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Axe of Carving",
     "plural": "axes of carving",
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Lump of Reed Flour Dough",
     "plural": "lumps of reed flour dough",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Red Powder",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Recharging Tarantula Trap",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Panther Paw",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 300
   },
   {
     "name": "Ancient Crypt Rune",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Parder Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Unholy Bone",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 480
   },
   {
     "name": "Spear",
@@ -13966,25 +14608,33 @@
           "title": "Attack Damage"
         }
       ]
-    ]
+    ],
+    "stackable": true,
+    "npcvalue": 3
   },
   {
     "name": "Bowl of Terror Sweat",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 500
   },
   {
     "name": "Scribbled Notes",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Stabilizing Dread Intruder Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Orcish Maul",
@@ -14034,92 +14684,122 @@
           "title": "Extra Critical Perk"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 6000
   },
   {
     "name": "Music Box",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Flower Dress",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 1000
   },
   {
     "name": "Enigmatic Voodoo Skull",
     "plural": "enigmatic voodoo skulls",
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 4000
   },
   {
     "name": "Case of Rust Bugs",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Minotaur Archer Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Naga Warrior Scales",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 340
   },
   {
     "name": "Rabbit Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Broken Macuahuitl",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 1000
   },
   {
     "name": "Filled Jalapeno Peppers",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Blade of Remedy (Overcharged)",
     "plural": "blades of remedy",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Withered Scalp",
     "plural": "withered scalps",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 900
   },
   {
     "name": "Fish Tail (Unequipped)",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Vial of Liquid Silver",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Beijinho",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 2780
   },
   {
     "name": "Ornate Mayhem Wand",
@@ -14167,31 +14847,41 @@
           "title": "Magic Skill Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Velvet Tapestry",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 800
   },
   {
     "name": "Fireborn Giant Armor",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Ectoplasm Container (Bone)",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Wall Mirror (Round)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Demonbone",
@@ -14237,61 +14927,81 @@
           "title": "Extra Damage Against Human"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Magic Bag of Magic Chests",
     "plural": null,
     "article": null,
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Dark Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 250
   },
   {
     "name": "Unity Charm",
     "plural": "unity charms",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Striker's Favourite Pillow",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Folded Orshabaal Carpet",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Scorpion Tail",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 25
   },
   {
     "name": "Deepling Claw",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 430
   },
   {
     "name": "Scale of Corruption",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 680
   },
   {
     "name": "Shaburak Demon Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Crystal Crossbow",
@@ -14337,224 +15047,298 @@
           "title": "Auto-Attack Critical Hit Chance"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 35000
   },
   {
     "name": "Divining Rod",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Magic Wall Rune",
     "plural": null,
     "article": "a",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Werehyaena Shaman Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Blooded Worm",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 4700
   },
   {
     "name": "Conch Shell",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Signet Ring",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 480000
   },
   {
     "name": "Gemmed Figurine",
     "plural": "gemmed figurines",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 3500
   },
   {
     "name": "Ferumbras' Teddy Santa",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Pair of Soulstalkers",
     "plural": "pairs of soulstalkers",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Dung Ball (Quest)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Vampire Pig Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Mooh'tah Plate",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 6000
   },
   {
     "name": "Bow of Remedy (Heavily Charged)",
     "plural": "bows of remedy",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Crystal of Balance",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 1000
   },
   {
     "name": "Book (Black Thin)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Trophy of Tanjis",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 2000
   },
   {
     "name": "Bowl (Green)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Rainbow Trout",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 100
   },
   {
     "name": "Reins",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Penguin Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Doomsday Cultist Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Red Bag",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Green Cushioned Chair Kit",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Plushie of a Hydra",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Hat for Eclesius (Wooden)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bone Shield",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 80
   },
   {
     "name": "Strange Device",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Folded Artefact Carpet V",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Great Health Potion",
     "plural": "great health potions",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Brandon's Wedding Ring",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Ice Resilience",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Morik's Helmet",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Mammoth Tusk",
     "plural": "mammoth tusks",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 100
   },
   {
     "name": "Folded Artefact Carpet I",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Terror Bird Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Werebadger Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Amber Greataxe",
@@ -14648,7 +15432,9 @@
           "title": "Attack Damage"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Gilded Eldritch Greataxe",
@@ -14714,161 +15500,213 @@
           "title": "Extra Critical Perk"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Waterskin",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Wicked Witch",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "White Dress",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Bottle of Whisper Beer",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Lizard Heart",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 530
   },
   {
     "name": "Wereboar Hooves",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 175
   },
   {
     "name": "Enchanted Turtle Amulet",
     "plural": null,
     "article": "an",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bow of Carving (Overcharged)",
     "plural": "bows of carving",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Flour (Orcsoberfest)",
     "plural": null,
     "article": null,
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Honey Flower",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Orc Trophy",
     "plural": null,
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 1000
   },
   {
     "name": "Die",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Marlin",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 800
   },
   {
     "name": "Amarie's Favourite Book",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Dragon Egg Shells",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Writhing Brain",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 370000
   },
   {
     "name": "Golden Magic Longsword",
     "plural": null,
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Skeleton Warrior Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Blue Memory Shard",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Chopper of Carving (Overcharged)",
     "plural": "choppers of carving",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "War Crystal",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 460
   },
   {
     "name": "Earth Barbarian Axe",
     "plural": null,
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Guidebook",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": null,
+    "npcvalue": 200
   },
   {
     "name": "Vibrant Robe",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 1200
   },
   {
     "name": "Gloom Wolf Fur",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 70
   },
   {
     "name": "Butcher's Axe",
@@ -14906,7 +15744,9 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 18000
   },
   {
     "name": "Plain Carving Chopper",
@@ -14954,19 +15794,25 @@
           "title": "Axe Skill Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Dead Rat (Oramond)",
     "plural": "dead rats",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Exalted Seal",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 190000
   },
   {
     "name": "Titan Axe",
@@ -15004,31 +15850,41 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 4000
   },
   {
     "name": "Yellowed Bone",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Devourer Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Starlight Vial",
     "plural": "starlight vials",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Tulip",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Glooth Spear",
@@ -15076,33 +15932,43 @@
           "title": "Mana Leech"
         }
       ]
-    ]
+    ],
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Dragon Claw (Green)",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Exotic Bat Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Mace of Carving (Overcharged)",
     "plural": "maces of carving",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Mace of Remedy",
     "plural": "maces of remedy",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Spiky Club",
@@ -15140,7 +16006,9 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 300
   },
   {
     "name": "Twin Hooks",
@@ -15178,25 +16046,33 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 500
   },
   {
     "name": "Harness",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Noble Sword (Replica)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Ghost Backpack",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Enchanted Spear",
@@ -15244,13 +16120,17 @@
           "title": "Mana Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Thundergiant Figurine",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Clerical Mace",
@@ -15288,13 +16168,17 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 170
   },
   {
     "name": "Used Globe Kit",
     "plural": "used globe kits",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Cowtana",
@@ -15332,32 +16216,42 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 2500
   },
   {
     "name": "Blade of Carving",
     "plural": "blades of carving",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Miniature House",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Surprise Bag (Yellow)",
     "plural": "surprise bags",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Sun Fruit",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Wand of Destruction",
@@ -15459,307 +16353,409 @@
           "title": "Rune Critical Extra Damage"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Hellfire Fighter Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Brass Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 30
   },
   {
     "name": "Fireheart Cuirass",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Green Powder",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Lion Mosaic (Head)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Studded Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 20
   },
   {
     "name": "Special Carpet Box",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Piece of an Ancient Disc",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": null
   },
   {
     "name": "Crypt Mage Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Burning Heart",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Cave Devourer Eyes",
     "plural": "cave devourer eyes",
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 550
   },
   {
     "name": "Golem Disassembler",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": "Tools and other Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Map (Brown)",
     "plural": "maps",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Bricklayers' Kit",
     "plural": "bricklayers' kits",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Golden Tiger Coin",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": null,
+    "npcvalue": 11000
   },
   {
     "name": "Portrait with Ferumbras",
     "plural": null,
     "article": "a",
-    "objectclass": "Wall Hangings"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": null
   },
   {
     "name": "Djinn's Lamp",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Carniphila Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Death Resilience",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Purple Powder",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Net (Fishing)",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Strand of Hair",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Lesser Mystic Gem",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 2500
   },
   {
     "name": "Demon Mengu",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Full Honey Glass",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Silver Rune Emblem (Thunderstorm)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Oozing Corpus Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Coloured Egg (Yellow)",
     "plural": "coloured eggs",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Podzilla's Finest",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Stag Plate",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Mutated Tiger Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Dinky Moss Floret",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Fishbone",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Golden Bag",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Sopping Carcass Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Fur of a Wolf Whelp",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Full Storage Flask",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Twin Sun Charm",
     "plural": "twin sun charms",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Rusted Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Intricate Punch Scroll",
     "plural": null,
     "article": "an",
-    "objectclass": null
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Coloured Egg (Purple)",
     "plural": "coloured eggs",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Falcon Circlet (Silver)",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": null
   },
   {
     "name": "Dream Matter",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Humongous Fungus Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Deadly Fangs",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 5500
   },
   {
     "name": "Aurora's Collection",
     "plural": null,
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Golden Can of Oil",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Filled Elven Vial",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Intricate Venom Scroll",
     "plural": null,
     "article": "an",
-    "objectclass": null
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Golden Prison Key",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Naga Wand",
@@ -15825,164 +16821,218 @@
           "title": "Energy Magic Level"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Glooth Bag",
     "plural": "glooth bags",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Special Fx Box",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Downy Feather",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 20
   },
   {
     "name": "Seacrest Pearl",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 400
   },
   {
     "name": "Ghostly Tissue",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 90
   },
   {
     "name": "Eagle Shield",
     "plural": null,
     "article": "an",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Icy Horns",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 250000
   },
   {
     "name": "Chisel",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Lesser Fragment",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 500
   },
   {
     "name": "Stone Devourer Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Dwarf Guard Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Bow of Mayhem",
     "plural": "bows of mayhem",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Ice Robe",
     "plural": null,
     "article": "an",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Amazon Disguise Kit",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Leather Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 4
   },
   {
     "name": "Blue Tome",
     "plural": "blue tomes",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Decayed Finger Bone",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 5100
   },
   {
     "name": "Moohtant Horn",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 140
   },
   {
     "name": "Rough Marble Statue",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Picture of Calcanea",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Orc Head Balloon",
     "plural": null,
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Quara Constrictor Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Redeemed Soul Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Large Hallowed Bone",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Belongings of a Deceased",
     "plural": "belongings of a deceased",
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Mysterious Fetish",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 50
   },
   {
     "name": "Wand of Defiance",
@@ -16042,68 +17092,90 @@
           "title": "Extra Damage Against Elemental"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 6500
   },
   {
     "name": "Hammer of Mayhem (Overcharged)",
     "plural": "hammers of mayhem",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Energetic Backpack",
     "plural": "energetic backpacks",
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Eye of a Weeper",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 650
   },
   {
     "name": "The Famous Golden Bug",
     "plural": null,
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Mysterious Package (AVIN)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Cliff Strider Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Chitinous Mouth (Count of the Core)",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 10000
   },
   {
     "name": "Perfume Gatherer (Third)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Holy Falcon",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Ethno Coat",
     "plural": null,
     "article": "an",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 200
   },
   {
     "name": "Vile Axe",
@@ -16149,14 +17221,18 @@
           "title": "Attack Damage"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 30000
   },
   {
     "name": "Chopper of Carving (Heavily Charged)",
     "plural": "choppers of carving",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Gilded Eldritch Bow",
@@ -16234,49 +17310,65 @@
           "title": "Perfect Shot Damage"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Banana",
     "plural": "bananas",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Shield of Honour",
     "plural": "shields of honour",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 520
   },
   {
     "name": "Butterfly Conservation Kit (Purple)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Small Tortoise",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Lifefluid",
     "plural": "vials of lifefluid",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "High Guard Shoulderplates",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 130
   },
   {
     "name": "Perfume Flacon",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Siphoning Inferniarch Wand",
@@ -16376,62 +17468,82 @@
           "title": "Fire Critical Hit Chance"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Jug of Gold Lye",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Simple Arrow",
     "plural": null,
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "The Imperor's Trident",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 50000
   },
   {
     "name": "Grave Guard Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Pirate Bag",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Witchesbroom",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Translation Scroll",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Stone of Wisdom",
     "plural": "stones of wisdom",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Small Table Kit",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Dreaded Cleaver",
@@ -16469,56 +17581,74 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 15000
   },
   {
     "name": "Grey-Blue Powder",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Bonelord Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 7500
   },
   {
     "name": "Vial of Hatred",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 737000
   },
   {
     "name": "Utua's Poison",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 230
   },
   {
     "name": "Bloody Pincers",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 100
   },
   {
     "name": "Crossbow of Carving",
     "plural": "crossbows of carving",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Orc Cult Fanatic Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Broken Staff of Mind Control",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 1250000
   },
   {
     "name": "Umbral Master Axe",
@@ -16576,79 +17706,105 @@
           "title": "Mana Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Arboreal Crown",
     "plural": null,
     "article": "an",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Teal Balloon",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Box with Balm",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Blood Vial",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Instable Sparkion Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Scale Armor",
     "plural": "scale armors",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 75
   },
   {
     "name": "Stamina Extension",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Nightmare Doll",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Cookie",
     "plural": "cookies",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Yellow Pillow (Supersoft)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Ring of Red Plasma",
     "plural": "rings of red plasma",
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 8000
   },
   {
     "name": "Darklight Figurine",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 3400000
   },
   {
     "name": "Jungle Bow",
@@ -16708,73 +17864,97 @@
           "title": "Auto-Attack Critical Extra Damage"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Roasted Meat",
     "plural": "roasted meat",
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Amulet of Loss",
     "plural": null,
     "article": "an",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 45000
   },
   {
     "name": "Green Dragon Scale",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 100
   },
   {
     "name": "Flower Pot (Winterblossom, Permanent)",
     "plural": "flower pots",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Ghazbaran Oyoroi",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "The Horn of Sundering",
     "plural": "the horn of sundering",
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Muck Remover",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Pine Cone",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Dark Wizard's Crown (Activated)",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "The Dust of Boreth",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Christmas Wreath",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Fiery Knight Axe Replica",
@@ -16822,7 +18002,9 @@
           "title": "Fire Magic Level"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Glooth Axe",
@@ -16894,13 +18076,17 @@
           "title": "Powerful Foe Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 1500
   },
   {
     "name": "Empty Birdcage",
     "plural": "empty birdcage",
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Eldritch Crescent Moon Spade",
@@ -16954,13 +18140,17 @@
           "title": "Fist Skill Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Ancient Scarab Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Ogre Choppa",
@@ -16998,49 +18188,65 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 1500
   },
   {
     "name": "Valentine's Cake",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Folded Red Tibia Carpet",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Toothbrush",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Lightning Legs",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 11000
   },
   {
     "name": "Magic Light Wand (Lit)",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Book (Grey)",
     "plural": "books",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Spark Sphere",
     "plural": "spark spheres",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 350
   },
   {
     "name": "Inferniarch Greataxe",
@@ -17098,86 +18304,114 @@
           "title": "Mana Perk"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Turquoise Tendril Lantern",
     "plural": "turquoise tendril lanterns",
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Golden Rune Emblem (Fireball)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Green Christmas Bundle",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Mouthpiece for a Horn",
     "plural": "mouthpieces for a horn",
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Blue Balloon",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Powerful Featherweight Scroll",
     "plural": null,
     "article": "a",
-    "objectclass": "Imbuement Scrolls"
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Mace of Carving (Heavily Charged)",
     "plural": "maces of carving",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Health Potion",
     "plural": "health potions",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Luminous Orb",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 1000
   },
   {
     "name": "Dracoyle Statue (Enchanted)",
     "plural": "dracoyle statues",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 5000
   },
   {
     "name": "Mooh'tah Shell",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 110
   },
   {
     "name": "Damselfly Eye",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 25
   },
   {
     "name": "Destroyer Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Epee",
@@ -17215,140 +18449,186 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 8000
   },
   {
     "name": "Wolf Paw",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 70
   },
   {
     "name": "Lemon",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Soul Net",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Folded Pink Tibia Carpet",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Foam Stalker Spume",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Icecold Book Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Powerful Epiphany Scroll",
     "plural": null,
     "article": "a",
-    "objectclass": "Imbuement Scrolls"
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Carrot Cake",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Enfeebled Silencer Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Legs of Wisdom",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Quara Hydromancer Scout Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Narsai's List",
     "plural": null,
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Crude Primitive Printout",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": null
   },
   {
     "name": "Two-Headed Turtle Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Mace of Mayhem (Heavily Charged)",
     "plural": "maces of mayhem",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Parchment (White)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Heavy Stone",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Wooden Doll",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Northern Fishburger",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Gold Ring",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 8000
   },
   {
     "name": "Walking Dread Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Piece of Cactus",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Obsidian Truncheon",
@@ -17394,49 +18674,65 @@
           "title": "Extra Damage Against Undead"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Prismatic Ring",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Book of Lies",
     "plural": "books of lies",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Book (Brown Thin)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Deepling Scout Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Doll (Dread)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "The Top Left Part of a Map",
     "plural": null,
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bandit Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Energy Basher Replica",
@@ -17484,44 +18780,58 @@
           "title": "Energy Magic Level"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Glacier Shoes",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 2500
   },
   {
     "name": "Icy Dragon Slayer",
     "plural": null,
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 15000
   },
   {
     "name": "Pigeon Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Werewolf Painting (Howling)",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bunch of Reed",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 25
   },
   {
     "name": "Small Tropical Fish",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 380
   },
   {
     "name": "Ornate Mayhem Blade",
@@ -17569,97 +18879,129 @@
           "title": "Sword Skill Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Avalanche Rune (Weak)",
     "plural": null,
     "article": "an",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Omrabas' Talking Skull",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Distorted Phantom Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Mysterious Package (TBI)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Blood Skull",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Legionnaire Flags",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 500
   },
   {
     "name": "Mead Horn",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "The Supreme Cube",
     "plural": null,
     "article": null,
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Dung Ball",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 130
   },
   {
     "name": "Intricate Chop Scroll",
     "plural": null,
     "article": "an",
-    "objectclass": null
+    "objectclass": "Imbuement Scrolls",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Test Wand of Voodoo",
     "plural": "test wands of voodoo",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Remains of a Crude Dream (Large)",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Gryphon Mask",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Wooden Spellbook",
     "plural": "wooden spellbooks",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 12000
   },
   {
     "name": "The Tail of the Keeper",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Plain Carving Wand",
@@ -17707,50 +19049,66 @@
           "title": "Magic Skill Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Powerful Violet Seed",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Soulshell",
     "plural": "soulshells",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Fiery War Axe",
     "plural": null,
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 12000
   },
   {
     "name": "Star Ink",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 1250
   },
   {
     "name": "Mutated Human Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Compass",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 45
   },
   {
     "name": "Muglex Clan Footman Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Snowball",
@@ -17828,91 +19186,121 @@
           "title": "Ice Critical Extra Damage"
         }
       ]
-    ]
+    ],
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Nightmare Shield",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Scribbled Sheet of Paper",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Golden Rune Emblem (Energy Wall)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Pig Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Cake with a Cherry",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Crystal Coin",
     "plural": "crystal coins",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 10000
   },
   {
     "name": "Shadow Mask",
     "plural": "shadow mask",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Green Demon Slippers",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Soulful Legs",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Dread Intruder Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Polished Idol of Tukh",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Wall Mirror (Oval)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Izcandar's Snow Globe",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 180000
   },
   {
     "name": "Tapestry of Honour",
     "plural": "tapestries of honour",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Umbral Chopper",
@@ -17970,43 +19358,57 @@
           "title": "Mana Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Valentine's Card",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Banor Doll",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Part of an Ancient Disc",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": null
   },
   {
     "name": "Lucky Clover Amulet (Replica)",
     "plural": "lucky clover amulets",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Silver Rune Emblem (Light Magic Missile)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Gingerbread Key (Moon Melon and Raspberry)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Moonlight Rod",
@@ -18044,93 +19446,123 @@
           "title": "Extra Critical Perk"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 200
   },
   {
     "name": "Rod of Mayhem",
     "plural": "rods of mayhem",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Harp Kit",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Folded Green Cake Carpet",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Water Buffalo Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Lucky Dragon Kit",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Meaty Vortex",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Spirit Cloak",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 350
   },
   {
     "name": "Crumbled Diary Page",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Enchanted Staff",
     "plural": null,
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Small Turquoise Pillow",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Omnivora Soul Core",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Haunted Piece of Wood",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 115
   },
   {
     "name": "Golden Goblet (Level 999)",
     "plural": "golden goblets",
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Demon in a Golden Box",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Energy Slayer Replica",
@@ -18178,73 +19610,97 @@
           "title": "Energy Magic Level"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Ghost Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Dream Nebuliser",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Sparkion Claw",
     "plural": "sparkion claws",
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 290
   },
   {
     "name": "Tomb Servant Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Cultish Symbol",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 500
   },
   {
     "name": "Ghoul Snack",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 60
   },
   {
     "name": "Shaggy Tail",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 25
   },
   {
     "name": "Captured Wolf",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Stalagmite Rune",
     "plural": null,
     "article": "a",
-    "objectclass": "Runes"
+    "objectclass": "Runes",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Colourful Balloons",
     "plural": null,
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Silver Rune Emblem (Soulfire)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Hammer of Prophecy",
@@ -18292,7 +19748,9 @@
           "title": "Powerful Foe Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Skull Staff",
@@ -18330,97 +19788,129 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 6000
   },
   {
     "name": "Red Gingerbread Heart",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Old Tome",
     "plural": null,
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "The Rite of Eternal Night",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Silver Cup of Honour",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Orange Fireworks Powder",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Bounty Talisman",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": null
   },
   {
     "name": "Visage of the End Days",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Old Radio (Replica)",
     "plural": null,
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Rainbow Shield",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Folded Artefact Carpet VIII",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Mega Dragon Heart",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 1100
   },
   {
     "name": "Green Frog Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Old Treasure Map",
     "plural": null,
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Shimmering Pearl",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Scroll of the Stolen Moment",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Crude Umbral Bow",
@@ -18464,181 +19954,241 @@
           "title": "Auto-Attack Critical Hit Chance"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Demonic Essence",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 1000
   },
   {
     "name": "Black Wool",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 300
   },
   {
     "name": "Rotten Golem Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Egg",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "The Broken Sword of Fury",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": null
   },
   {
     "name": "Watering Can",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Horn of Kalyassa",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 10000
   },
   {
     "name": "Steel Spider Silk",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Trousers of the Ancients",
     "plural": null,
     "article": null,
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Flower Pot (Sprout, Dry)",
     "plural": "flower pots",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Green Demon Helmet",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Baking Tray (Garlic)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Swarmer Antenna",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 130
   },
   {
     "name": "7197 Theons",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Larva Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Recipe",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Venorean Drawer Kit",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Another Yellow Present Kit",
     "plural": null,
     "article": null,
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bottle of Champagne",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Round Table Kit",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Sulphur Spouter Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Silky Fur",
     "plural": null,
     "article": null,
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 35
   },
   {
     "name": "Earthsoul Tabard",
     "plural": null,
     "article": "an",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Giant Ruby",
     "plural": "giant rubies",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 70000
   },
   {
     "name": "Interdimensional Potion",
     "plural": null,
     "article": "an",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Bone Fiddle",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Gozzler Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Purified Soul",
     "plural": "purified soul",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Music Sheet (First Verse)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 100
   },
   {
     "name": "Throwing Star",
@@ -18686,38 +20236,50 @@
           "title": "Perfect Shot Damage"
         }
       ]
-    ]
+    ],
+    "stackable": true,
+    "npcvalue": 2
   },
   {
     "name": "Red Robe",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Lost Basher's Spike",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 280
   },
   {
     "name": "Jade Amulet (Replica)",
     "plural": "jade amulets",
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Varnished Diremaw Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Rod of Mayhem (Overcharged)",
     "plural": "rods of mayhem",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Djinn Blade",
@@ -18789,26 +20351,34 @@
           "title": "Powerful Foe Bonus"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 15000
   },
   {
     "name": "Mace of Remedy (Charged)",
     "plural": "maces of remedy",
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Omniscient Owl",
     "plural": null,
     "article": "an",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Norcferatu Fleshguards",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Deepling Fork",
@@ -18868,13 +20438,17 @@
           "title": "Ice Critical Hit Chance"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Naga Archer Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Scimitar",
@@ -18912,73 +20486,97 @@
           "title": "Life Gain on Kill"
         }
       ]
-    ]
+    ],
+    "stackable": false,
+    "npcvalue": 150
   },
   {
     "name": "Watch",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 6
   },
   {
     "name": "Egg (Orcsoberfest)",
     "plural": null,
     "article": "an",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Ivory Comb",
     "plural": null,
     "article": "an",
-    "objectclass": "Other Items"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 8000
   },
   {
     "name": "Yellow Rose",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Young Lich Worm",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 25000
   },
   {
     "name": "Terrified Elephant Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Raven Herb (Orcsoberfest)",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Charged Spiritthorn Ring",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Pile of Grave Earth",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 25
   },
   {
     "name": "Decorative Plume",
     "plural": null,
     "article": "a",
-    "objectclass": null
+    "objectclass": null,
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Energy Soil",
     "plural": null,
     "article": null,
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 2000
   },
   {
     "name": "Amber Staff",
@@ -19024,19 +20622,25 @@
           "title": "Extra Damage Against Demon"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 8000
   },
   {
     "name": "Giant Tentacle",
     "plural": "giant tentacles",
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 10000
   },
   {
     "name": "Quara Mantassin Scout Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Wand of Inferno",
@@ -19088,153 +20692,203 @@
           "title": "Fire Critical Extra Damage"
         }
       ]
-    ]
+    ],
+    "stackable": null,
+    "npcvalue": 3000
   },
   {
     "name": "Vortex Bolt",
     "plural": null,
     "article": "a",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Decorative Blue Sheet",
     "plural": "decorative blue sheets",
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Glowing Key Fragment (Handle)",
     "plural": "glowing key fragments",
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Pilchi with Paint",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": null
   },
   {
     "name": "Scorpion Charm",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 620
   },
   {
     "name": "Walnut",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 80
   },
   {
     "name": "Enchanted Werewolf Helmet (Axe)",
     "plural": null,
     "article": "an",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Belted Cape",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": false,
+    "npcvalue": 500
   },
   {
     "name": "Chakoya Toolshaper Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Cave Rat Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Glooth Golem Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Trophy Stand",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Wild Horse Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Arrow (Weak)",
     "plural": "arrows",
     "article": "an",
     "objectclass": "Weapons",
-    "proficiency": null
+    "proficiency": null,
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Lava Lurker Soul Core",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Bear Paw",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 100
   },
   {
     "name": "Stag Footwraps",
     "plural": null,
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Special Flask (Quara)",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Coral Branch",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 360
   },
   {
     "name": "Carrot Pie",
     "plural": null,
     "article": "a",
-    "objectclass": "Plants, Animal Products, Food and Drink"
+    "objectclass": "Plants, Animal Products, Food and Drink",
+    "stackable": true,
+    "npcvalue": 0
   },
   {
     "name": "Wheel Oil",
     "plural": null,
     "article": "a",
-    "objectclass": "Tools and other Equipment"
+    "objectclass": "Tools and other Equipment",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Wolf Backpack",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": false,
+    "npcvalue": 0
   },
   {
     "name": "Small Ice Statue (Fish)",
     "plural": null,
     "article": "a",
-    "objectclass": "Household Items"
+    "objectclass": "Household Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Painted Arrow",
     "plural": null,
     "article": "a",
-    "objectclass": "Other Items"
+    "objectclass": "Other Items",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Winter Wolf Fur",
@@ -19246,7 +20900,9 @@
     "name": "Lion Plate",
     "plural": "lion plates",
     "article": "a",
-    "objectclass": "Body Equipment"
+    "objectclass": "Body Equipment",
+    "stackable": null,
+    "npcvalue": 0
   },
   {
     "name": "Flask with Snake Poison",

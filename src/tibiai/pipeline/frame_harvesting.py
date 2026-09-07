@@ -20,10 +20,13 @@ Usage:
 import argparse
 import json
 import logging
+import os
 import shutil
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from multiprocessing import Array
 from pathlib import Path
 
 import cv2
@@ -66,6 +69,17 @@ NEAR_ZERO_THRESH: float = 1.0
 
 # Progress bar update interval (frames)
 PROGRESS_INTERVAL: int = 100
+
+# Parallel scanning. The video splits into one contiguous frame range per
+# worker, each with its own decoder seeked to its start — seeking is frame
+# exact, so the frame numbers everything downstream keys on are unaffected.
+#
+# A chunk cannot see the frames before it, so it re-scans WARMUP_FRAMES ahead
+# of its range to rebuild the previous-frame state the change test needs, and
+# emits nothing until its range proper begins. Without that, every chunk would
+# report its first frame as a change.
+WARMUP_FRAMES: int = 240      # 4s at 60fps
+MIN_CHUNK_FRAMES: int = 2000  # below this, the warmup costs more than it saves
 
 log = logging.getLogger(__name__)
 
@@ -302,6 +316,196 @@ def _progress_bar(
 # Step 4: Harvest video
 # ---------------------------------------------------------------------------
 
+def default_workers() -> int:
+    """Half the cores, capped at 8.
+
+    Each worker runs its own decoder, so this is bounded by memory bandwidth
+    and disk long before it is bounded by cores; past a handful of workers the
+    curve flattens. Half leaves the machine usable while a hunt is scanning.
+    """
+    return max(1, min(8, (os.cpu_count() or 2) // 2))
+
+
+def _scan_range(
+    cap,
+    *,
+    regions: dict[str, dict],
+    bg_bgrs: dict[str, np.ndarray],
+    line_maps: dict[str, "LineMap"],
+    frames_dirs: dict[str, Path],
+    threshold: float,
+    fps: float,
+    frame_number: int,
+    emit_from: int,
+    end_frame: int,
+    counts: dict[str, int] | None = None,
+    on_frame=None,
+) -> dict[str, list[dict]]:
+    """Scan `cap` from `frame_number` to `end_frame`, saving one crop per change.
+
+    Frames below ``emit_from`` are scanned but not written: that is the warmup a
+    parallel chunk needs to rebuild the previous-frame state before its own
+    range starts. Both the sequential and the parallel paths run this same loop,
+    so the two cannot drift apart.
+    """
+    manifests  = {name: [] for name in regions}
+    prev_bw    = dict.fromkeys(regions)
+    prev_small = dict.fromkeys(regions)
+
+    while frame_number < end_frame:
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        for name, region in regions.items():
+            r        = region
+            crop_bgr = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
+
+            # Cheap pre-filter: downscaled raw-gray diff to skip process_frame on static frames.
+            gray_small = cv2.resize(
+                cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY),
+                (crop_bgr.shape[1] // CHEAP_SCALE, crop_bgr.shape[0] // CHEAP_SCALE),
+                interpolation=cv2.INTER_AREA,
+            )
+            if prev_small[name] is not None:
+                moved = cv2.absdiff(gray_small, prev_small[name]) > CHEAP_PIXEL_DELTA
+                if int(np.count_nonzero(moved)) < CHEAP_MIN_PIXELS:
+                    prev_small[name] = gray_small
+                    continue
+            prev_small[name] = gray_small
+
+            bw = process_frame(crop_bgr, bg_bgrs[name])
+
+            changed = prev_bw[name] is None or frames_differ(
+                prev_bw[name], bw, line_maps[name], threshold
+            )
+            if changed and frame_number >= emit_from:
+                crop_path = str(frames_dirs[name] / f"{frame_number:06d}.png")
+                cv2.imwrite(crop_path, bw)
+                manifests[name].append({
+                    "frame_number": frame_number,
+                    "timestamp": format_timestamp(frame_number, fps),
+                    "crop_path": crop_path,
+                })
+                if counts is not None:
+                    counts[name] += 1
+
+            prev_bw[name] = bw
+
+        frame_number += 1
+        if on_frame is not None:
+            on_frame(frame_number)
+
+    return manifests
+
+
+# Set once per worker process by _chunk_init, so the parent can read progress
+# without routing every frame through a queue.
+_PROGRESS = None
+
+
+def _chunk_init(progress) -> None:
+    global _PROGRESS
+    _PROGRESS = progress
+    # Each worker gets one core's worth of OpenCV. Left at the default, 8
+    # workers would each spawn as many threads as there are cores and spend
+    # the gain on contention.
+    cv2.setNumThreads(1)
+
+
+def _scan_chunk(spec: dict) -> dict[str, list[dict]]:
+    """Scan one contiguous frame range in a worker process."""
+    cap = cv2.VideoCapture(spec["video_path"])
+    if not cap.isOpened():
+        raise RuntimeError(f"worker could not open {spec['video_path']}")
+    scan_from = spec["scan_from"]
+    if scan_from > 0:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, scan_from)
+
+    idx = spec["index"]
+
+    def _tick(frame_number: int) -> None:
+        if _PROGRESS is not None and frame_number % PROGRESS_INTERVAL == 0:
+            _PROGRESS[idx] = frame_number - spec["emit_from"]
+
+    try:
+        manifests = _scan_range(
+            cap,
+            regions=spec["regions"], bg_bgrs=spec["bg_bgrs"],
+            line_maps=spec["line_maps"], frames_dirs=spec["frames_dirs"],
+            threshold=spec["threshold"], fps=spec["fps"],
+            frame_number=scan_from, emit_from=spec["emit_from"],
+            end_frame=spec["end_frame"], on_frame=_tick,
+        )
+    finally:
+        cap.release()
+    if _PROGRESS is not None:
+        _PROGRESS[idx] = spec["end_frame"] - spec["emit_from"]
+    return manifests
+
+
+def _scan_parallel(
+    video_path: str,
+    regions: dict[str, dict],
+    bg_bgrs: dict[str, np.ndarray],
+    line_maps: dict[str, "LineMap"],
+    frames_dirs: dict[str, Path],
+    threshold: float,
+    fps: float,
+    start_frame: int,
+    end_frame: int,
+    workers: int,
+) -> dict[str, list[dict]]:
+    """Split the range across processes and merge their manifests in frame order."""
+    total  = end_frame - start_frame
+    bounds = [start_frame + (total * i) // workers for i in range(workers)]
+    bounds.append(end_frame)
+
+    specs = []
+    for i in range(workers):
+        emit_from = bounds[i]
+        specs.append({
+            "index": i, "video_path": video_path,
+            "scan_from": max(start_frame, emit_from - (WARMUP_FRAMES if i else 0)),
+            "emit_from": emit_from, "end_frame": bounds[i + 1],
+            "regions": regions, "bg_bgrs": bg_bgrs, "line_maps": line_maps,
+            "frames_dirs": frames_dirs, "threshold": threshold, "fps": fps,
+        })
+
+    print(f"Scanning with {workers} workers "
+          f"({total // workers} frames each, {WARMUP_FRAMES} warmup)")
+
+    progress = Array("l", workers)
+    merged: dict[str, list[dict]] = {name: [] for name in regions}
+    t0 = time.time()
+    with ProcessPoolExecutor(max_workers=workers, initializer=_chunk_init,
+                             initargs=(progress,)) as pool:
+        futures = [pool.submit(_scan_chunk, spec) for spec in specs]
+        pending = set(futures)
+        while pending:
+            done_now, pending = _wait_briefly(pending)
+            scanned = start_frame + sum(progress)
+            counts  = {n: len(merged[n]) for n in regions}
+            for fut in done_now:
+                for name, entries in fut.result().items():
+                    merged[name].extend(entries)
+            counts = {n: len(merged[n]) for n in regions}
+            print(_progress_bar(min(scanned, end_frame), start_frame, end_frame,
+                                time.time() - t0, counts),
+                  end="", flush=True)
+    print()
+
+    for name in merged:
+        merged[name].sort(key=lambda e: e["frame_number"])
+    return merged
+
+
+def _wait_briefly(pending):
+    """Split `pending` into (finished, still-running), waiting up to a beat."""
+    from concurrent.futures import FIRST_COMPLETED, wait
+    return wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
+
+
 def harvest_video(
     video_path: str,
     output_dir: Path,
@@ -310,8 +514,14 @@ def harvest_video(
     start: float = 0.0,
     end: float | None = None,
     threshold: float = DIFF_THRESHOLD,
+    workers: int = 1,
 ) -> dict[str, list[dict]]:
     """Scan video for log changes in all regions, saving one crop per change.
+
+    ``workers`` > 1 splits the frame range into that many contiguous chunks and
+    scans them in separate processes. Each chunk decodes its own range, so the
+    work divides cleanly; see WARMUP_FRAMES for how chunk boundaries are kept
+    from inventing changes.
 
     Returns {region_name: manifest} where each manifest entry is:
         {"frame_number": int, "timestamp": str, "crop_path": str}
@@ -379,60 +589,30 @@ def harvest_video(
           f"({start:.0f}s–{end_frame / fps:.0f}s)  "
           f"[threshold={threshold}]")
 
-    manifests   = {name: [] for name in regions}
-    prev_bw     = dict.fromkeys(regions)
-    prev_small  = dict.fromkeys(regions)
-    counts      = dict.fromkeys(regions, 0)
+    t_start = time.time()
+    if workers > 1:
+        manifests = _scan_parallel(
+            video_path, regions, bg_bgrs, line_maps, frames_dirs,
+            threshold, fps, start_frame, end_frame, workers,
+        )
+        cap.release()
+    else:
+        counts = dict.fromkeys(regions, 0)
 
-    frame_number = start_frame
-    t_start      = time.time()
+        def _report(frame_number: int) -> None:
+            if frame_number % PROGRESS_INTERVAL == 0 or frame_number == end_frame:
+                print(_progress_bar(frame_number, start_frame, end_frame,
+                                    time.time() - t_start, counts),
+                      end="", flush=True)
 
-    while frame_number < end_frame:
-        ret, frame = cap.read()
-        if not ret:
-            break
-
-        for name, region in regions.items():
-            r        = region
-            crop_bgr = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
-
-            # Cheap pre-filter: downscaled raw-gray diff to skip process_frame on static frames.
-            gray_small = cv2.resize(
-                cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY),
-                (crop_bgr.shape[1] // CHEAP_SCALE, crop_bgr.shape[0] // CHEAP_SCALE),
-                interpolation=cv2.INTER_AREA,
-            )
-            if prev_small[name] is not None:
-                moved = cv2.absdiff(gray_small, prev_small[name]) > CHEAP_PIXEL_DELTA
-                if int(np.count_nonzero(moved)) < CHEAP_MIN_PIXELS:
-                    prev_small[name] = gray_small
-                    continue
-            prev_small[name] = gray_small
-
-            bw = process_frame(crop_bgr, bg_bgrs[name])
-
-            if prev_bw[name] is None or frames_differ(
-                prev_bw[name], bw, line_maps[name], threshold
-            ):
-                crop_path = str(frames_dirs[name] / f"{frame_number:06d}.png")
-                cv2.imwrite(crop_path, bw)
-                timestamp = format_timestamp(frame_number, fps)
-                manifests[name].append({"frame_number": frame_number, "timestamp": timestamp, "crop_path": crop_path})
-                counts[name] += 1
-
-            prev_bw[name] = bw
-
-        frame_number += 1
-
-        if frame_number % PROGRESS_INTERVAL == 0 or frame_number == end_frame:
-            bar = _progress_bar(
-                frame_number, start_frame, end_frame,
-                time.time() - t_start, counts,
-            )
-            print(bar, end="", flush=True)
-
-    cap.release()
-    print()  # newline after progress bar
+        manifests = _scan_range(
+            cap, regions=regions, bg_bgrs=bg_bgrs, line_maps=line_maps,
+            frames_dirs=frames_dirs, threshold=threshold, fps=fps,
+            frame_number=start_frame, emit_from=start_frame, end_frame=end_frame,
+            counts=counts, on_frame=_report,
+        )
+        cap.release()
+        print()  # newline after progress bar
 
     elapsed = time.time() - t_start
     summary = "  ".join(f"{n}: {len(manifests[n])} frames" for n in regions)
@@ -462,6 +642,9 @@ def main():
     parser.add_argument("--clean",          action="store_true",
                         help="Delete previous _frames_* output before running")
     parser.add_argument("--diff-threshold", type=float, default=DIFF_THRESHOLD)
+    parser.add_argument("--workers", type=int, default=default_workers(),
+                        help="Processes to scan with (default: half the cores, "
+                             "capped at 8; 1 scans sequentially)")
     parser.add_argument("--region", default=None,
                         help="Process only this region (e.g. local_chat or server_log)")
     args = parser.parse_args()
@@ -531,6 +714,7 @@ def main():
         start=args.start,
         end=args.end,
         threshold=args.diff_threshold,
+        workers=args.workers,
     )
 
 

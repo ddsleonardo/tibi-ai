@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 
 from tibiai.pipeline import damage_summary as ds
@@ -210,3 +212,55 @@ def test_a_log_without_death_echo_is_untouched_but_flagged():
     ]))
     assert df["is_echo"].tolist() == [False, False]
     assert df.loc[df["frame"] == 160, "source"].isna().all()
+
+
+# ---------------------------------------------------------------------------
+# Frame skips
+# ---------------------------------------------------------------------------
+
+def _crops_manifest(tmp_path, entries, region="server_log"):
+    d = tmp_path / f"_crops_{region}"
+    d.mkdir(parents=True)
+    (d / "_manifest.json").write_text(json.dumps(entries))
+    return tmp_path
+
+
+def test_full_scrolls_are_read_from_the_crops_manifest(tmp_path):
+    out = _crops_manifest(tmp_path, [
+        {"frame_number": 0,   "n_new_lines": None},   # start of hunt, not a skip
+        {"frame_number": 100, "n_new_lines": 2},
+        {"frame_number": 250, "n_new_lines": None},
+        {"frame_number": 400, "n_new_lines": 1},
+        {"frame_number": 900, "n_new_lines": None},
+    ])
+    assert ds.load_skipped_frames(out) == {250, 900}
+
+
+def test_frame_zero_is_never_a_skip(tmp_path):
+    """It has no predecessor, so its 'no overlap' says nothing about loss."""
+    out = _crops_manifest(tmp_path, [{"frame_number": 0, "n_new_lines": None}])
+    assert ds.load_skipped_frames(out) == set()
+
+
+def test_a_missing_manifest_yields_no_skips(tmp_path):
+    assert ds.load_skipped_frames(tmp_path) == set()
+
+
+def test_skip_flags_only_the_rows_on_those_frames():
+    df = ds.build_damage_table([
+        hit(100, "Iks Yapunac", 400),
+        hit(250, "Iks Yapunac", 380),
+        hit(250, "Mitmah Scout", 420),
+        hit(400, "Mitmah Scout", 410),
+    ])
+    flagged = ds._flag_skipped_frames(df, {250})
+    assert flagged.loc[flagged["frame"] == 250, "skip"].all()
+    assert not flagged.loc[flagged["frame"] != 250, "skip"].any()
+
+
+def test_the_skip_column_exists_even_with_nothing_to_flag():
+    """The table's shape must not depend on whether a manifest was found."""
+    df = ds.build_damage_table([hit(100, "Iks Yapunac", 400)])
+    assert "skip" in df.columns
+    assert not df["skip"].any()
+    assert not ds._flag_skipped_frames(df, set())["skip"].any()

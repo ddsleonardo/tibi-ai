@@ -41,6 +41,7 @@ _ITEM_FIELDS = ("objectclass", "stackable", "npcvalue")
 
 _RETRIES = 3
 _BACKOFF = 1.0   # seconds before the first retry, doubling after that
+_ABORT_AFTER = 100   # consecutive-from-the-start failures that mean "API is down"
 
 
 def _as_bool(v) -> bool | None:
@@ -71,9 +72,11 @@ def fetch_item_fields(name: str) -> tuple[dict | None, str | None]:
     many — a silent `except Exception` once turned an 87% failure rate into a
     run that looked like it had worked.
 
-    Retries transient failures with a widening pause. tibiawiki.dev is a free
-    service and the whole item list is thousands of requests, so this backs off
-    rather than hammering.
+    Retries only what is worth retrying. A network-level error (timeout, reset)
+    is transient and gets a widening pause; an HTTP status is the server's
+    considered answer and is taken at face value. Retrying a 500 three times
+    just triples the load on a backend that already said it is broken — an
+    earlier run turned an outage into ~16,800 pointless requests that way.
     """
     url_name = urllib.parse.quote(name.replace(" ", "_"), safe="")
     url = f"{TIBIAWIKI_ITEMS}/{url_name}"
@@ -83,10 +86,8 @@ def fetch_item_fields(name: str) -> tuple[dict | None, str | None]:
             with urllib.request.urlopen(url, timeout=15) as r:
                 data = json.loads(r.read())
         except urllib.error.HTTPError as e:
-            last = f"HTTP {e.code}"
-            if e.code == 404:            # the wiki has no such page; do not retry
-                return None, last
-        except Exception as e:           # noqa: BLE001 — reported, not swallowed
+            return None, f"HTTP {e.code}"    # the server answered; believe it
+        except Exception as e:               # noqa: BLE001 — reported, not swallowed
             last = type(e).__name__
         else:
             return {
@@ -110,7 +111,8 @@ def run_fields(items: list[dict], workers: int, force: bool) -> None:
 
     print(f"fields: fetching {', '.join(_ITEM_FIELDS)} for {len(todo)} items "
           f"with {workers} workers…")
-    done = 0
+    done = ok = 0
+    aborted = False
     errors: Counter[str] = Counter()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = {pool.submit(fetch_item_fields, item["name"]): item for item in todo}
@@ -123,7 +125,16 @@ def run_fields(items: list[dict], workers: int, force: bool) -> None:
                 errors[err or "unknown"] += 1
             else:
                 item.update(fields)
+                ok += 1
             done += 1
+            # Circuit breaker: if the first _ABORT_AFTER results all failed, the
+            # API is down rather than these items being odd. Stop instead of
+            # working through thousands more requests to learn the same thing.
+            if ok == 0 and done >= _ABORT_AFTER:
+                aborted = True
+                for f in futures:
+                    f.cancel()
+                break
             if done % 500 == 0 or done == len(todo):
                 print(f"  {done}/{len(todo)}", flush=True)
 
@@ -134,7 +145,12 @@ def run_fields(items: list[dict], workers: int, force: bool) -> None:
     failed    = sum(errors.values())
     print(f"fields done — {weapons} Weapons, {stackable} stackable, "
           f"{valued} with an npcvalue > 0")
-    if failed:
+    if aborted:
+        why = ", ".join(f"{n}x {e}" for e, n in errors.most_common())
+        print(f"  ABORTED — first {done} fetches all failed ({why}).")
+        print("  tibiawiki.dev looks down; nothing was learned, so nothing was "
+              "written for those items. Re-run when it answers again.")
+    elif failed:
         why = ", ".join(f"{n}x {e}" for e, n in errors.most_common())
         print(f"  {failed} fetches FAILED ({why})")
         print(f"  {missing} items still have no fields — re-run to pick them up")

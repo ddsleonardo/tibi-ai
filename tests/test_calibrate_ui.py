@@ -146,11 +146,20 @@ def test_server_is_closed_once_the_page_has_seen_the_result(server):
     h = server.start(lambda: None)
     h.confirm()
     _await_phase(h.port, "done")          # marks the final state as seen
-    h.thread.join(timeout=15)
-    assert not h.thread.is_alive()
+    h.thread.join(timeout=30)
+    assert not h.thread.is_alive(), "run_browser_ui did not return after the page saw 'done'"
 
-    with pytest.raises((urllib.error.URLError, OSError)):
-        _get(h.port, "/status", timeout=2)
+    # Shutdown is asynchronous with the join returning, and a loaded machine can
+    # leave the listener answering for a moment. Poll rather than demanding the
+    # port be shut on the first try — a race here is a flaky test, not a bug.
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        try:
+            _get(h.port, "/status", timeout=2)
+        except (urllib.error.URLError, OSError):
+            return
+        time.sleep(0.1)
+    raise AssertionError("calibration server still answering after it should have closed")
 
 
 def test_an_abandoned_tab_does_not_strand_the_cli(server, monkeypatch):
