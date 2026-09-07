@@ -166,6 +166,8 @@ export interface DamageInstance {
   damage_id: number | null
   kill: boolean
   mods: string
+  /** The log window overflowed on this frame — lines may have been lost. */
+  skip: boolean
 }
 
 export interface SpellUsageRow {

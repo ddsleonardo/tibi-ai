@@ -179,6 +179,10 @@ def build_instances(stem: str, start: int | None = None,
     Each row carries the video frame index (seekable via the /frame endpoint),
     plus the display-friendly fields the table shows. Sources are spell-name
     mapped and players run through the display map, same as build_report.
+
+    ``skip`` marks a hit that landed on a frame where the log window turned over
+    completely, so lines may have been lost around it — see
+    ``damage_summary.load_skipped_frames``.
     """
     conn = db.connect()
     try:
@@ -216,6 +220,9 @@ def build_instances(stem: str, start: int | None = None,
     amounts   = [int(v) for v in df["amount"].tolist()]
     dmg_ids   = _col_int("damage_id")
     kills     = _bool_col("kill")
+    # Absent for a hunt whose damage stage predates the column — _bool_col
+    # falls back to all-False rather than breaking the browser.
+    skips     = _bool_col("skip")
     crit, bounty, prey, exposed = (
         _bool_col("critical"), _bool_col("is_bounty"),
         _bool_col("is_prey"), _bool_col("is_exposed"),
@@ -234,6 +241,7 @@ def build_instances(stem: str, start: int | None = None,
             "creature": creatures[i], "source": sources[i], "amount": amounts[i],
             "damage_id": dmg_ids[i], "kill": kills[i],
             "mods": ", ".join(mparts) or "—",
+            "skip": skips[i],
         })
     return {"ready": True, "rows": rows, "count": len(rows)}
 

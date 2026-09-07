@@ -52,16 +52,26 @@
   }
 
   // ── Dataframe-style columns / sort / per-column filters ─────────────────────
-  type ColKey = 'frame' | 'game_time' | 'player' | 'creature' | 'source' | 'amount' | 'mods'
+  type ColKey = 'frame' | 'game_time' | 'player' | 'creature' | 'source' | 'amount' | 'mods' | 'skip'
   interface Col { key: ColKey; label: string; num: boolean; cls: string; width: string; ph: string }
   const COLS: Col[] = [
-    { key: 'frame',     label: 'frame',    num: true,  cls: 'mono',     width: '64px',  ph: '>1000' },
-    { key: 'game_time', label: 'time',     num: false, cls: 'mono',     width: '80px',  ph: '03:5' },
+    // Only the columns whose content is a fixed size get a pixel width; the
+    // four text columns are left to share whatever is left, equally. Fixed
+    // widths for those overflow a narrow window (the table sits beside the
+    // frame viewer, so it gets ~634px at 1500px wide), and letting only three
+    // of them share the slack is what left mods at 108px while the others took
+    // 170. An equal split adapts to any width and starves nothing.
+    { key: 'frame',     label: 'frame',    num: true,  cls: 'mono',     width: '60px',  ph: '>1000' },
+    { key: 'game_time', label: 'time',     num: false, cls: 'mono',     width: '76px',  ph: '03:5' },
     { key: 'player',    label: 'player',   num: false, cls: '',         width: '',      ph: 'name' },
     { key: 'creature',  label: 'creature', num: false, cls: 'creature', width: '',      ph: 'name' },
     { key: 'source',    label: 'source',   num: false, cls: '',         width: '',      ph: 'spell' },
-    { key: 'amount',    label: 'dmg',      num: true,  cls: 'num mono', width: '66px',  ph: '>500' },
-    { key: 'mods',      label: 'mods',     num: false, cls: 'mods',     width: '108px', ph: 'crit' },
+    { key: 'amount',    label: 'dmg',      num: true,  cls: 'num mono', width: '62px',  ph: '>500' },
+    { key: 'mods',      label: 'mods',     num: false, cls: 'mods',     width: '',      ph: 'crit' },
+    // Not a damage modifier but a caveat on the row, so it gets its own column
+    // rather than being mixed into mods: the window turned over on this frame,
+    // so hits around it may be missing entirely.
+    { key: 'skip',      label: 'skip',     num: false, cls: 'skip',     width: '46px',  ph: 'skip' },
   ]
   let colFilters: Record<string, string> = {}
   let sortKey: ColKey | null = null
@@ -86,6 +96,7 @@
       case 'source':    return r.source || '—'
       case 'amount':    return n(r.amount)
       case 'mods':      return r.mods + (r.kill ? (r.mods !== '—' ? ', kill' : 'kill') : '')
+      case 'skip':      return r.skip ? 'skip' : '—'
     }
   }
 
@@ -361,9 +372,11 @@
                     <tr class="spacer" style="height:{padTop}px"><td colspan={COLS.length}></td></tr>
                     {#each visRows as r}
                       <tr class:sel={r.frame === selFrame} class:killrow={r.kill}
+                          class:skipped={r.skip}
+                          title={r.skip ? 'The log window overflowed on this frame — hits around it may be missing' : undefined}
                           on:click={() => (selFrame = r.frame)}>
                         {#each COLS as c}
-                          <td class={c.cls}>{cellText(r, c.key)}</td>
+                          <td class={c.cls} title={cellText(r, c.key)}>{cellText(r, c.key)}</td>
                         {/each}
                       </tr>
                     {/each}
@@ -541,6 +554,10 @@
   .frames-scroll td.mono, .frames-scroll th.num, .frames-scroll td.num { font-variant-numeric: tabular-nums; }
   .frames-scroll th.num, .frames-scroll td.num { text-align: right; }
   .frames-scroll td.mods { color: var(--text3); }
+  .frames-scroll td.skip { color: var(--text3); font-family: var(--mono, monospace); }
+  /* The flagged rows are the ones worth spotting while scrolling. */
+  .frames-scroll tr.skipped td.skip { color: var(--amber, #f59e0b); font-weight: 600; }
+  .frames-scroll tr.skipped td.mono:first-child { box-shadow: inset 2px 0 0 var(--amber, #f59e0b); }
   .frames-scroll tr.killrow td.creature::after { content: ' ☠'; color: var(--red); }
 
   .frames-viewer { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
