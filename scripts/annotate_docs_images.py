@@ -4,6 +4,7 @@ Sources are raw screenshots, kept out of git under ``output/doc_sources/``:
 
 * ``chat_frame.png``   -- a frame of a recording, e.g. from the web UI's
   ``/api/videos/<video>/frame/<n>`` endpoint.
+* ``empty_chat_frame.png`` -- a frame with a chat tab's right-click menu open.
 * ``obs_settings.png`` -- OBS with the source's right-click menu open.
 
 Outputs go to ``docs/images/``. Run with the repo root as the working
@@ -145,6 +146,30 @@ def chat_layout():
     c.save("chat-layout.png")
 
 
+def clear_window():
+    """Clearing both chat panes, so calibration finds an empty background frame."""
+    c = Canvas(Image.open(SRC / "empty_chat_frame.png").convert("RGB"), 26, 23, 30)
+    c.blur((2212, 1056, 2386, 1212))  # VIP list -- real player names
+
+    c.box((428, 951, 624, 979), CYAN, width=3, radius=3)   # the Clear Window entry
+    c.box((360, 1000, 798, 1416), PINK, width=3)            # Local Chat, still full
+    c.box((808, 1238, 1542, 1416), PINK, width=3)          # read-only pane, still full
+
+    c.panel((790, 470, 1300, 700), CYAN, num="1", title="Clear Window", paras=[
+        "Right-click a chat tab and pick this. Do it on both panes, right before you "
+        "start recording.",
+    ])
+    c.panel((1350, 470, 1812, 760), PINK, num="2", title="Nothing may be left", paras=[
+        "Calibration keeps the emptiest frame in the first 30 s as each region's "
+        "background plate. Text still on screen is baked into that plate and "
+        "subtracted out of every later frame.",
+    ])
+
+    c.arrow([(830, 700), (700, 890), (648, 965)], CYAN)
+    c.arrow([(1420, 760), (1220, 1230)], PINK)
+    c.save("clear-window.png")
+
+
 def obs_resize_output():
     """OBS: record at the captured window's native resolution."""
     c = Canvas(Image.open(SRC / "obs_settings.png").convert("RGB"), 17, 15)
@@ -162,4 +187,5 @@ def obs_resize_output():
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     chat_layout()
+    clear_window()
     obs_resize_output()

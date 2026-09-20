@@ -42,6 +42,25 @@ reach `damage.csv`. `tibiai damage` lists every frame this happened on as it
 runs, and flags those rows with a `skip` column in `damage.csv` and in the
 damage browser.
 
+### Clear both panes before you record
+
+![Clear Window](images/clear-window.png)
+
+**① Right-click each chat tab and pick Clear Window.** Both panes, every time,
+as the last thing you do before hitting record.
+
+**② Calibration needs a frame with nothing in it.** It scans the first 30
+seconds and keeps the emptiest frame it finds as each region's background
+plate, which every later frame is then subtracted against. A plate harvested
+while a line of chat was still on screen leaves that line's pixels subtracted
+out of the whole video — a permanent hole in the text, in exactly the region
+the OCR is trying to read.
+
+In the screenshot neither pane is clear yet: Local Chat still holds the
+morning's conversation and the read-only pane still has the subarea and
+mushroom messages. Recording from here gives calibration nothing clean to
+work with.
+
 ## 2. OBS
 
 ![Resize output (source size)](images/obs-resize-output.png)
