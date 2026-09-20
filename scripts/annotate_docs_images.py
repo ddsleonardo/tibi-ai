@@ -156,8 +156,8 @@ def clear_window():
     c.box((808, 1238, 1542, 1416), PINK, width=3)          # read-only pane, still full
 
     c.panel((790, 470, 1300, 700), CYAN, num="1", title="Clear Window", paras=[
-        "Right-click a chat tab and pick this. Do it on both panes, right before you "
-        "start recording.",
+        "Right-click a chat tab and pick this, on both panes. Just after you hit "
+        "record \u2014 not before.",
     ])
     c.panel((1350, 470, 1812, 760), PINK, num="2", title="Nothing may be left", paras=[
         "Calibration keeps the emptiest frame in the first 30 s as each region's "

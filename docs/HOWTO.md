@@ -3,9 +3,10 @@
 Everything downstream reads pixels. The OCR is exact — it matches the game's
 own 11px bitmap font — but only if the recording still contains that font at
 its original size, and only if the messages it needs are on screen long enough
-to be captured. That is entirely down to how you set up the client and OBS.
+to be captured. That is entirely down to how you set up the client and OBS, and how you start
+the recording.
 
-Get these two screens right once and you can forget about them.
+The first two screens you set up once and forget. The third is a habit.
 
 ## 1. The game client
 
@@ -42,25 +43,6 @@ reach `damage.csv`. `tibiai damage` lists every frame this happened on as it
 runs, and flags those rows with a `skip` column in `damage.csv` and in the
 damage browser.
 
-### Clear both panes before you record
-
-![Clear Window](images/clear-window.png)
-
-**① Right-click each chat tab and pick Clear Window.** Both panes, every time,
-as the last thing you do before hitting record.
-
-**② Calibration needs a frame with nothing in it.** It scans the first 30
-seconds and keeps the emptiest frame it finds as each region's background
-plate, which every later frame is then subtracted against. A plate harvested
-while a line of chat was still on screen leaves that line's pixels subtracted
-out of the whole video — a permanent hole in the text, in exactly the region
-the OCR is trying to read.
-
-In the screenshot neither pane is clear yet: Local Chat still holds the
-morning's conversation and the read-only pane still has the subarea and
-mushroom messages. Recording from here gives calibration nothing clean to
-work with.
-
 ## 2. OBS
 
 ![Resize output (source size)](images/obs-resize-output.png)
@@ -83,9 +65,52 @@ Two more settings that matter:
   bitrate is fine; heavy compression is not, because the first thing a low
   bitrate throws away is exactly the thin bright strokes the matcher needs.
 
-## 3. Check it worked
+## 3. Recording a video
 
-Record a minute or two, then calibrate:
+![Clear Window](images/clear-window.png)
+
+**① Start recording, then right-click each chat tab and pick Clear Window.**
+Both panes. The order matters: the clear has to happen *inside* the recording,
+because what calibration looks for is a frame of the video itself where the
+chat regions are empty. Clearing before you hit record leaves no such frame —
+the first thing the video shows is chat already filling up again.
+
+**② Do it early.** `tibiai calibrate` scans the **first 30 seconds** by
+default and keeps the emptiest frame it finds as each region's background
+plate; every later frame is then subtracted against that plate. A plate
+harvested while a line of chat was still on screen leaves that line's pixels
+subtracted out of the whole video — a permanent hole in the text, in exactly
+the region the OCR is trying to read.
+
+So: record, clear both panes, then hunt.
+
+### If you cleared late
+
+The 30-second window is a default, not a rule. If the clear landed outside it,
+point calibration at the right part of the video instead of re-recording:
+
+```bash
+# widen the scan window on a fresh calibration
+uv run tibiai calibrate videos/hunt.mp4 --bg-to 90
+
+# keep scanning past --bg-to, but only until a perfectly empty frame turns up
+uv run tibiai calibrate videos/hunt.mp4 --bg-extend 120
+
+# already calibrated? redo the plate alone
+uv run tibiai calibrate videos/hunt.mp4 --rescan-bg --bg-to 90
+```
+
+If you know the second the chat went blank, name it and skip the search
+entirely. This one needs an existing `calibration.json`, so it is a follow-up
+rather than a first run — add `--region local_chat` to fix one region only:
+
+```bash
+uv run tibiai calibrate videos/hunt.mp4 --bg-at 74
+```
+
+## 4. Check it worked
+
+Stop after a minute or two and calibrate that test clip:
 
 ```bash
 uv run tibiai calibrate videos/hunt.mp4
@@ -94,6 +119,16 @@ uv run tibiai calibrate videos/hunt.mp4
 Calibration opens a browser and shows you the two regions it found. If it
 cannot find the chat windows, or the crops come back blurry, the recording
 resolution is wrong — go back to step 2.
+
+It also prints how many bright pixels the frame it chose still had:
+
+```
+bg_local_chat.png  ← frame 412 (00:06), 0 bright pixels
+bg_server_log.png  ← frame 412 (00:06), 0 bright pixels
+```
+
+`0 bright pixels` is what you want. Anything else means it never saw both panes
+empty — the clear was late, or missed a pane.
 
 From there, [USAGE.md](USAGE.md) covers running the pipeline.
 
