@@ -211,12 +211,19 @@
     else if (bottom > scrollTop + viewH) scrollEl.scrollTop = bottom - viewH
   }
 
-  // Step between damage instances (table rows).
+  // Step between damage instances (table rows). The selection is keyed by
+  // frame, and one frame routinely carries a dozen hits (an AoE spell landing
+  // on a whole pack), so stepping a single row forward would re-select the
+  // frame already showing and look like a dead button — walk on until the
+  // frame actually changes. Backwards never hit this: findIndex lands on the
+  // first row of the frame, so the row before it is already a different one.
   function stepFrame(dir: 1 | -1) {
     if (!filtered.length) return
     const idx = filtered.findIndex((r) => r.frame === selFrame)
-    const next = idx === -1 ? 0 : Math.min(Math.max(idx + dir, 0), filtered.length - 1)
-    selectAndScroll(filtered[next].frame)
+    if (idx === -1) { selectAndScroll(filtered[0].frame); return }
+    for (let i = idx + dir; i >= 0 && i < filtered.length; i += dir) {
+      if (filtered[i].frame !== selFrame) { selectAndScroll(filtered[i].frame); return }
+    }
   }
 
   // Step raw video frames (± delta), independent of the table.
