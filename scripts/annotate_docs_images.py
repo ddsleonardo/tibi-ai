@@ -155,18 +155,15 @@ def clear_window():
     c.box((360, 1000, 798, 1416), PINK, width=3)            # Local Chat, still full
     c.box((808, 1238, 1542, 1416), PINK, width=3)          # read-only pane, still full
 
-    c.panel((790, 470, 1300, 700), CYAN, num="1", title="Clear Window", paras=[
-        "Right-click a chat tab and pick this, on both panes. Just after you hit "
-        "record \u2014 not before.",
+    c.panel((790, 470, 1300, 632), CYAN, num="1", title="Clear Window", paras=[
+        "First thing to do after starting the recording.",
     ])
-    c.panel((1350, 470, 1812, 760), PINK, num="2", title="Nothing may be left", paras=[
-        "Calibration keeps the emptiest frame in the first 30 s as each region's "
-        "background plate. Text still on screen is baked into that plate and "
-        "subtracted out of every later frame.",
+    c.panel((1350, 470, 1812, 632), PINK, num="2", title="Nothing may be left", paras=[
+        "If we do not have a frame with a fully clear chat, the extraction fails.",
     ])
 
-    c.arrow([(830, 700), (700, 890), (648, 965)], CYAN)
-    c.arrow([(1420, 760), (1220, 1230)], PINK)
+    c.arrow([(830, 632), (700, 870), (648, 965)], CYAN)
+    c.arrow([(1420, 632), (1220, 1230)], PINK)
     c.save("clear-window.png")
 
 

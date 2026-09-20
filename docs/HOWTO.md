@@ -77,36 +77,15 @@ the first thing the video shows is chat already filling up again.
 
 **② Do it early.** `tibiai calibrate` scans the **first 30 seconds** by
 default and keeps the emptiest frame it finds as each region's background
-plate; every later frame is then subtracted against that plate. A plate
-harvested while a line of chat was still on screen leaves that line's pixels
-subtracted out of the whole video — a permanent hole in the text, in exactly
-the region the OCR is trying to read.
+plate; every later frame is then subtracted against that plate.
+
+> If the chat window was already fully empty at the start of the recording, this action is not necessary.
 
 So: record, clear both panes, then hunt.
 
 ### If you cleared late
 
-The 30-second window is a default, not a rule. If the clear landed outside it,
-point calibration at the right part of the video instead of re-recording:
-
-```bash
-# widen the scan window on a fresh calibration
-uv run tibiai calibrate videos/hunt.mp4 --bg-to 90
-
-# keep scanning past --bg-to, but only until a perfectly empty frame turns up
-uv run tibiai calibrate videos/hunt.mp4 --bg-extend 120
-
-# already calibrated? redo the plate alone
-uv run tibiai calibrate videos/hunt.mp4 --rescan-bg --bg-to 90
-```
-
-If you know the second the chat went blank, name it and skip the search
-entirely. This one needs an existing `calibration.json`, so it is a follow-up
-rather than a first run — add `--region local_chat` to fix one region only:
-
-```bash
-uv run tibiai calibrate videos/hunt.mp4 --bg-at 74
-```
+The 30-second window is a default, not a rule. If the clear landed outside it, the user can adjust this later in the front end.
 
 ## 4. Check it worked
 
