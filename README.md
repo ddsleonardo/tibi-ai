@@ -30,6 +30,8 @@ uv sync --extra webui     # drop --extra webui for the pipeline alone
 ```
 
 Drop your recordings in `videos/` (or point `TIBIAI_VIDEOS_DIR` elsewhere).
+How you record matters — [docs/HOWTO.md](docs/HOWTO.md) covers the chat layout
+and the OBS settings the OCR depends on.
 
 ## Use
 
