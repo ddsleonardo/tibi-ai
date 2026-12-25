@@ -70,16 +70,18 @@ Two more settings that matter:
 ![Clear Window](images/clear-window.png)
 
 **① Start recording, then right-click each chat tab and pick Clear Window.**
-Both panes. The order matters: the clear has to happen *inside* the recording,
-because what calibration looks for is a frame of the video itself where the
-chat regions are empty. Clearing before you hit record leaves no such frame —
-the first thing the video shows is chat already filling up again.
+Both panes. Clearing inside the recording is the reliable order, not a
+technical requirement: anything that lands between clearing and hitting record
+— a party message, the last kill's loot — puts text back before the first
+frame is captured.
+
+> If the chat window was already fully empty at the start of the recording, this action is not necessary.
 
 **② Do it early.** `tibiai calibrate` scans the **first 30 seconds** by
 default and keeps the emptiest frame it finds as each region's background
-plate; every later frame is then subtracted against that plate.
-
-> If the chat window was already fully empty at the start of the recording, this action is not necessary.
+plate; every later frame is then subtracted against that plate. The two
+regions are scanned independently, so they can settle on different frames —
+both panes never have to be clear at the same moment.
 
 So: record, clear both panes, then hunt.
 
@@ -99,15 +101,20 @@ Calibration opens a browser and shows you the two regions it found. If it
 cannot find the chat windows, or the crops come back blurry, the recording
 resolution is wrong — go back to step 2.
 
-It also prints how many bright pixels the frame it chose still had:
+It also prints the frame it chose per region and how many bright pixels that
+frame still had:
 
 ```
-bg_local_chat.png  ← frame 412 (00:06), 0 bright pixels
-bg_server_log.png  ← frame 412 (00:06), 0 bright pixels
+bg_local_chat.png  ← frame 112 (00:01.87), 3513 bright pixels
+bg_server_log.png  ← frame 1577 (00:26.28), 11491 bright pixels
 ```
 
-`0 bright pixels` is what you want. Anything else means it never saw both panes
-empty — the clear was late, or missed a pane.
+That count never reaches zero — the panel's own stone texture crosses the
+brightness threshold, and capturing it is the whole point of the plate. The
+number is only worth reading next to a frame that still held text, which
+scores an order of magnitude higher. The check that matters is to open
+`output/<video>/_calibration/bg_<region>.png`: it should be bare panel and
+nothing else.
 
 From there, [USAGE.md](USAGE.md) covers running the pipeline.
 
