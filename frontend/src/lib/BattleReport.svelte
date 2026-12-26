@@ -573,7 +573,6 @@
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     gap: 1rem; align-items: start;
   }
-  @media (max-width: 900px) { .frames-layout { grid-template-columns: 1fr; } }
 
   .frames-table-card { padding: 0.9rem 1rem 1rem; display: flex; flex-direction: column; min-height: 0; }
   .frames-table-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
@@ -666,4 +665,12 @@
   th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th { color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.62rem; font-weight: 600; }
   td { color: var(--text2); font-variant-numeric: tabular-nums; }
+
+  /* Too narrow for both side by side: table on top, short enough that the
+     frame below it stays in view. */
+  @media (max-width: 1200px) {
+    .frames-layout { grid-template-columns: minmax(0, 1fr); }
+    .frames-scroll { height: 36vh; min-height: 200px; }
+    .frames-viewer { position: static; }
+  }
 </style>
