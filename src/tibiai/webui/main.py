@@ -32,7 +32,15 @@ from pydantic import BaseModel
 
 from tibiai import paths
 from tibiai.tools import ocr_sample
-from tibiai.webui import auto_process, media, pipeline_state, report, tasks, videos_meta
+from tibiai.webui import (
+    auto_process,
+    frame_skips,
+    media,
+    pipeline_state,
+    report,
+    tasks,
+    videos_meta,
+)
 
 # Every path this module touches, named once. `paths` is the single source of
 # truth; these are local aliases so the handlers below stay readable.
@@ -705,6 +713,14 @@ def confirm_word_glyphs(name: str, body: WordGlyphsConfirmBody) -> dict:
 
     _write_json(staging_dir / "approved.json", body.approved)
     return {"saved": saved}
+
+
+@app.get("/api/videos/{name}/frame-skips")
+def get_frame_skips(name: str) -> list:
+    """Per region: frames harvested, and the ones that share no lines with the last."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return frame_skips.build(name)
 
 
 # ── OCR sample diagnostic ────────────────────────────────────────────────────

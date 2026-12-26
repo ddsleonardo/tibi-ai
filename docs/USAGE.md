@@ -84,6 +84,11 @@ Writes `output/hunt/_crops_<region>/` with `_manifest.json`. In a canonical
 crop, text rows always sit at pixel rows 1, 14, 27, … so the OCR stage never
 has to search for them.
 
+A frame that shares no lines with the one before is a full skip, and every line
+in it is kept. The web UI counts them on the **Crop new lines** card and shows
+both sides of each: lines may be missing, the window was cleared or covered, or
+most lines were there already and get read twice.
+
 ## 4. OCR
 
 Reads each crop with the template matcher, in parallel across cores.
