@@ -241,3 +241,36 @@ unchanged at 3,033,842.
 
 ### Files
 - Modified: `frame_harvesting.py`
+
+---
+
+## 2026-12-26 — Faster frame harvesting
+
+### Problem
+
+On a 2560x1440 recording the stage ran at about 370 frames/s and spent 25 ms of
+CPU per frame. Each of the 8 workers let FFmpeg start a thread per core, every
+frame was converted to BGR although about 90% were then rejected, and the
+decoder on the graphics card sat unused.
+
+### Key decisions
+
+**Read the decoder's own planes** (`core/video.py`, PyAV): `cv2.VideoCapture`
+always converts to BGR. The pre-filter now runs on luma, and only frames that
+pass it are converted. Luma spans 16-235, so `CHEAP_PIXEL_DELTA` went 24 -> 20.
+
+**Decode on the graphics card when it can**: 4 sessions saturate it. NV12 is
+split to YUV420P before conversion; going straight to BGR rounds differently.
+The check runs in its own process because PyAV aborts without a usable card.
+
+**Fast paths for the two hot steps**: the 1/4 downscale trims to whole 4x4
+blocks, and the background mask is applied by OpenCV instead of NumPy indexing.
+
+### Result
+
+Manifests and crops are byte-identical to the previous version on slices of
+four recordings, on both decoders.
+
+### Files
+- New: `core/video.py`, `tests/test_harvest.py`
+- Modified: `frame_harvesting.py`

@@ -84,6 +84,7 @@ videos/            raw footage (git-ignored)
 | `core/db.py` | SQLite store at `output/tibiai.db`. Idempotent per-video ingest; cross-hunt queries are a JOIN away. |
 | `core/tibiawiki.py` | Single place the TibiaWiki API is called from (`fetch_json`). |
 | `core/windows.py` | Finds the chat panes and every titled sidebar panel from their borders. |
+| `core/video.py` | Sequential frame reader for scans: brightness per frame, BGR on request, GPU decoding when available. |
 | `core/proficiency.py` | Weapon Proficiency window detection and field reading. |
 | `webui/report.py` | Queries the DB and shapes JSON for the Svelte charts. |
 | `webui/tasks.py` | Spawns stages as `python -m tibiai.pipeline.<stage>`, streams their logs. |
@@ -150,6 +151,7 @@ commands work from any directory; `TIBIAI_OUTPUT_DIR`, `TIBIAI_VIDEOS_DIR` and
 ## Environment
 
 - Python 3.12, uv-managed venv at `./.venv/`
-- Runtime deps: `opencv-python`, `numpy`, `pandas`; web UI extra adds
+- Runtime deps: `opencv-python`, `av`, `numpy`, `pandas`; web UI extra adds
   `fastapi`, `uvicorn`, `pydantic`, `requests`, `beautifulsoup4`
-- No GPU. OCR is CPU-bound and parallelized with `ProcessPoolExecutor`.
+- A GPU is optional: `harvest` decodes video on an NVIDIA card if it can and
+  falls back to the CPU. OCR is CPU-bound and parallelized with `ProcessPoolExecutor`.

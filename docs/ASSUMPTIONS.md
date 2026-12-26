@@ -127,7 +127,7 @@ that something happened.
 (`frame_harvesting.py:266`). A change confined to line 21+ of a region is
 invisible.
 
-**16. A real new line moves ≥ 20 pixels by more than 24 grey levels at ¼ scale.**
+**16. A real new line moves ≥ 20 pixels by more than 20 brightness levels at ¼ scale.**
 The cheap pre-filter (`CHEAP_PIXEL_DELTA`, `CHEAP_MIN_PIXELS`). This is an
 *absolute pixel count* on purpose — the earlier mean-based filter was
 scale-variant and silently swallowed the first ~50 s of Local Chat, since a mean

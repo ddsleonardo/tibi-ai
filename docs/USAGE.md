@@ -60,7 +60,12 @@ uv run tibiai harvest videos/hunt.mp4 --start 60 --end 300    # a time range, se
 uv run tibiai harvest videos/hunt.mp4 --clean                 # discard previous output
 uv run tibiai harvest videos/hunt.mp4 --region server_log     # one region only
 uv run tibiai harvest videos/hunt.mp4 --diff-threshold 5.0    # diff sensitivity
+uv run tibiai harvest videos/hunt.mp4 --no-gpu                # decode on the processor
 ```
+
+Decodes on an NVIDIA card when there is one that can, otherwise on the
+processor. The crops are the same either way. `--workers` sets the number of
+processes.
 
 Writes `output/hunt/_frames_<region>/` with `_manifest.json` and `linemap.json`.
 

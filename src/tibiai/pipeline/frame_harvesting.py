@@ -24,14 +24,16 @@ import os
 import shutil
 import sys
 import time
+from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from multiprocessing import Array
+from multiprocessing import get_context
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+from tibiai.core.video import Frame, gpu_can_decode, read_frames
 from tibiai.paths import GLOBAL_CALIBRATION
 from tibiai.paths import output_dir as output_dir_for
 
@@ -49,14 +51,15 @@ BG_DIFF_THRESHOLD: int = 30
 # Binarization: pixels above this → 255 (on), below → 0 (off)
 BINARIZE_THRESHOLD: int = 128
 
-# Cheap pre-filter: count raw-gray pixels at 1/4 scale that moved by more than
+# Cheap pre-filter: count brightness pixels at 1/4 scale that moved by more than
 # CHEAP_PIXEL_DELTA; fewer than CHEAP_MIN_PIXELS of them → skip process_frame.
 # Text appearing flips pixels by 100+ grey levels, so a single new line scores
 # ~100 regardless of region size or how full the region is; H.264 noise on a
 # static frame scores 0. A mean-over-the-region test cannot separate the two:
 # its score scales with how much of the region is already occupied, so new lines
 # in a mostly-empty region fall under any threshold that survives a busy one.
-CHEAP_PIXEL_DELTA: int = 24
+# The delta is on the decoder's luma, whose range is 16-235 rather than 0-255.
+CHEAP_PIXEL_DELTA: int = 20
 CHEAP_MIN_PIXELS: int = 20
 CHEAP_SCALE: int = 4  # downscale factor for the cheap pre-filter
 
@@ -71,8 +74,8 @@ NEAR_ZERO_THRESH: float = 1.0
 PROGRESS_INTERVAL: int = 100
 
 # Parallel scanning. The video splits into one contiguous frame range per
-# worker, each with its own decoder seeked to its start — seeking is frame
-# exact, so the frame numbers everything downstream keys on are unaffected.
+# worker, each with its own decoder seeked to its start — frames are numbered
+# from their timestamps, so what everything downstream keys on is unaffected.
 #
 # A chunk cannot see the frames before it, so it re-scans WARMUP_FRAMES ahead
 # of its range to rebuild the previous-frame state the change test needs, and
@@ -80,6 +83,10 @@ PROGRESS_INTERVAL: int = 100
 # report its first frame as a change.
 WARMUP_FRAMES: int = 240      # 4s at 60fps
 MIN_CHUNK_FRAMES: int = 2000  # below this, the warmup costs more than it saves
+
+# One decoding session does not keep the graphics card busy; four do, and more
+# add nothing.
+GPU_WORKERS: int = 4
 
 log = logging.getLogger(__name__)
 
@@ -104,11 +111,11 @@ def remove_background(frame: np.ndarray, bg: np.ndarray) -> np.ndarray:
     """Zero out pixels that match the background template."""
     h = min(frame.shape[0], bg.shape[0])
     w = min(frame.shape[1], bg.shape[1])
-    diff = np.abs(frame[:h, :w].astype(np.int16) - bg[:h, :w].astype(np.int16))
-    mask = np.max(diff, axis=2) <= BG_DIFF_THRESHOLD
-    cleaned = frame.copy()
-    cleaned[:h, :w][mask] = 0
-    return cleaned
+    b, g, r = cv2.split(cv2.absdiff(frame[:h, :w], bg[:h, :w]))
+    keep    = np.full(frame.shape[:2], 255, np.uint8)   # outside the template, keep all
+    keep[:h, :w] = cv2.threshold(cv2.max(cv2.max(b, g), r),
+                                 BG_DIFF_THRESHOLD, 255, cv2.THRESH_BINARY)[1]
+    return cv2.bitwise_and(frame, frame, mask=keep)
 
 
 def load_bg_template(path: Path) -> np.ndarray | None:
@@ -317,7 +324,7 @@ def _progress_bar(
 # ---------------------------------------------------------------------------
 
 def default_workers() -> int:
-    """Half the cores, capped at 8.
+    """Half the cores, capped at 8, when the processor does the decoding.
 
     Each worker runs its own decoder, so this is bounded by memory bandwidth
     and disk long before it is bounded by cores; past a handful of workers the
@@ -327,7 +334,7 @@ def default_workers() -> int:
 
 
 def _scan_range(
-    cap,
+    frames: Iterable[Frame],
     *,
     regions: dict[str, dict],
     bg_bgrs: dict[str, np.ndarray],
@@ -335,13 +342,12 @@ def _scan_range(
     frames_dirs: dict[str, Path],
     threshold: float,
     fps: float,
-    frame_number: int,
     emit_from: int,
     end_frame: int,
     counts: dict[str, int] | None = None,
     on_frame=None,
 ) -> dict[str, list[dict]]:
-    """Scan `cap` from `frame_number` to `end_frame`, saving one crop per change.
+    """Scan `frames` up to `end_frame`, saving one crop per change.
 
     Frames below ``emit_from`` are scanned but not written: that is the warmup a
     parallel chunk needs to rebuild the previous-frame state before its own
@@ -352,19 +358,21 @@ def _scan_range(
     prev_bw    = dict.fromkeys(regions)
     prev_small = dict.fromkeys(regions)
 
-    while frame_number < end_frame:
-        ret, frame = cap.read()
-        if not ret:
+    for frame in frames:
+        frame_number = frame.number
+        if frame_number >= end_frame:
             break
+        luma = frame.luma()
 
         for name, region in regions.items():
-            r        = region
-            crop_bgr = frame[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
+            r   = region
+            box = np.s_[r["y"] : r["y"] + r["h"], r["x"] : r["x"] + r["w"]]
 
-            # Cheap pre-filter: downscaled raw-gray diff to skip process_frame on static frames.
+            # Cheap pre-filter: downscaled brightness diff to skip process_frame on static frames.
+            # Whole blocks only: OpenCV averages those many times faster than uneven ones.
+            sh, sw = r["h"] // CHEAP_SCALE, r["w"] // CHEAP_SCALE
             gray_small = cv2.resize(
-                cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY),
-                (crop_bgr.shape[1] // CHEAP_SCALE, crop_bgr.shape[0] // CHEAP_SCALE),
+                luma[box][: sh * CHEAP_SCALE, : sw * CHEAP_SCALE], (sw, sh),
                 interpolation=cv2.INTER_AREA,
             )
             if prev_small[name] is not None:
@@ -374,7 +382,7 @@ def _scan_range(
                     continue
             prev_small[name] = gray_small
 
-            bw = process_frame(crop_bgr, bg_bgrs[name])
+            bw = process_frame(frame.bgr()[box], bg_bgrs[name])
 
             changed = prev_bw[name] is None or frames_differ(
                 prev_bw[name], bw, line_maps[name], threshold
@@ -392,9 +400,8 @@ def _scan_range(
 
             prev_bw[name] = bw
 
-        frame_number += 1
         if on_frame is not None:
-            on_frame(frame_number)
+            on_frame(frame_number + 1)
 
     return manifests
 
@@ -415,30 +422,21 @@ def _chunk_init(progress) -> None:
 
 def _scan_chunk(spec: dict) -> dict[str, list[dict]]:
     """Scan one contiguous frame range in a worker process."""
-    cap = cv2.VideoCapture(spec["video_path"])
-    if not cap.isOpened():
-        raise RuntimeError(f"worker could not open {spec['video_path']}")
-    scan_from = spec["scan_from"]
-    if scan_from > 0:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, scan_from)
-
     idx = spec["index"]
 
     def _tick(frame_number: int) -> None:
         if _PROGRESS is not None and frame_number % PROGRESS_INTERVAL == 0:
             _PROGRESS[idx] = frame_number - spec["emit_from"]
 
-    try:
-        manifests = _scan_range(
-            cap,
-            regions=spec["regions"], bg_bgrs=spec["bg_bgrs"],
-            line_maps=spec["line_maps"], frames_dirs=spec["frames_dirs"],
-            threshold=spec["threshold"], fps=spec["fps"],
-            frame_number=scan_from, emit_from=spec["emit_from"],
-            end_frame=spec["end_frame"], on_frame=_tick,
-        )
-    finally:
-        cap.release()
+    # One thread each: the processes are the parallelism. FFmpeg's default is a
+    # thread per core in every worker.
+    manifests = _scan_range(
+        read_frames(spec["video_path"], spec["scan_from"], gpu=spec["gpu"], threads=1),
+        regions=spec["regions"], bg_bgrs=spec["bg_bgrs"],
+        line_maps=spec["line_maps"], frames_dirs=spec["frames_dirs"],
+        threshold=spec["threshold"], fps=spec["fps"],
+        emit_from=spec["emit_from"], end_frame=spec["end_frame"], on_frame=_tick,
+    )
     if _PROGRESS is not None:
         _PROGRESS[idx] = spec["end_frame"] - spec["emit_from"]
     return manifests
@@ -455,6 +453,7 @@ def _scan_parallel(
     start_frame: int,
     end_frame: int,
     workers: int,
+    gpu: bool,
 ) -> dict[str, list[dict]]:
     """Split the range across processes and merge their manifests in frame order."""
     total  = end_frame - start_frame
@@ -470,15 +469,19 @@ def _scan_parallel(
             "emit_from": emit_from, "end_frame": bounds[i + 1],
             "regions": regions, "bg_bgrs": bg_bgrs, "line_maps": line_maps,
             "frames_dirs": frames_dirs, "threshold": threshold, "fps": fps,
+            "gpu": gpu,
         })
 
     print(f"Scanning with {workers} workers "
           f"({total // workers} frames each, {WARMUP_FRAMES} warmup)")
 
-    progress = Array("l", workers)
+    # Spawned, not forked: a forked process cannot use the graphics card once
+    # its parent has.
+    ctx      = get_context("spawn")
+    progress = ctx.Array("l", workers)
     merged: dict[str, list[dict]] = {name: [] for name in regions}
     t0 = time.time()
-    with ProcessPoolExecutor(max_workers=workers, initializer=_chunk_init,
+    with ProcessPoolExecutor(max_workers=workers, mp_context=ctx, initializer=_chunk_init,
                              initargs=(progress,)) as pool:
         futures = [pool.submit(_scan_chunk, spec) for spec in specs]
         pending = set(futures)
@@ -514,14 +517,17 @@ def harvest_video(
     start: float = 0.0,
     end: float | None = None,
     threshold: float = DIFF_THRESHOLD,
-    workers: int = 1,
+    workers: int | None = 1,
+    gpu: bool | None = False,
 ) -> dict[str, list[dict]]:
     """Scan video for log changes in all regions, saving one crop per change.
 
     ``workers`` > 1 splits the frame range into that many contiguous chunks and
     scans them in separate processes. Each chunk decodes its own range, so the
     work divides cleanly; see WARMUP_FRAMES for how chunk boundaries are kept
-    from inventing changes.
+    from inventing changes. None picks a number to suit the decoder.
+
+    ``gpu`` decodes on the graphics card; None uses it if it can.
 
     Returns {region_name: manifest} where each manifest entry is:
         {"frame_number": int, "timestamp": str, "crop_path": str}
@@ -542,9 +548,13 @@ def harvest_video(
     for fd in frames_dirs.values():
         fd.mkdir(parents=True, exist_ok=True)
 
-    cap_tmp      = cv2.VideoCapture(video_path)
-    total_frames = int(cap_tmp.get(cv2.CAP_PROP_FRAME_COUNT))
-    cap_tmp.release()
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        print(f"Error: cannot open video '{video_path}'")
+        sys.exit(1)
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    fps          = cap.get(cv2.CAP_PROP_FPS)
+    cap.release()
 
     # All regions share the same y/h alignment — derive line positions once.
     ref_name   = "local_chat" if "local_chat" in regions else next(iter(regions))
@@ -574,16 +584,14 @@ def harvest_video(
         with open(linemap_path, "w") as f:
             json.dump(lm.to_dict(), f)
 
-    cap = cv2.VideoCapture(video_path)
-    if not cap.isOpened():
-        print(f"Error: cannot open video '{video_path}'")
-        sys.exit(1)
-
-    fps         = cap.get(cv2.CAP_PROP_FPS)
     start_frame = int(start * fps)
-    end_frame   = int(end * fps) if end is not None else total_frames
-    if start_frame > 0:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
+    end_frame   = min(int(end * fps), total_frames) if end is not None else total_frames
+
+    if gpu is None:
+        gpu = gpu_can_decode(video_path)
+    if workers is None:
+        workers = GPU_WORKERS if gpu else default_workers()
+    print(f"Decoding on the {'graphics card' if gpu else 'processor'}")
 
     print(f"Scanning frames {start_frame}–{end_frame} "
           f"({start:.0f}s–{end_frame / fps:.0f}s)  "
@@ -593,9 +601,8 @@ def harvest_video(
     if workers > 1:
         manifests = _scan_parallel(
             video_path, regions, bg_bgrs, line_maps, frames_dirs,
-            threshold, fps, start_frame, end_frame, workers,
+            threshold, fps, start_frame, end_frame, workers, gpu,
         )
-        cap.release()
     else:
         counts = dict.fromkeys(regions, 0)
 
@@ -606,12 +613,12 @@ def harvest_video(
                       end="", flush=True)
 
         manifests = _scan_range(
-            cap, regions=regions, bg_bgrs=bg_bgrs, line_maps=line_maps,
+            read_frames(video_path, start_frame, gpu=gpu),
+            regions=regions, bg_bgrs=bg_bgrs, line_maps=line_maps,
             frames_dirs=frames_dirs, threshold=threshold, fps=fps,
-            frame_number=start_frame, emit_from=start_frame, end_frame=end_frame,
+            emit_from=start_frame, end_frame=end_frame,
             counts=counts, on_frame=_report,
         )
-        cap.release()
         print()  # newline after progress bar
 
     elapsed = time.time() - t_start
@@ -642,9 +649,11 @@ def main():
     parser.add_argument("--clean",          action="store_true",
                         help="Delete previous _frames_* output before running")
     parser.add_argument("--diff-threshold", type=float, default=DIFF_THRESHOLD)
-    parser.add_argument("--workers", type=int, default=default_workers(),
-                        help="Processes to scan with (default: half the cores, "
-                             "capped at 8; 1 scans sequentially)")
+    parser.add_argument("--workers", type=int, default=None,
+                        help="Processes to scan with (default: 4 on the graphics card, "
+                             "else half the cores, capped at 8; 1 scans sequentially)")
+    parser.add_argument("--no-gpu", action="store_true",
+                        help="Decode on the processor even if the graphics card could")
     parser.add_argument("--region", default=None,
                         help="Process only this region (e.g. local_chat or server_log)")
     args = parser.parse_args()
@@ -715,6 +724,7 @@ def main():
         end=args.end,
         threshold=args.diff_threshold,
         workers=args.workers,
+        gpu=False if args.no_gpu else None,
     )
 
 
