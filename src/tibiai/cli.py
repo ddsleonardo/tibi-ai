@@ -19,6 +19,7 @@ import argparse
 import importlib
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from tibiai import __version__
 from tibiai.paths import calibration_path
@@ -108,7 +109,10 @@ def _cmd_serve(argv: Sequence[str]) -> int:
         print("The web UI needs the 'webui' extra:  uv sync --extra webui", file=sys.stderr)
         return 1
 
-    uvicorn.run("tibiai.webui.main:app", host=args.host, port=args.port, reload=args.reload)
+    # Watch the package only. By default uvicorn polls everything under the current
+    # directory, and output/ alone is hundreds of thousands of files.
+    uvicorn.run("tibiai.webui.main:app", host=args.host, port=args.port, reload=args.reload,
+                reload_dirs=[str(Path(__file__).parent)] if args.reload else None)
     return 0
 
 
