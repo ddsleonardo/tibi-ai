@@ -47,7 +47,9 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from itertools import pairwise
 from pathlib import Path
+from typing import NamedTuple
 
 import cv2
 import numpy as np
@@ -399,12 +401,21 @@ def find_line_end(line_strip: np.ndarray) -> int:
 # Core OCR
 # ===========================================================================
 
-def ocr_line(
+class Token(NamedTuple):
+    """One matched glyph. x_end is exclusive and padding is not counted."""
+
+    x_start: int
+    x_end:   int
+    text:    str
+    is_word: bool   # matched by a word/phrase glyph, not a character glyph
+
+
+def ocr_line_tokens(
     bw_line: np.ndarray,
     glyphs: list[tuple[str, np.ndarray]],
     word_glyphs: list[tuple[str, np.ndarray, int, int]] | None = None,
-) -> tuple[str, int]:
-    """OCR a single 11-pixel-tall line strip.
+) -> list[Token]:
+    """Match glyphs over a single 11-pixel-tall line strip.
 
     Parameters
     ----------
@@ -415,9 +426,7 @@ def ocr_line(
 
     Returns
     -------
-    (text, first_x) where text is the decoded string and first_x is the
-    x-coordinate (in the original line_strip) of the first matched token.
-    Returns ("", -1) if nothing was matched.
+    The matched tokens, left to right. Empty if nothing was matched.
 
     Algorithm overview
     ------------------
@@ -438,14 +447,10 @@ def ocr_line(
         descending, then greedily pick non-overlapping candidates — highest-
         confidence matches first. A slightly wrong letter beats a space, so the
         threshold is intentionally permissive relative to word glyphs.
-
-    Step 4 — Space insertion
-        Merge word and character tokens, sort by x. Insert a ' ' token wherever
-        the gap between two adjacent tokens is ≥ MIN_SPACE_GAP (4 px).
     """
     line_h, line_w = bw_line.shape
     if line_h < GLYPH_HEIGHT:
-        return "", -1
+        return []
 
     # ------------------------------------------------------------------
     # Step 1: Trim the line to its content extent.
@@ -578,31 +583,34 @@ def ocr_line(
             continue
         char_selected.append((xs, xe, char))
         accepted.append((xs, xe))
-    char_selected.sort(key=lambda t: t[0])  # restore left-to-right order for text assembly
 
-    # ------------------------------------------------------------------
-    # Step 4: Merge, insert spaces, build final string.
-    # ------------------------------------------------------------------
-    all_tokens = sorted(word_selected + char_selected, key=lambda t: t[0])
+    return sorted([Token(*t, is_word=True) for t in word_selected]
+                  + [Token(*t, is_word=False) for t in char_selected])
 
-    if not all_tokens:
+
+def ocr_line(
+    bw_line: np.ndarray,
+    glyphs: list[tuple[str, np.ndarray]],
+    word_glyphs: list[tuple[str, np.ndarray, int, int]] | None = None,
+) -> tuple[str, int]:
+    """OCR a single line strip; see ocr_line_tokens() for the matching.
+
+    Returns (text, first_x), where first_x is the x-coordinate of the first
+    matched token, or ("", -1) if nothing was matched.
+    """
+    return join_tokens(ocr_line_tokens(bw_line, glyphs, word_glyphs))
+
+
+def join_tokens(tokens: list[Token]) -> tuple[str, int]:
+    """Build ocr_line()'s result, with a space at every gap >= MIN_SPACE_GAP."""
+    if not tokens:
         return "", -1
-
-    parts: list[str] = []
-    for i, (xs, _xe, text) in enumerate(all_tokens):
-        if i > 0:
-            prev_xe = all_tokens[i - 1][1]
-            # A gap of MIN_SPACE_GAP or more between the end of the previous
-            # token and the start of this one means there's a word space.
-            if xs - prev_xe >= MIN_SPACE_GAP:
-                parts.append(" ")
-        parts.append(text)
-
-    first_x = all_tokens[0][0]
-    result = "".join(parts)
+    result = tokens[0].text
+    for prev, tok in pairwise(tokens):
+        result += (" " if tok.x_start - prev.x_end >= MIN_SPACE_GAP else "") + tok.text
     for wrong, right in _MERGED_WORD_FIXES.items():
         result = result.replace(wrong, right)
-    return result, first_x
+    return result, tokens[0].x_start
 
 
 def _ocr_line_raw_tokens(

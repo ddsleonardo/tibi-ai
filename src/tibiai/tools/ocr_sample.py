@@ -48,6 +48,24 @@ def _video_timestamp(frame_no: int, fps: float) -> str:
     return f"{m:02d}:{s:05.2f}"
 
 
+def _segments(tokens: list[ocr_mod.Token]) -> list[dict]:
+    """Say where each piece of a line was read and by which kind of glyph.
+
+    Neighbouring characters are joined into one segment up to the next space.
+    """
+    segments: list[dict] = []
+    for tok in tokens:
+        last = segments[-1] if segments else None
+        if (last and not tok.is_word and last["glyph"] == "char"
+                and tok.x_start - last["x_end"] < ocr_mod.MIN_SPACE_GAP):
+            last["x_end"] = tok.x_end
+            last["text"] += tok.text
+        else:
+            segments.append({"x_start": tok.x_start, "x_end": tok.x_end, "text": tok.text,
+                             "glyph": "word" if tok.is_word else "char"})
+    return segments
+
+
 def sample(video_path: Path, n_frames: int, region_name: str) -> None:
     stem = video_path.stem
     out_dir = output_dir_for(stem) / "_ocr_sample"
@@ -124,7 +142,8 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
         for line_y in linemap.line_ys:
             line_strip = bw[line_y : line_y + ocr_mod.GLYPH_HEIGHT, :]
             all_line_strips.append(line_strip)
-            text, _first_x = ocr_mod.ocr_line(line_strip, glyphs, word_glyphs)
+            tokens = ocr_mod.ocr_line_tokens(line_strip, glyphs, word_glyphs)
+            text, _first_x = ocr_mod.join_tokens(tokens)
             if not text.strip():
                 continue
             is_cont = ocr_mod.is_continuation_line(line_strip)
@@ -133,6 +152,8 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
                 "text": text,
                 "has_timestamp": has_ts,
                 "is_continuation": is_cont,
+                "y":               int(line_y),
+                "segments":        _segments(tokens),
             })
 
         warnings: list[str] = []

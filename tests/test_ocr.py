@@ -31,6 +31,20 @@ def test_round_trip_without_word_glyphs(render_line, char_glyphs):
     assert text.strip() == line
 
 
+def test_tokens_say_which_glyphs_read_them(render_line, char_glyphs, word_glyphs):
+    """The sample view colours each piece by this, under the pixels it came from."""
+    from tibiai.tools.ocr_sample import _segments
+
+    strip = render_line("01:02:33 A demon loses 428 hitpoints")
+    segments = _segments(ocr.ocr_line_tokens(strip, char_glyphs, word_glyphs))
+    kind = {s["text"]: s["glyph"] for s in segments}
+    assert kind["01:02:33"] == kind["428"] == "char"
+    assert kind["demon"] == kind["loses"] == "word"
+    for before, after in zip(segments, segments[1:], strict=False):
+        assert before["x_end"] <= after["x_start"]
+    assert {s["glyph"] for s in _segments(ocr.ocr_line_tokens(strip, char_glyphs))} == {"char"}
+
+
 def test_glyphs_are_eleven_px_tall():
     """The whole engine assumes a fixed 11px glyph height."""
     for char, img in ocr.load_glyphs():

@@ -145,7 +145,8 @@ uv run tibiai fetch-spells                    # refresh data/spells.json
 
 **`ocr-sample`** is the fastest way to tell whether a calibration is good
 before committing to a full run. It also does the `learn-glyphs` scan and keeps
-the words it finds for review in the web UI.
+the words it finds for review in the web UI, where **Results** shows each line
+above the text read from it, coloured by the kind of glyph that matched.
 
 **`learn-glyphs`** samples frames, finds runs of characters that matched
 near-perfectly, and offers them as whole-phrase templates. Confirmed ones land
