@@ -22,13 +22,14 @@ import argparse
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 from tibiai.paths import output_dir as output_dir_for
-from tibiai.pipeline.frame_harvesting import LineMap
+from tibiai.pipeline.frame_harvesting import PROGRESS_INTERVAL, LineMap, progress_bar
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -184,6 +185,12 @@ def process_manifests(
 
     all_manifests: dict[str, list[dict]] = {}
 
+    # One progress bar over all the regions.
+    frame_manifests = [output_dir / f"_frames_{n}" / "_manifest.json" for n in regions]
+    total = sum(len(json.loads(p.read_text())) for p in frame_manifests if p.exists())
+    n_read = 0
+    t_start = time.time()
+
     for name in regions:
         frames_dir = output_dir / f"_frames_{name}"
 
@@ -218,6 +225,10 @@ def process_manifests(
         prev_bw: np.ndarray | None = None
 
         for entry in frames_manifest:
+            n_read += 1
+            if n_read % PROGRESS_INTERVAL == 0 or n_read == total:
+                print(progress_bar(n_read, 0, total, time.time() - t_start, {}),
+                      end="", flush=True)
             frame_num, timestamp, crop_path = (
                 entry["frame_number"],
                 entry["timestamp"],
@@ -246,6 +257,7 @@ def process_manifests(
             )
 
             prev_bw = curr_bw
+        print()  # newline after progress bar
 
         # Save manifest
         with open(manifest_paths[name], "w") as f:

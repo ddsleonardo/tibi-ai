@@ -298,7 +298,7 @@ def frames_differ(
 # Progress bar
 # ---------------------------------------------------------------------------
 
-def _progress_bar(
+def progress_bar(
     frame_number: int,
     start_frame: int,
     end_frame: int,
@@ -493,8 +493,8 @@ def _scan_parallel(
                 for name, entries in fut.result().items():
                     merged[name].extend(entries)
             counts = {n: len(merged[n]) for n in regions}
-            print(_progress_bar(min(scanned, end_frame), start_frame, end_frame,
-                                time.time() - t0, counts),
+            print(progress_bar(min(scanned, end_frame), start_frame, end_frame,
+                               time.time() - t0, counts),
                   end="", flush=True)
     print()
 
@@ -608,8 +608,8 @@ def harvest_video(
 
         def _report(frame_number: int) -> None:
             if frame_number % PROGRESS_INTERVAL == 0 or frame_number == end_frame:
-                print(_progress_bar(frame_number, start_frame, end_frame,
-                                    time.time() - t_start, counts),
+                print(progress_bar(frame_number, start_frame, end_frame,
+                                   time.time() - t_start, counts),
                       end="", flush=True)
 
         manifests = _scan_range(

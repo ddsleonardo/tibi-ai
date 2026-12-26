@@ -88,10 +88,10 @@ def test_level_can_be_cleared_without_touching_the_rest(client):
 
 
 def test_progress_is_read_off_the_harvest_bar():
-    from tibiai.pipeline.frame_harvesting import _progress_bar
+    from tibiai.pipeline.frame_harvesting import progress_bar
     from tibiai.webui.tasks import parse_progress
 
-    line = _progress_bar(450, 0, 1000, 45.0, {"server_log": 12})
+    line = progress_bar(450, 0, 1000, 45.0, {"server_log": 12})
     assert parse_progress(line) == {"percent": 45, "eta_s": 55}
     # The pipe can hand over half a line.
     assert parse_progress(line[:-1]) is None
