@@ -26,8 +26,8 @@ subtraction. It also records every titled window in the sidebars (Skills, Hunt
 Analyser, each open backpack ...).
 
 This normally happens by itself: `tibiai run` calibrates a video that has no
-calibration, and so does the web UI shortly after a recording lands in
-`videos/`. Run it by hand to check or adjust the regions in the browser.
+calibration, and so does the web UI for recordings under 7 days old
+(see [Web UI](#web-ui)). Run it by hand to check or adjust the regions in the browser.
 
 ```bash
 uv run tibiai calibrate videos/hunt.mp4
@@ -173,6 +173,11 @@ are only needed after a game update. `scripts/fetch_items.py`,
 It lists every video with per-step status, runs any stage with live logs, and
 charts the results — damage spread per spell, crit rates, charm trigger rates,
 creature healing and mana drain.
+
+While it is up, the backend calibrates and harvests recordings under 7 days old
+by itself, one at a time and newest first. The age comes from the date in the
+filename, or the file's modification time without one. Progress shows live in
+the bar at the bottom of every page. Older videos wait for you to run them.
 
 To run the halves separately:
 

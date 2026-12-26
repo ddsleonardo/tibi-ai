@@ -23,6 +23,8 @@ preserved in videos.json so re-adding the file restores its tags.
 from __future__ import annotations
 
 import json
+import re
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -64,6 +66,17 @@ def discover_videos() -> list[str]:
         p.name for p in VIDEOS_DIR.iterdir()
         if p.is_file() and p.suffix.lower() in VIDEO_EXTS
     )
+
+
+def recorded_at(name: str) -> datetime:
+    """When a recording was made: the date in its filename, else its mtime."""
+    m = re.search(r"(\d{4}-\d\d-\d\d)(?:_(\d\d-\d\d-\d\d))?", name)
+    if m:
+        try:
+            return datetime.strptime(f"{m[1]}_{m[2] or '00-00-00'}", "%Y-%m-%d_%H-%M-%S")
+        except ValueError:   # digits that are not a date
+            pass
+    return datetime.fromtimestamp((VIDEOS_DIR / name).stat().st_mtime)
 
 
 def list_videos() -> list[dict]:

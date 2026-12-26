@@ -51,8 +51,9 @@ rather than setting it up.
 | 6 | `tibiai loot` | `pipeline/loot_summary.py` | `loot.csv` + DB ingest |
 
 `tibiai run <video>` chains stages 2–6, calibrating first (`--auto`) if the
-video has no calibration; the web UI does the same for new files in `videos/`. `tibiai proficiency` is optional and
-standalone: it scans the first ~60s for the Weapon Proficiency window and reads
+video has no calibration. The web UI calibrates and harvests recordings under
+7 days old by itself (`webui/auto_process.py`).
+`tibiai proficiency` is optional and standalone: it scans the first ~60s for the Weapon Proficiency window and reads
 the weapon + perks straight off raw frames.
 
 ## Layout

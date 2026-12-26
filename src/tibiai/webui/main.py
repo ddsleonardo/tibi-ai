@@ -31,7 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from tibiai import paths
-from tibiai.webui import auto_calibrate, media, pipeline_state, report, tasks, videos_meta
+from tibiai.webui import auto_process, media, pipeline_state, report, tasks, videos_meta
 
 # Every path this module touches, named once. `paths` is the single source of
 # truth; these are local aliases so the handlers below stay readable.
@@ -56,8 +56,8 @@ paths.ensure_data_roots()
 
 @contextlib.asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Calibrate new recordings for as long as the backend is up."""
-    watcher = asyncio.create_task(auto_calibrate.watch())
+    """Process recent recordings for as long as the backend is up."""
+    watcher = asyncio.create_task(auto_process.watch())
     yield
     watcher.cancel()
     with contextlib.suppress(asyncio.CancelledError):

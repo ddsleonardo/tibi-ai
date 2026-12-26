@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import re
 import shlex
 import signal
 import sys
@@ -55,6 +56,15 @@ _STEP_EXTRA_ARGS: dict[str, list[str]] = {
 
 LOG_BUFFER_LINES = 5000
 
+# A progress bar line. The ETA comes last, so a half-read line never matches.
+_PROGRESS_RE = re.compile(r"\]\s+(\d+)%.*ETA (\d+):(\d\d)")
+
+
+def parse_progress(line: str) -> dict | None:
+    """Read percent and seconds left off a progress bar, or None if it is not one."""
+    m = _PROGRESS_RE.search(line)
+    return {"percent": int(m[1]), "eta_s": int(m[2]) * 60 + int(m[3])} if m else None
+
 
 @dataclass
 class Task:
@@ -69,6 +79,7 @@ class Task:
     process:    asyncio.subprocess.Process | None = None
     line_event: asyncio.Event = field(default_factory=asyncio.Event)
     cancelled:  bool = False
+    progress:   dict | None = None   # latest parse_progress() result
 
     @property
     def status(self) -> str:
@@ -92,6 +103,7 @@ class Task:
             "started_at": self.started_at,
             "ended_at":   self.ended_at,
             "returncode": self.returncode,
+            "progress":   self.progress,
             "log":        lines,
         }
 
@@ -226,6 +238,7 @@ async def _pump_output(task: Task) -> None:
                     task.log_lines.append(cur)
                 changed = True
             if changed:
+                task.progress = parse_progress(task.log_lines[-1]) or task.progress
                 task.line_event.set()
                 task.line_event.clear()
     finally:

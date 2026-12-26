@@ -85,3 +85,14 @@ def test_level_can_be_cleared_without_touching_the_rest(client):
     client.put("/api/videos/hunt.mp4/tags", json={"level": 457, "party": "duo"})
     r = client.put("/api/videos/hunt.mp4/tags", json={"level": None}).json()
     assert (r["level"], r["party"]) == (None, "duo")
+
+
+def test_progress_is_read_off_the_harvest_bar():
+    from tibiai.pipeline.frame_harvesting import _progress_bar
+    from tibiai.webui.tasks import parse_progress
+
+    line = _progress_bar(450, 0, 1000, 45.0, {"server_log": 12})
+    assert parse_progress(line) == {"percent": 45, "eta_s": 55}
+    # The pipe can hand over half a line.
+    assert parse_progress(line[:-1]) is None
+    assert parse_progress("Decoding on the graphics card") is None
