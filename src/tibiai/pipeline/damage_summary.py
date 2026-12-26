@@ -274,15 +274,22 @@ def build_mana_drain_table(entries: list[dict],
 # ---------------------------------------------------------------------------
 
 def build_damage_taken_table(entries: list[dict],
-                             exclude: list[str] | set[str] | None = None) -> pd.DataFrame:
+                             exclude: list[str] | set[str] | None = None,
+                             server_log: list[dict] | None = None) -> pd.DataFrame:
     """One row per hit on a player ("You lose 211 hitpoints due to an attack by a N").
 
     ``player`` is ``you`` for our own, as in the damage table, and ``creature``
     is None where the log names no attacker. Creatures hurting each other read
     the same but for the article ("A gorger inferniarch loses …"), and are left
     out, as are the creatures (summons) in ``exclude``.
+
+    ``log_pos`` is the message's place in ``server_log``, so hits that follow
+    each other can be told from hits with something in between: ``entries``
+    lacks the loot and unread messages, and the ``line`` they share counts a
+    wrapped message as two.
     """
     skip = {c.lower() for c in (exclude or ())}
+    position = {(e["frame"], e["line"]): i for i, e in enumerate(server_log or ())}
     rows = []
     for e in entries:
         if e.get("type") not in DAMAGE_TAKEN_TYPES:
@@ -297,9 +304,13 @@ def build_damage_taken_table(entries: list[dict],
             "player":    player,
             "creature":  creature,
             "amount":    e["amount"],
+            # The chat pane can show the server log too, with its own line numbers.
+            "log_pos":   None if e.get("log_source") == "local_chat"
+                         else position.get((e["frame"], e.get("line"))),
         })
     return pd.DataFrame(rows, columns=["frame", "timestamp", "game_time",
-                                       "player", "creature", "amount"])
+                                       "player", "creature", "amount", "log_pos"]
+                        ).astype({"log_pos": "Int64"})
 
 
 # ---------------------------------------------------------------------------
@@ -822,7 +833,9 @@ def main():
     n = db.ingest_mana_drain(video_name, drains)
     print(f"Ingested {n} mana-drain rows")
 
-    taken = build_damage_taken_table(entries, exclude=summons)
+    server_path = output_dir / "server_log.json"
+    server_log = json.loads(server_path.read_text()) if server_path.exists() else None
+    taken = build_damage_taken_table(entries, exclude=summons, server_log=server_log)
     taken.to_csv(output_dir / "damage_taken.csv", index=False)
     n = db.ingest_damage_taken(video_name, taken)
     print(f"Ingested {n} damage-taken rows")

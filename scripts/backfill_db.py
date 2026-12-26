@@ -65,7 +65,8 @@ def main() -> None:
             drains = build_mana_drain_table(entries, exclude=summons)
             n = db.ingest_mana_drain(stem, drains)
             print(f"  drains: {n} rows")
-            taken = build_damage_taken_table(entries, exclude=summons)
+            taken = build_damage_taken_table(entries, exclude=summons,
+                                             server_log=_read_json(video_dir / "server_log.json"))
             n = db.ingest_damage_taken(stem, taken)
             print(f"  taken:  {n} rows")
         videos += 1

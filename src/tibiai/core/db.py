@@ -47,7 +47,7 @@ _MANA_DRAIN_COLS = ["frame", "timestamp", "game_time", "player", "creature",
 # Damage a creature did to a player. ``creature`` is null where the log names no
 # attacker ("You lose 5 hitpoints"), which is mostly poison and burning.
 _DAMAGE_TAKEN_COLS = ["frame", "timestamp", "game_time", "player", "creature",
-                      "amount"]
+                      "amount", "log_pos"]
 _BOOL_COLS = {"critical", "kill", "is_bounty", "is_prey", "is_exposed", "is_echo",
               "skip"}
 
@@ -132,7 +132,8 @@ CREATE TABLE IF NOT EXISTS damage_taken (
     game_time TEXT,
     player    TEXT,
     creature  TEXT,
-    amount    INTEGER
+    amount    INTEGER,
+    log_pos   INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS ix_damage_video_frame    ON damage(video_id, frame);
@@ -157,6 +158,7 @@ CREATE INDEX IF NOT EXISTS ix_damage_taken_video_player ON damage_taken(video_id
 _ADDED_COLUMNS = [
     ("damage", "is_echo", "INTEGER"),
     ("damage", "skip", "INTEGER"),
+    ("damage_taken", "log_pos", "INTEGER"),
 ]
 
 
@@ -343,7 +345,7 @@ def load_mana_drain(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:
 
 def load_damage_taken(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:
     return pd.read_sql_query(
-        "SELECT * FROM damage_taken WHERE video_id = ? ORDER BY frame",
+        "SELECT * FROM damage_taken WHERE video_id = ? ORDER BY frame, id",
         conn, params=[video_id],
     )
 

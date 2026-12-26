@@ -230,7 +230,7 @@ output/
     rejected_log.json     lines no template matched
     entity_map.json       cached player/creature classifications
     damage.csv            one row per hit
-    damage_taken.csv      one row per hit on a player
+    damage_taken.csv      one row per hit on a player, with its place in the server log
     healing.csv           creature self-heals
     mana_drain.csv        mana taken off players
     loot.csv              one row per dropped item
