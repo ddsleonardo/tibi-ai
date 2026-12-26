@@ -5,8 +5,9 @@
 
   const KINDS: { key: SkipKind; label: string; about: string }[] = [
     { key: 'lost',     label: 'Lines may be missing', about: 'The chat turned over completely between two frames, or the tab was switched.' },
-    { key: 'repeated', label: 'Lines read twice',     about: 'Most lines were already there, so this was not a real skip. Something covered part of the window.' },
-    { key: 'cleared',  label: 'Cleared or covered',   about: 'The window was not full before or after.' },
+    { key: 'repeated', label: 'Lines read twice',     about: 'Not a real skip: a game window opened or closed over part of the chat, and every line was kept again. Re-run “Crop new lines” to fix it.' },
+    { key: 'covered',  label: 'Partly covered',       about: 'Not a skip: a game window opened or closed over part of the chat. Only the new lines were kept.' },
+    { key: 'cleared',  label: 'Cleared',   about: 'The window was not full before or after.' },
     { key: 'unknown',  label: 'No image',             about: 'The frame is no longer on disk.' },
   ]
   const NAMES: Record<string, string> = { server_log: 'Server Log', local_chat: 'Local Chat' }
@@ -18,15 +19,18 @@
   let whole = false
 
   const count = (r: SkipRegion, k: SkipKind) => r.skips.filter((s) => s.kind === k).length
+  const isSkip = (s: FrameSkip) => s.kind !== 'covered' && s.kind !== 'repeated'
+  const skips = (r: SkipRegion) => r.skips.filter(isSkip).length
 
   $: current = regions.find((r) => r.region === region)
   $: if (current && kind && !count(current, kind)) kind = ''
   $: shown = current?.skips.filter((s) => !kind || s.kind === kind) ?? []
   $: about = KINDS.find((k) => k.key === kind)?.about
 
-  /** The rows of the frame to show: its last lines before the skip, its first after. */
-  function rows(r: SkipRegion, f: SkipFrame, side: 'before' | 'after', whole: boolean): [number, number] {
-    const lines = whole ? f.lines : side === 'before' ? f.lines.slice(-EXCERPT) : f.lines.slice(0, EXCERPT)
+  /** The rows of the frame to show. A real skip reads on across the cut: last lines
+   *  before, first after. Otherwise both ends are shown, where the match is. */
+  function rows(r: SkipRegion, f: SkipFrame, fromEnd: boolean, whole: boolean): [number, number] {
+    const lines = whole ? f.lines : fromEnd ? f.lines.slice(-EXCERPT) : f.lines.slice(0, EXCERPT)
     if (!lines.length) return [0, 0]
     return [Math.max(0, r.line_ys[lines[0]] - 1), Math.min(r.height, r.line_ys[lines[lines.length - 1]] + LINE - 1)]
   }
@@ -43,7 +47,7 @@
       {#each regions as r (r.region)}
         <button class:active={r.region === region} aria-pressed={r.region === region} on:click={() => (region = r.region)}>
           <strong>{NAMES[r.region] ?? r.region}</strong>
-          {r.skips.length} full skip{r.skips.length === 1 ? '' : 's'} in {r.frames.toLocaleString('en')} frames
+          {skips(r)} full skip{skips(r) === 1 ? '' : 's'} in {r.frames.toLocaleString('en')} frames
         </button>
       {/each}
     </div>
@@ -69,18 +73,18 @@
           <i class={s.kind}></i>{s.before.timestamp} → {s.after.timestamp}
           <span>
             {s.after.frame - s.before.frame} frames apart ·
-            {KINDS.find((k) => k.key === s.kind)?.label}{s.repeated.length ? ` (${s.repeated.length})` : ''}
+            {KINDS.find((k) => k.key === s.kind)?.label}{s.new === null ? '' : `: ${s.repeated.length} lines already seen, ${s.new} new`}
           </span>
         </h4>
         {#each sides(s) as { side, frame, marked } (side)}
-          {@const [top, bottom] = rows(current, frame, side, whole)}
+          {@const [top, bottom] = rows(current, frame, side === 'before' || !isSkip(s), whole)}
           {#if side === 'after'}<div class="cut {s.kind}"></div>{/if}
           {#if bottom > top}
             <svg viewBox="0 {top} {current.width} {bottom - top}" role="img"
-                 aria-label="{side === 'before' ? 'Last lines before' : 'First lines after'} the skip, frame {frame.frame}">
+                 aria-label="The chat {side}, frame {frame.frame}">
               <image href={frame.image_url} />
               {#each marked as line (line)}
-                <rect x="0" y={current.line_ys[line] - 1} width={current.width} height={LINE} />
+                <rect class={s.kind} x="0" y={current.line_ys[line] - 1} width={current.width} height={LINE} />
               {/each}
             </svg>
           {:else}
@@ -93,7 +97,7 @@
 {/if}
 
 <style>
-  .skips { display: flex; flex-direction: column; gap: 0.8rem; --lost: #e11d48; --repeated: #d97706; --cleared: #64748b; }
+  .skips { display: flex; flex-direction: column; gap: 0.8rem; --lost: #e11d48; --repeated: #d97706; --covered: #2563eb; --cleared: #64748b; }
   .stats, .kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   button { padding: 0.3rem 0.7rem; font-size: 0.82rem; color: var(--text2); background: var(--surface); border: 1px solid var(--border2); border-radius: 6px; cursor: pointer; }
   button:hover  { color: var(--text); }
@@ -104,6 +108,7 @@
   i { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.4rem; border-radius: 50%; background: var(--cleared); }
   i.lost, .cut.lost { background: var(--lost); }
   i.repeated, .cut.repeated { background: var(--repeated); }
+  i.covered, .cut.covered { background: var(--covered); }
 
   .note { margin: 0; font-size: 0.82rem; color: var(--text2); }
   h4 { margin: 0 0 0.4rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
@@ -111,6 +116,7 @@
   section { padding-top: 0.7rem; border-top: 1px solid var(--border); }
   svg { display: block; width: 100%; background: #000; }
   rect { fill: var(--repeated); opacity: 0.35; }
+  rect.covered { fill: var(--covered); opacity: 0.45; }
   .cut { height: 4px; background: var(--cleared); }
   .empty { margin: 0; padding: 0.5rem; font-size: 0.8rem; color: var(--text3); background: #000; }
 </style>

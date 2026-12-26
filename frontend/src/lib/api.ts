@@ -74,7 +74,7 @@ export interface OcrSampleLine {
   segments?: OcrSegment[]
 }
 
-export type SkipKind = 'lost' | 'repeated' | 'cleared' | 'unknown'
+export type SkipKind = 'lost' | 'repeated' | 'covered' | 'cleared' | 'unknown'
 
 export interface SkipFrame {
   frame: number
@@ -91,6 +91,8 @@ export interface FrameSkip {
   after: SkipFrame
   /** Lines of `after` that were in `before` all along. */
   repeated: number[]
+  /** How many lines below those are new; null when nothing matched. */
+  new: number | null
 }
 
 export interface SkipRegion {

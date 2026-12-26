@@ -71,7 +71,7 @@
   // Full skips (overlap_crops)
   let showSkips = false
   let skipRegions: SkipRegion[] = []
-  $: skipCount = skipRegions.reduce((n, r) => n + r.skips.length, 0)
+  $: skipCount = skipRegions.reduce((n, r) => n + r.skips.filter((s) => s.kind !== 'covered' && s.kind !== 'repeated').length, 0)
 
   async function loadSkips() {
     try { skipRegions = await api.frameSkips(name) } catch {}
