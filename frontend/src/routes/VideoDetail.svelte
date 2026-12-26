@@ -230,6 +230,7 @@
 
   function checkSentinel(step: string, task: TaskSnapshot) {
     if (task.returncode !== 2) return
+    if (step === 'postprocess' && textStage(tasks) !== step) return   // the text is being read again
     for (const line of [...task.log].reverse()) {
       if (line.startsWith('{"WEBUI_INPUT_NEEDED"')) {
         try {
@@ -292,6 +293,7 @@
     error = ''
     pendingInput = { ...pendingInput }
     delete pendingInput[step]
+    if (step === 'run_ocr') delete pendingInput.postprocess
     try {
       const { task_id } = await api.runStep(name, step, opts)
       const task = await api.task(task_id)
@@ -396,10 +398,25 @@
     return video?.status[step] ?? 'not_started'
   }
 
+  /** Which half of the Read text card ran last: reading, or the parsing that follows it. */
+  function textStage(tasks: Record<string, TaskSnapshot>): 'run_ocr' | 'postprocess' {
+    const read = tasks.run_ocr, parse = tasks.postprocess
+    return parse && (!read || parse.started_at >= read.started_at) ? 'postprocess' : 'run_ocr'
+  }
+
+  /** A card's status. Read text is done only once its messages are parsed too. */
+  function cardStatus(step: string, tasks: Record<string, TaskSnapshot>, video: VideoRecord | null): string {
+    if (step !== 'run_ocr') return stepStatus(step, tasks, video)
+    const last = stepStatus(textStage(tasks), tasks, video)
+    if (last !== 'done') return last
+    const both = ['run_ocr', 'postprocess'].every((s) => stepStatus(s, tasks, video) === 'done')
+    return both ? 'done' : 'not_started'
+  }
+
   // Reactive map so Svelte re-derives statuses whenever tasks or video changes.
   // The one step to run next gets the primary button.
   $: nextStep = requiredSteps(steps).find((s) => stepStatuses[s] !== 'done')
-  $: stepStatuses = Object.fromEntries(steps.map(s => [s, stepStatus(s, tasks, video)]))
+  $: stepStatuses = Object.fromEntries(steps.map(s => [s, cardStatus(s, tasks, video)]))
 
   function formatDuration(t: TaskSnapshot): string {
     const end = t.ended_at ?? Date.now() / 1000
@@ -408,7 +425,7 @@
   }
 
   function isRunnable(step: string): boolean {
-    return FULLY_AUTO.has(step) || step === 'postprocess' || step === 'damage_summary'
+    return FULLY_AUTO.has(step) || step === 'damage_summary'
   }
 </script>
 
@@ -447,8 +464,9 @@
     <div class="steps">
       {#each steps as step}
         {@const st = stepStatuses[step] ?? 'not_started'}
-        {@const task = tasks[step]}
-        {@const pending = pendingInput[step]}
+        {@const stage = step === 'run_ocr' ? textStage(tasks) : step}
+        {@const task = tasks[stage]}
+        {@const pending = pendingInput[stage]}
 
         <div class="step-card"
              class:has-panel={pending || (step === 'overlap_crops' && showSkips) || (step === 'ocr_sample' && (showGlyphReviewer || showOcrSample)) || (step === 'run_ocr' && showGlyphFilter) || (step === 'damage_summary' && showModifiers)}
@@ -461,13 +479,14 @@
               {stepLabel(step)}{#if STEP_INFO[step]?.optional}<span class="optional">Optional</span>{/if}
               <span class="about">{STEP_INFO[step]?.about ?? ''}</span>
             </div>
+            {#if step === 'run_ocr' && st === 'running'}<span class="step-dur">{stage === 'postprocess' ? 'Parsing messages' : 'Reading'}</span>{/if}
             {#if task?.status === 'running'}<TaskProgress {task} />{/if}
             {#if task}
               <span class="step-dur">{formatDuration(task)}</span>
             {/if}
             <div class="step-actions">
               {#if st === 'running'}
-                <button class="btn btn-cancel" on:click={() => cancel(step)}>Cancel</button>
+                <button class="btn btn-cancel" on:click={() => cancel(stage)}>Cancel</button>
               {:else if step === 'calibrate'}
                 <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={openCalibration} disabled={calOpening}>
                   {calOpening ? 'Starting…' : st === 'done' ? 'Re-calibrate' : 'Calibrate'}
@@ -492,9 +511,14 @@
                   </button>
                 {/if}
               {:else if step === 'run_ocr'}
-                <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
-                  {st === 'done' ? 'Re-run' : 'Run'}
+                {@const read = stepStatus('run_ocr', tasks, video) === 'done'}
+                <button class="btn {step === nextStep && !read ? 'btn-run' : 'btn-rerun'}" on:click={() => read ? resetAndRun(step) : runStep(step)}>
+                  {read ? 'Re-run' : 'Run'}
                 </button>
+                {#if read}
+                  <button class="btn {step === nextStep ? 'btn-run' : 'btn-view'}" on:click={() => resetAndRun('postprocess')}
+                    title="Sort the text already read again. Asks again who is a player or a creature.">Parse again</button>
+                {/if}
                 {#if glyphFilterLoaded && glyphMatches.length > 0}
                   <button class="btn btn-view" on:click={() => { showGlyphFilter = !showGlyphFilter }}>
                     {showGlyphFilter ? 'Hide filter' : 'Glyph Filter'}
@@ -650,7 +674,7 @@
                   {cname} <span class="count">({count}×)</span>
                 </label>
               {/each}
-              <button class="btn btn-run" on:click={() => submitPlayerPick(step)}>Save &amp; Run</button>
+              <button class="btn btn-run" on:click={() => submitPlayerPick(stage)}>Save &amp; Run</button>
             </div>
           {/if}
 
@@ -669,7 +693,7 @@
                   {/if}
                 </div>
               {/each}
-              <button class="btn btn-run" on:click={() => submitEntityClassify(step)}>Save &amp; Run</button>
+              <button class="btn btn-run" on:click={() => submitEntityClassify(stage)}>Save &amp; Run</button>
             </div>
           {/if}
 
@@ -722,7 +746,7 @@
               <span class="log-status">{task.status}</span>
               <span class="log-cmd">{task.cmd}</span>
             </div>
-            <pre class="log-body">{task.log.join('\n') || '(no output yet)'}</pre>
+            <pre class="log-body">{(stage === 'postprocess' ? [...(tasks.run_ocr?.log ?? []), ...task.log] : task.log).join('\n') || '(no output yet)'}</pre>
           </div>
         {/if}
       {/each}

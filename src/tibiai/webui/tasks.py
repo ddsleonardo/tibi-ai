@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
 import re
 import shlex
@@ -29,6 +30,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from tibiai.paths import REPO_ROOT, VIDEOS_DIR
+
+logger = logging.getLogger("uvicorn.error")
 
 # Maps step name → the module run as `python -m <module>`. Running modules
 # rather than file paths keeps the subprocess on the installed package, so it
@@ -51,6 +54,9 @@ _STEP_EXTRA_ARGS: dict[str, list[str]] = {
     "postprocess":       ["--non-interactive"],
     "damage_summary":    ["--non-interactive"],
 }
+
+# Steps the UI shows as one: when the first succeeds, the second starts.
+_FOLLOW_UP: dict[str, str] = {"run_ocr": "postprocess"}
 
 LOG_BUFFER_LINES = 5000
 
@@ -251,6 +257,11 @@ async def _pump_output(task: Task) -> None:
         task.line_event.set()
         # Clear from running index so re-runs are allowed.
         _running_by_key.pop((task.video, task.step), None)
+    if task.status == "done" and (follow_up := _FOLLOW_UP.get(task.step)):
+        try:
+            await start_task(task.video, follow_up)
+        except OSError as exc:   # the video was moved away meanwhile
+            logger.warning("Could not start %s of %s: %s", follow_up, task.video, exc)
 
 
 async def cancel_task(task_id: str, kill_after: float = 5.0) -> bool:

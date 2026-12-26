@@ -197,6 +197,10 @@ wait on the Pipeline tab for your review. The age comes from the date in the
 filename, or the file's modification time without one. Progress shows live in
 the bar at the bottom of every page. Older videos wait for you to run them.
 
+**Read text** reads the crops and then parses the messages by itself. **Parse
+again** repeats only the parsing, after a template change or to answer the
+player-or-creature questions again.
+
 To run the halves separately:
 
 ```bash

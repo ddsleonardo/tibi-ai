@@ -32,7 +32,7 @@ def test_health(client):
 def test_videos_are_listed_with_per_step_status(client):
     body = client.get("/api/videos").json()
     assert [v["name"] for v in body] == ["hunt.mp4"]
-    assert set(body[0]["status"]) == set(pipeline_state.STEP_ORDER)
+    assert set(body[0]["status"]) == {*pipeline_state.STEP_ORDER, "postprocess"}
     assert body[0]["status"]["calibrate"] == "not_started"
 
 
@@ -125,3 +125,33 @@ def test_only_words_still_to_review_are_offered(client, tmp_path, monkeypatch):
     assert offered() == ["brand new"]
     learn_word_glyphs._save_candidates_non_interactive({}, video)
     assert offered() == []
+
+
+@pytest.mark.parametrize(("exit_code", "expected"), [(0, ["run_ocr", "postprocess"]), (1, ["run_ocr"])])
+def test_parsing_follows_a_successful_read(tmp_path, monkeypatch, exit_code, expected):
+    import asyncio
+
+    from tibiai.webui import tasks
+    (tmp_path / "hunt.mp4").touch()
+    (tmp_path / "fake_step.py").write_text(f"raise SystemExit({exit_code})")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setattr(tasks, "VIDEOS_DIR", tmp_path)
+    monkeypatch.setattr(tasks, "_STEP_MODULE", dict.fromkeys(tasks._STEP_MODULE, "fake_step"))
+    monkeypatch.setattr(tasks, "_tasks", {})
+    monkeypatch.setattr(tasks, "_running_by_key", {})
+
+    async def go():
+        await tasks.start_task("hunt.mp4", "run_ocr")
+        while tasks._running_by_key:
+            await asyncio.sleep(0.02)
+    asyncio.run(go())
+    assert [t.step for t in tasks._tasks.values()] == expected
+
+
+def test_reading_again_drops_the_parsed_logs_but_keeps_the_answers(client, tmp_path):
+    out = tmp_path / "output" / "hunt"
+    out.mkdir()
+    for f in ("server_log.json", "local_chat.json", "battle_log.json", "entity_map.json"):
+        (out / f).write_text("{}")
+    client.post("/api/videos/hunt.mp4/reset/run_ocr")
+    assert [p.name for p in out.iterdir()] == ["entity_map.json"]
