@@ -44,6 +44,7 @@ import numpy as np
 
 from tibiai.core import ocr as ocr_mod
 from tibiai.paths import output_dir as output_dir_for
+from tibiai.pipeline.frame_harvesting import progress_bar
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -209,6 +210,7 @@ def run_ocr(
 
     n_workers = workers or cpu_count()
 
+    manifests: dict[str, list[dict]] = {}
     for region in regions:
         crops_dir     = output_dir / f"_crops_{region}"
         manifest_path = crops_dir / "_manifest.json"
@@ -219,14 +221,19 @@ def run_ocr(
             continue
 
         with open(manifest_path) as f:
-            manifest = json.load(f)
+            manifests[region] = json.load(f)
 
+    # One bar for every region, so it only ever moves forward.
+    total     = sum(len(m) for m in manifests.values())
+    completed = 0
+    t_start   = time.time()
+
+    for region, manifest in manifests.items():
         print(f"\nRegion: {region}  ({len(manifest)} crops)")
 
         # OCR all crops in parallel.
         t0 = time.time()
         ocr_results = [None] * len(manifest)
-        completed   = 0
 
         with ProcessPoolExecutor(max_workers=n_workers) as pool:
             futures = {}
@@ -244,17 +251,11 @@ def run_ocr(
                 idx = futures[future]
                 ocr_results[idx] = future.result()
                 completed += 1
-                if completed % 50 == 0 or completed == len(manifest):
-                    elapsed = time.time() - t0
-                    rate    = completed / elapsed if elapsed > 0 else 0
-                    eta     = (len(manifest) - completed) / rate if rate > 0 else 0
-                    print(
-                        f"  {completed}/{len(manifest)} "
-                        f"({completed * 100 // len(manifest)}%) "
-                        f"— {elapsed:.0f}s elapsed — ~{eta:.0f}s remaining"
-                    )
+                if completed % 50 == 0 or completed == total:
+                    print(progress_bar(completed, 0, total, time.time() - t_start, {}),
+                          end="", flush=True)
 
-        print(f"  OCR complete in {time.time() - t0:.1f}s")
+        print(f"\n  OCR complete in {time.time() - t0:.1f}s")
 
         join = (region == "server_log")
         entries = assemble_entries(manifest, ocr_results, join_continuations=join)
