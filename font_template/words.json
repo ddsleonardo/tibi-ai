@@ -2385,5 +2385,86 @@
     "auto_generated": true,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "entered": {
+    "file": "words/entered.png",
+    "width": 50,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "midnight": {
+    "file": "words/midnight.png",
+    "width": 57,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "dawnfire": {
+    "file": "words/dawnfire.png",
+    "width": 56,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "asura": {
+    "file": "words/asura.png",
+    "width": 36,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Sap": {
+    "file": "words/Sap.png",
+    "width": 23,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "true": {
+    "file": "words/true.png",
+    "width": 27,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "frost": {
+    "file": "words/frost.png",
+    "width": 32,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "flower": {
+    "file": "words/flower.png",
+    "width": 42,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "blood": {
+    "file": "words/blood.png",
+    "width": 35,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
