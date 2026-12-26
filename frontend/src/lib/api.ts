@@ -39,6 +39,8 @@ export interface TaskSnapshot {
   started_at: number
   ended_at: number | null
   returncode: number | null
+  /** Null until the step prints a progress bar; most never do. */
+  progress: { percent: number; eta_s: number } | null
   log: string[]
 }
 

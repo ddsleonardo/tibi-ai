@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { api, type HuntSummary, type VideoRecord } from './api'
+  import { api, type HuntSummary, type TaskSnapshot, type VideoRecord } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
   import StepProgress from './StepProgress.svelte'
-  import { isAnalysed, stepLabel } from './steps'
+  import { isAnalysed, runningLabel } from './steps'
   import { clock, compact, dateLabel, videoTitle } from './videoInfo'
 
   export let video: VideoRecord
   export let steps: string[]
   export let summary: HuntSummary | undefined
-  /** Step currently running on this video, if any. */
-  export let running: string | undefined
+  /** Task currently running on this video, if any. */
+  export let running: TaskSnapshot | undefined
 
   let noImage = false
 
@@ -29,7 +29,7 @@
     {#if date && date !== title}<span class="date">{date}</span>{/if}
   </span>
   <span class="chips">
-    {#if running}<span class="running">{stepLabel(running)}…</span>{/if}
+    {#if running}<span class="running">{runningLabel(running)}</span>{/if}
     {#each chips as c}<span>{c}</span>{/each}
   </span>
   <span class="num length">{video.media.duration_s != null ? clock(video.media.duration_s) : ''}</span>
@@ -41,7 +41,7 @@
       {#each summary.creatures.slice(0, 3) as c (c.name)}<CreatureSprite name={c.name} size={28} />{/each}
     </span>
   {:else}
-    <span class="pending"><StepProgress {steps} status={video.status} {running} /></span>
+    <span class="pending"><StepProgress {steps} status={video.status} running={running?.step} /></span>
   {/if}
 </a>
 

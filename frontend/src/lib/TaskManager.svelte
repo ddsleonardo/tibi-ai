@@ -1,23 +1,15 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte'
   import { api, type TaskSnapshot } from './api'
+  import { live } from './live'
+  import TaskProgress from './TaskProgress.svelte'
   import { stepLabel } from './steps'
   import { videoTitle } from './videoInfo'
 
-  let tasks: TaskSnapshot[] = []
-  let timer: ReturnType<typeof setInterval>
-
-  async function load() {
-    try {
-      const all = await api.allTasks()
-      tasks = all.filter(t => t.status === 'running')
-    } catch {}
-  }
+  $: tasks = $live.tasks.filter(t => t.status === 'running')
 
   async function cancel(task_id: string) {
     try {
       await api.cancelTask(task_id)
-      await load()
     } catch {}
   }
 
@@ -25,21 +17,20 @@
     const secs = Math.round(Date.now() / 1000 - t.started_at)
     return secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`
   }
-
-  onMount(() => {
-    load()
-    timer = setInterval(load, 5000)
-  })
-  onDestroy(() => clearInterval(timer))
 </script>
 
-{#if tasks.length > 0}
+{#if !$live.online}
+  <div class="task-bar" role="alert">
+    <span class="offline">Backend not responding. Reconnecting…</span>
+  </div>
+{:else if tasks.length > 0}
   <div class="task-bar">
     <span class="label">Running</span>
-    {#each tasks as t}
+    {#each tasks as t (t.task_id)}
       <div class="task-chip">
         <span class="task-info">{stepLabel(t.step)} · <a class="video-name" title={t.video}
           href="#/videos/{encodeURIComponent(t.video)}/pipeline">{videoTitle({ name: t.video, dungeon: '' })}</a></span>
+        <TaskProgress task={t} />
         <span class="task-dur">{formatDuration(t)}</span>
         <button class="kill-btn" title="Cancel task" on:click={() => cancel(t.task_id)}>✕</button>
       </div>
@@ -62,6 +53,7 @@
     flex-wrap: wrap;
   }
   .label { color: var(--text3); font-weight: 600; font-size: 0.78rem; flex-shrink: 0; }
+  .offline { color: var(--red); font-weight: 600; }
   .task-chip {
     display: flex;
     align-items: center;

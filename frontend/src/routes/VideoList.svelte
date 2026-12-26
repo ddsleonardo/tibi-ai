@@ -15,7 +15,8 @@
 
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte'
-  import { api } from '../lib/api'
+  import { api, type TaskSnapshot } from '../lib/api'
+  import { live } from '../lib/live'
   import { loadSprites } from '../lib/sprites'
   import { isAnalysed } from '../lib/steps'
   import { monthLabel, recordedAt, videoTitle } from '../lib/videoInfo'
@@ -27,7 +28,8 @@
   let layout: 'cards' | 'list' = localStorage.getItem('recordings-layout') === 'list' ? 'list' : 'cards'
   $: localStorage.setItem('recordings-layout', layout)
 
-  let running: Record<string, string> = {}
+  let running: Record<string, TaskSnapshot> = {}
+  $: running = Object.fromEntries($live.tasks.filter((t) => t.status === 'running').map((t) => [t.video, t]))
   let loaded = videos.length > 0
   let error = ''
   let timer: ReturnType<typeof setInterval>
@@ -78,9 +80,8 @@
 
   async function load() {
     try {
-      const [v, st, su, tasks] = await Promise.all([api.videos(), api.steps(), api.summaries(), api.allTasks()])
+      const [v, st, su] = await Promise.all([api.videos(), api.steps(), api.summaries()])
       videos = v; steps = st; summaries = su
-      running = Object.fromEntries(tasks.filter((t) => t.status === 'running').map((t) => [t.video, t.step]))
       error = ''
       loadSprites(Object.values(su).flatMap((s) => s.creatures.slice(0, 3).map((c) => c.name)))
     } catch (e: unknown) {

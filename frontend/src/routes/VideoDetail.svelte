@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
   import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type GlyphMatchItem, type GameWindows, type HuntSummary } from '../lib/api'
+  import { live } from '../lib/live'
   import BuildPanel from '../lib/BuildPanel.svelte'
   import WeaponProficiency from '../lib/WeaponProficiency.svelte'
   import StatusBadge from '../lib/StatusBadge.svelte'
@@ -9,6 +10,7 @@
   import BattleReport from '../lib/BattleReport.svelte'
   import HuntOverview from '../lib/HuntOverview.svelte'
   import VideoHeader from '../lib/VideoHeader.svelte'
+  import TaskProgress from '../lib/TaskProgress.svelte'
   import { isAnalysed, requiredSteps, stepLabel, STEP_INFO } from '../lib/steps'
 
   export let name: string
@@ -21,6 +23,7 @@
   let activeLog: string | null = null   // step with log panel open
   let error = ''
   let timer: ReturnType<typeof setInterval>
+  let stopLive: (() => void) | undefined
 
   const here = `#/videos/${encodeURIComponent(name)}`
   const TABS = [
@@ -260,31 +263,32 @@
     }
   }
 
-  async function loadActiveTasks() {
-    try {
-      const all = await api.allTasks()
-      const mine = all.filter(t => t.video === name)
-      const byStep: Record<string, TaskSnapshot> = {}
-      for (const t of mine) {
-        const existing = byStep[t.step]
-        if (!existing || t.started_at > existing.started_at) byStep[t.step] = t
-      }
-      tasks = { ...tasks, ...byStep }
-      for (const step of Object.keys(byStep)) checkSentinel(step, byStep[step])
-    } catch {}
+  /** Pick up tasks started elsewhere, and drop ones a restarted backend lost. */
+  function syncTasks(all: TaskSnapshot[]) {
+    const mine = all.filter((t) => t.video === name)
+    const next = { ...tasks }
+    for (const [step, t] of Object.entries(tasks)) {
+      // A task just started here may not be in the feed yet.
+      const settled = Date.now() / 1000 - t.started_at > 5
+      if (t.status === 'running' && settled && !mine.some((m) => m.task_id === t.task_id)) delete next[step]
+    }
+    for (const t of mine) {
+      if (!next[t.step] || t.started_at > next[t.step].started_at) next[t.step] = t
+    }
+    tasks = next
   }
 
   onMount(() => {
     window.scrollTo(0, 0)
     load()
-    loadActiveTasks()
+    stopLive = live.subscribe((l) => { if (l.online) syncTasks(l.tasks) })
     loadGlyphFilter()
     timer = setInterval(async () => {
       await load()
       for (const step of Object.keys(tasks)) await refreshTask(step)
     }, 2000)
   })
-  onDestroy(() => clearInterval(timer))
+  onDestroy(() => { clearInterval(timer); stopLive?.() })
 
   async function runStep(step: string) {
     error = ''
@@ -386,7 +390,7 @@
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  function stepStatus(step: string): string {
+  function stepStatus(step: string, tasks: Record<string, TaskSnapshot>, video: VideoRecord | null): string {
     const t = tasks[step]
     if (t?.status === 'running') return 'running'
     if (t?.status === 'done')    return 'done'
@@ -397,7 +401,7 @@
   // Reactive map so Svelte re-derives statuses whenever tasks or video changes.
   // The one step to run next gets the primary button.
   $: nextStep = requiredSteps(steps).find((s) => stepStatuses[s] !== 'done')
-  $: stepStatuses = Object.fromEntries(steps.map(s => [s, stepStatus(s)]))
+  $: stepStatuses = Object.fromEntries(steps.map(s => [s, stepStatus(s, tasks, video)]))
 
   function formatDuration(t: TaskSnapshot): string {
     const end = t.ended_at ?? Date.now() / 1000
@@ -459,6 +463,7 @@
               {stepLabel(step)}{#if STEP_INFO[step]?.optional}<span class="optional">Optional</span>{/if}
               <span class="about">{STEP_INFO[step]?.about ?? ''}</span>
             </div>
+            {#if task?.status === 'running'}<TaskProgress {task} />{/if}
             {#if task}
               <span class="step-dur">{formatDuration(task)}</span>
             {/if}

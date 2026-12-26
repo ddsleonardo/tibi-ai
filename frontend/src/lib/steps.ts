@@ -1,3 +1,5 @@
+import type { TaskSnapshot } from './api'
+
 /** How each pipeline step is presented. Keys are the backend's step ids. */
 export const STEP_INFO: Record<string, { label: string; about: string; optional?: true }> = {
   calibrate:         { label: 'Calibrate',      about: 'Find the chat panes and game windows' },
@@ -13,6 +15,10 @@ export const STEP_INFO: Record<string, { label: string; about: string; optional?
 }
 
 export const stepLabel = (step: string) => STEP_INFO[step]?.label ?? step.replaceAll('_', ' ')
+
+/** "Harvest frames 45%", or "Calibrate…" for a step that reports no progress. */
+export const runningLabel = (t: TaskSnapshot) =>
+  stepLabel(t.step) + (t.progress ? ` ${t.progress.percent}%` : '…')
 
 /** The steps a video has to go through to count as fully processed. */
 export const requiredSteps = (steps: string[]) => steps.filter((s) => !STEP_INFO[s]?.optional)
