@@ -74,6 +74,34 @@ export interface OcrSampleLine {
   segments?: OcrSegment[]
 }
 
+export type SkipKind = 'lost' | 'repeated' | 'cleared' | 'unknown'
+
+export interface SkipFrame {
+  frame: number
+  timestamp: string
+  /** Which of the region's lines hold text, by index into line_ys. */
+  lines: number[]
+  image_url: string
+}
+
+/** A frame that shares no lines with the one before, as far as cropping could tell. */
+export interface FrameSkip {
+  kind: SkipKind
+  before: SkipFrame
+  after: SkipFrame
+  /** Lines of `after` that were in `before` all along. */
+  repeated: number[]
+}
+
+export interface SkipRegion {
+  region: string
+  frames: number
+  line_ys: number[]
+  width: number
+  height: number
+  skips: FrameSkip[]
+}
+
 export interface OcrSampleFrame {
   frame_no: number
   video_timestamp: string
@@ -518,6 +546,8 @@ export const api = {
       `/videos/${encodeURIComponent(name)}/word-glyphs-confirm`,
       json('POST', { approved })
     ),
+
+  frameSkips: (name: string) => request<SkipRegion[]>(`/videos/${encodeURIComponent(name)}/frame-skips`),
 
   ocrSample: (name: string) =>
     request<OcrSampleFrame[]>(`/videos/${encodeURIComponent(name)}/ocr-sample`),

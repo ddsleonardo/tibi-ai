@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type GlyphMatchItem, type GameWindows, type HuntSummary } from '../lib/api'
+  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type SkipRegion, type GlyphMatchItem, type GameWindows, type HuntSummary } from '../lib/api'
   import { live } from '../lib/live'
   import BuildPanel from '../lib/BuildPanel.svelte'
   import WeaponProficiency from '../lib/WeaponProficiency.svelte'
   import StatusBadge from '../lib/StatusBadge.svelte'
   import GlyphReviewer from '../lib/GlyphReviewer.svelte'
   import OcrSample from '../lib/OcrSample.svelte'
+  import FrameSkips from '../lib/FrameSkips.svelte'
   import GlyphFilter from '../lib/GlyphFilter.svelte'
   import BattleReport from '../lib/BattleReport.svelte'
   import HuntOverview from '../lib/HuntOverview.svelte'
@@ -66,6 +67,15 @@
   // Glyph reviewer
   let showGlyphReviewer = false
   let glyphCandidates: { phrase: string; image_url: string }[] = []
+
+  // Full skips (overlap_crops)
+  let showSkips = false
+  let skipRegions: SkipRegion[] = []
+  $: skipCount = skipRegions.reduce((n, r) => n + r.skips.length, 0)
+
+  async function loadSkips() {
+    try { skipRegions = await api.frameSkips(name) } catch {}
+  }
 
   // OCR sample
   let showOcrSample = false
@@ -213,6 +223,7 @@
       tasks = { ...tasks, [step]: updated }
       checkSentinel(step, tasks[step])
       if (step === 'damage_summary' && prev === 'running' && updated.status === 'done') await loadSummary()
+      if (step === 'overlap_crops' && prev === 'running' && updated.status === 'done') await loadSkips()
       if (step === 'ocr_sample' && prev === 'running' && updated.status === 'done') await loadSampleOutput()
     } catch {}
   }
@@ -269,6 +280,7 @@
     load()
     stopLive = live.subscribe((l) => { if (l.online) syncTasks(l.tasks) })
     loadSampleOutput()
+    loadSkips()
     timer = setInterval(async () => {
       await load()
       for (const step of Object.keys(tasks)) await refreshTask(step)
@@ -439,7 +451,7 @@
         {@const pending = pendingInput[step]}
 
         <div class="step-card"
-             class:has-panel={pending || (step === 'ocr_sample' && (showGlyphReviewer || showOcrSample)) || (step === 'run_ocr' && showGlyphFilter) || (step === 'damage_summary' && showModifiers)}
+             class:has-panel={pending || (step === 'overlap_crops' && showSkips) || (step === 'ocr_sample' && (showGlyphReviewer || showOcrSample)) || (step === 'run_ocr' && showGlyphFilter) || (step === 'damage_summary' && showModifiers)}
              class:status-done={st === 'done'}
              class:status-running={st === 'running'}
              class:status-failed={st === 'failed'}>
@@ -508,6 +520,11 @@
               {:else}
                 <button class="btn btn-disabled" disabled title="Not yet supported">Run</button>
               {/if}
+              {#if step === 'overlap_crops' && skipRegions.length > 0}
+                <button class="btn btn-view" on:click={() => (showSkips = !showSkips)}>
+                  {showSkips ? 'Hide skips' : `${skipCount} full skip${skipCount === 1 ? '' : 's'}`}
+                </button>
+              {/if}
               {#if step === 'calibrate' && st === 'done'}
                 <button class="btn btn-view" on:click={() => { showCalibrationResult = !showCalibrationResult; if (showCalibrationResult) loadCalibrationData() }}>
                   {showCalibrationResult ? 'Hide' : 'View'}
@@ -556,6 +573,10 @@
                 {/each}
               </div>
             </div>
+          {/if}
+
+          {#if step === 'overlap_crops' && showSkips && skipRegions.length > 0}
+            <div class="panel"><FrameSkips regions={skipRegions} /></div>
           {/if}
 
           <!-- Glyph reviewer -->
