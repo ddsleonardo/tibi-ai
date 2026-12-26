@@ -1,5 +1,5 @@
 """
-Calibrate, harvest and crop recent recordings in the background while the web UI runs.
+Take recent recordings as far as the OCR sample while the web UI runs.
 
 Only recordings less than MAX_AGE old are touched. Each step is tried once per
 backend run, one at a time and newest recording first. A video whose chat
@@ -25,6 +25,7 @@ STEPS: dict[str, list[str]] = {
     "calibrate":     ["--auto", "--no-browser"],
     "frame_harvest": [],
     "overlap_crops": [],
+    "ocr_sample":    [],
 }
 
 # (size, mtime): tells a finished recording from one still being written.

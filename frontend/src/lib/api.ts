@@ -504,12 +504,6 @@ export const api = {
   ocrSample: (name: string) =>
     request<OcrSampleFrame[]>(`/videos/${encodeURIComponent(name)}/ocr-sample`),
 
-  learnFromSample: (name: string) =>
-    request<{ task_id: string; status: string }>(
-      `/videos/${encodeURIComponent(name)}/learn-from-sample`,
-      { method: 'POST' }
-    ),
-
   ocrGlyphMatches: (name: string) =>
     request<GlyphMatchesResult>(`/videos/${encodeURIComponent(name)}/ocr-glyph-matches`),
 

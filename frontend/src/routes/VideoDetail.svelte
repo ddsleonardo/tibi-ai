@@ -85,7 +85,6 @@
   async function loadGlyphCandidates() {
     try {
       glyphCandidates = await api.wordGlyphsCandidates(name)
-      if (glyphCandidates.length > 0) showGlyphReviewer = true
     } catch {}
   }
 
@@ -93,14 +92,13 @@
     try {
       await api.wordGlyphsConfirm(name, approved)
       showGlyphReviewer = false
-      await load()
+      await loadGlyphCandidates()
     } catch (e: unknown) { error = String(e) }
   }
 
   async function loadOcrSample() {
     try {
       ocrSampleFrames = await api.ocrSample(name)
-      if (ocrSampleFrames.length > 0) showOcrSample = true
     } catch {}
   }
 
@@ -112,6 +110,9 @@
       glyphFilterLoaded = true
     } catch {}
   }
+
+  /** Everything the OCR sample step produces. Opens nothing: it runs unasked. */
+  const loadSampleOutput = () => Promise.all([loadOcrSample(), loadGlyphCandidates(), loadGlyphFilter()])
 
   async function loadAndShowModifiers() {
     try {
@@ -148,24 +149,6 @@
       }
     } catch (e: unknown) { error = String(e) }
     finally { modifiersSaving = false }
-  }
-
-  async function runOcrSample() {
-    error = ''
-    try {
-      const { task_id } = await api.runStep(name, 'ocr_sample')
-      const task = await api.task(task_id)
-      tasks = { ...tasks, ocr_sample: task }
-    } catch (e: unknown) { error = String(e) }
-  }
-
-  async function learnFromSample() {
-    error = ''
-    try {
-      const { task_id } = await api.learnFromSample(name)
-      const task = await api.task(task_id)
-      tasks = { ...tasks, learn_word_glyphs: task }
-    } catch (e: unknown) { error = String(e) }
   }
 
   async function loadCalibrationData() {
@@ -221,13 +204,7 @@
       tasks = { ...tasks, [step]: updated }
       checkSentinel(step, tasks[step])
       if (step === 'damage_summary' && prev === 'running' && updated.status === 'done') await loadSummary()
-      if (step === 'learn_word_glyphs' && prev === 'running' && updated.status === 'done') {
-        await loadGlyphCandidates()
-      }
-      if (step === 'ocr_sample' && prev === 'running' && updated.status === 'done') {
-        await loadOcrSample()
-        await loadGlyphFilter()
-      }
+      if (step === 'ocr_sample' && prev === 'running' && updated.status === 'done') await loadSampleOutput()
     } catch {}
   }
 
@@ -282,7 +259,7 @@
     window.scrollTo(0, 0)
     load()
     stopLive = live.subscribe((l) => { if (l.online) syncTasks(l.tasks) })
-    loadGlyphFilter()
+    loadSampleOutput()
     timer = setInterval(async () => {
       await load()
       for (const step of Object.keys(tasks)) await refreshTask(step)
@@ -453,7 +430,7 @@
         {@const pending = pendingInput[step]}
 
         <div class="step-card"
-             class:has-panel={pending || (step === 'learn_word_glyphs' && showGlyphReviewer) || (step === 'run_ocr' && (showOcrSample || showGlyphFilter)) || (step === 'damage_summary' && showModifiers)}
+             class:has-panel={pending || (step === 'ocr_sample' && (showGlyphReviewer || showOcrSample)) || (step === 'run_ocr' && showGlyphFilter) || (step === 'damage_summary' && showModifiers)}
              class:status-done={st === 'done'}
              class:status-running={st === 'running'}
              class:status-failed={st === 'failed'}>
@@ -477,29 +454,24 @@
                 <label class="cal-extend" title="If the default window has no fully empty frame, keep scanning this many extra seconds for the background.">
                   +<input type="number" min="0" step="5" bind:value={calBgExtend} disabled={calOpening} />s
                 </label>
-              {:else if step === 'learn_word_glyphs'}
+              {:else if step === 'ocr_sample'}
                 <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
-                  {st === 'done' ? 'Re-scan' : 'Scan'}
+                  {st === 'done' ? 'Re-run' : 'Run'}
                 </button>
-                {#if st === 'done' || glyphCandidates.length > 0}
-                  <button class="btn btn-view" on:click={() => { showGlyphReviewer = !showGlyphReviewer; if (showGlyphReviewer && glyphCandidates.length === 0) loadGlyphCandidates() }}>
-                    {showGlyphReviewer ? 'Hide' : 'Review'}
+                {#if ocrSampleFrames.length > 0}
+                  <button class="btn btn-view" on:click={() => (showOcrSample = !showOcrSample)}>
+                    {showOcrSample ? 'Hide results' : 'Results'}
+                  </button>
+                {/if}
+                {#if glyphCandidates.length > 0}
+                  <button class="btn btn-view" on:click={() => (showGlyphReviewer = !showGlyphReviewer)}>
+                    {showGlyphReviewer ? 'Hide words' : `Review ${glyphCandidates.length} new words`}
                   </button>
                 {/if}
               {:else if step === 'run_ocr'}
                 <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
                   {st === 'done' ? 'Re-run' : 'Run'}
                 </button>
-                <button class="btn btn-sample"
-                  on:click={tasks['ocr_sample']?.status === 'running' ? undefined : runOcrSample}
-                  disabled={tasks['ocr_sample']?.status === 'running'}>
-                  {tasks['ocr_sample']?.status === 'running' ? 'Sampling…' : 'Sample OCR'}
-                </button>
-                {#if ocrSampleFrames.length > 0 || showOcrSample}
-                  <button class="btn btn-view" on:click={() => { showOcrSample = !showOcrSample; if (showOcrSample && ocrSampleFrames.length === 0) loadOcrSample() }}>
-                    {showOcrSample ? 'Hide' : 'Results'}
-                  </button>
-                {/if}
                 {#if glyphFilterLoaded && glyphMatches.length > 0}
                   <button class="btn btn-view" on:click={() => { showGlyphFilter = !showGlyphFilter }}>
                     {showGlyphFilter ? 'Hide filter' : 'Glyph Filter'}
@@ -576,7 +548,7 @@
           {/if}
 
           <!-- Glyph reviewer -->
-          {#if step === 'learn_word_glyphs' && showGlyphReviewer && glyphCandidates.length > 0}
+          {#if step === 'ocr_sample' && showGlyphReviewer && glyphCandidates.length > 0}
             <div class="panel">
               <GlyphReviewer
                 candidates={glyphCandidates}
@@ -599,15 +571,11 @@
           {/if}
 
           <!-- OCR sample results -->
-          {#if step === 'run_ocr' && showOcrSample && ocrSampleFrames.length > 0}
+          {#if step === 'ocr_sample' && showOcrSample && ocrSampleFrames.length > 0}
             <div class="panel ocr-sample-panel">
               <div class="sample-header">
                 <span class="sample-title">OCR Sample — {ocrSampleFrames.length} frames</span>
                 <span class="sample-legend"><span class="warn-badge">⚠</span> = suspicious line</span>
-                <button class="btn btn-sample" on:click={learnFromSample}
-                  disabled={tasks['learn_word_glyphs']?.status === 'running'}>
-                  {tasks['learn_word_glyphs']?.status === 'running' ? 'Scanning…' : 'Learn glyphs from these frames'}
-                </button>
               </div>
               {#each ocrSampleFrames as frame, fi}
                 {@const hasWarning = frame.warnings.length > 0}
@@ -895,9 +863,6 @@
   .cal-image-group img { max-width: 100%; border: 1px solid var(--border); border-radius: 5px; display: block; }
 
   /* ── Sample button ───────────────────────────────────────────────────── */
-  .btn-sample { background: var(--surface2); color: var(--text2); border: 1px solid var(--border); }
-  .btn-sample:hover:not(:disabled) { background: var(--border); }
-  .btn-sample:disabled { opacity: 0.55; cursor: default; }
 
   .filter-badge {
     background: rgba(239,68,68,0.85); color: #fff;

@@ -137,14 +137,15 @@ and per-spell bonuses) and stores them in `modifiers.json`. Pass
 
 ```bash
 uv run tibiai proficiency  videos/hunt.mp4    # read the Weapon Proficiency window
-uv run tibiai ocr-sample   videos/hunt.mp4    # OCR a few frames as a sanity check
-uv run tibiai learn-glyphs videos/hunt.mp4    # discover new word glyphs
+uv run tibiai ocr-sample   videos/hunt.mp4    # sanity-check a few frames, find new words
+uv run tibiai learn-glyphs videos/hunt.mp4    # review new words in the terminal
 uv run tibiai enrich-items                    # add wiki data to data/items.json
 uv run tibiai fetch-spells                    # refresh data/spells.json
 ```
 
 **`ocr-sample`** is the fastest way to tell whether a calibration is good
-before committing to a full run.
+before committing to a full run. It also does the `learn-glyphs` scan and keeps
+the words it finds for review in the web UI.
 
 **`learn-glyphs`** samples frames, finds runs of characters that matched
 near-perfectly, and offers them as whole-phrase templates. Confirmed ones land
@@ -174,8 +175,9 @@ It lists every video with per-step status, runs any stage with live logs, and
 charts the results — damage spread per spell, crit rates, charm trigger rates,
 creature healing and mana drain.
 
-While it is up, the backend calibrates, harvests and crops recordings under 7
-days old by itself, one at a time and newest first. The age comes from the date in the
+While it is up, the backend calibrates, harvests, crops and OCR-samples
+recordings under 7 days old by itself, one at a time and newest first. New words
+wait on the Pipeline tab for your review. The age comes from the date in the
 filename, or the file's modification time without one. Progress shows live in
 the bar at the bottom of every page. Older videos wait for you to run them.
 

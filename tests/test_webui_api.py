@@ -96,3 +96,32 @@ def test_progress_is_read_off_the_harvest_bar():
     # The pipe can hand over half a line.
     assert parse_progress(line[:-1]) is None
     assert parse_progress("Decoding on the graphics card") is None
+
+
+def test_only_words_still_to_review_are_offered(client, tmp_path, monkeypatch):
+    import json
+    import types
+
+    import numpy as np
+
+    from tibiai.tools import learn_word_glyphs
+
+    monkeypatch.setattr(learn_word_glyphs, "output_dir_for", lambda stem: tmp_path / "output" / stem)
+    words = tmp_path / "words.json"
+    words.write_text(json.dumps({"already learned": {}}))
+    monkeypatch.setattr(webui_main, "_WORDS_META", words)
+    video = types.SimpleNamespace(stem="hunt")
+    found = {p: (0, 20, np.zeros((11, 40), np.uint8)) for p in ("already learned", "brand new")}
+
+    def offered() -> list[str]:
+        return [c["phrase"] for c in client.get("/api/videos/hunt.mp4/word-glyphs-candidates").json()]
+
+    learn_word_glyphs._save_candidates_non_interactive(found, video)
+    assert offered() == ["brand new"]
+    client.post("/api/videos/hunt.mp4/word-glyphs-confirm", json={"approved": []})
+    assert offered() == []
+    # A new scan asks again, and one that finds nothing clears the last one's words.
+    learn_word_glyphs._save_candidates_non_interactive(found, video)
+    assert offered() == ["brand new"]
+    learn_word_glyphs._save_candidates_non_interactive({}, video)
+    assert offered() == []

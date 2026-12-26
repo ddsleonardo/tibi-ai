@@ -5,12 +5,11 @@ export const STEP_INFO: Record<string, { label: string; about: string; optional?
   calibrate:         { label: 'Calibrate',      about: 'Find the chat panes and game windows' },
   frame_harvest:     { label: 'Harvest frames', about: 'Save each frame where the chat changed' },
   overlap_crops:     { label: 'Crop new lines', about: 'Keep only the lines not seen before' },
-  learn_word_glyphs: { label: 'Learn words',    about: 'Teach the OCR new word shapes', optional: true },
+  ocr_sample:        { label: 'OCR sample',     about: 'Read a few frames as a check and find new words to teach the OCR', optional: true },
   run_ocr:           { label: 'Read text',      about: 'Turn the cropped lines into text' },
   postprocess:       { label: 'Parse messages', about: 'Sort lines into battle, spell and loot logs' },
   damage_summary:    { label: 'Damage summary', about: 'Attribute every hit and build the report' },
   loot_summary:      { label: 'Loot summary',   about: 'Count and price the drops' },
-  ocr_sample:        { label: 'OCR sample',     about: 'Try the OCR on a few frames' },
   proficiency:       { label: 'Weapon proficiency', about: 'Read the weapon and its perks' },
 }
 

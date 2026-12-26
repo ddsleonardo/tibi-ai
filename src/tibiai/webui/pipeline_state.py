@@ -32,7 +32,7 @@ _STEP_MARKERS: dict[str, list[str]] = {
         "_crops_local_chat/_manifest.json",
         "_crops_server_log/_manifest.json",
     ],
-    "learn_word_glyphs": ["_word_glyphs/approved.json"],
+    "ocr_sample": ["_ocr_sample/results.json"],
     "run_ocr": [
         "server_log.json",
         "local_chat.json",
@@ -65,7 +65,7 @@ STEP_ORDER: list[str] = [
     "calibrate",
     "frame_harvest",
     "overlap_crops",
-    "learn_word_glyphs",
+    "ocr_sample",
     "run_ocr",
     "postprocess",
     "damage_summary",

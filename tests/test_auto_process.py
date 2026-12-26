@@ -58,7 +58,7 @@ def test_runs_only_the_missing_steps_in_order(watched):
     for name in ("new.mp4", "calibrated.mp4", "done.mp4"):
         (videos / name).write_bytes(b"x")
     _finish(output, "calibrated.mp4", "calibrate")
-    steps = ["calibrate", "frame_harvest", "overlap_crops"]
+    steps = ["calibrate", "frame_harvest", "overlap_crops", "ocr_sample"]
     for step in steps:
         _finish(output, "done.mp4", step)
     calls = run()

@@ -638,20 +638,22 @@ def _encode_uri_component(s: str) -> str:
 
 @app.get("/api/videos/{name}/word-glyphs-candidates")
 def get_word_glyphs_candidates(name: str) -> list:
+    """Words found by the OCR sample that still need a yes or no."""
     if videos_meta.get_video(name) is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
     manifest_path = _output_dir(name) / "_word_glyphs" / "candidates.json"
-    if not manifest_path.exists():
+    if not manifest_path.exists() or (manifest_path.parent / "approved.json").exists():
         return []
     with open(manifest_path) as f:
         items = json.load(f)
+    known = _read_json(_WORDS_META)   # may have been learned from another video since
     encoded = _encode_uri_component(name)
     return [
         {
             "phrase":    item["phrase"],
             "image_url": f"/api/videos/{encoded}/word-glyphs-candidates/{item['file']}",
         }
-        for item in items
+        for item in items if item["phrase"] not in known
     ]
 
 
@@ -723,25 +725,6 @@ def ocr_sample_image(name: str, filename: str) -> Response:
     if not path.exists():
         raise HTTPException(status_code=404)
     return Response(content=path.read_bytes(), media_type="image/png")
-
-
-@app.post("/api/videos/{name}/learn-from-sample")
-async def learn_from_sample(name: str) -> dict:
-    """Start learn_word_glyphs using the frame indices from the OCR sample."""
-    if videos_meta.get_video(name) is None:
-        raise HTTPException(status_code=404, detail=f"video not found: {name}")
-    results_path = _output_dir(name) / "_ocr_sample" / "results.json"
-    if not results_path.exists():
-        raise HTTPException(status_code=404, detail="no OCR sample — run Sample OCR first")
-    with open(results_path) as f:
-        sample_results = json.load(f)
-    frame_indices = ",".join(str(r["frame_no"]) for r in sample_results)
-    task = await tasks.start_task(
-        name,
-        "learn_word_glyphs",
-        extra_args=["--non-interactive", "--frame-indices", frame_indices],
-    )
-    return {"task_id": task.task_id, "status": task.status}
 
 
 # ── Word glyph discovery / blacklist ─────────────────────────────────────────

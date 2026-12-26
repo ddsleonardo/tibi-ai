@@ -37,7 +37,6 @@ _STEP_MODULE: dict[str, str] = {
     "calibrate":         "tibiai.pipeline.calibrate",
     "frame_harvest":     "tibiai.pipeline.frame_harvesting",
     "overlap_crops":     "tibiai.pipeline.overlap_crops",
-    "learn_word_glyphs": "tibiai.tools.learn_word_glyphs",
     "ocr_sample":        "tibiai.tools.ocr_sample",
     "run_ocr":           "tibiai.pipeline.run_ocr",
     "postprocess":       "tibiai.pipeline.postprocess",
@@ -49,7 +48,6 @@ _STEP_MODULE: dict[str, str] = {
 # Some scripts take additional flags beyond the video path. Empty list = none.
 _STEP_EXTRA_ARGS: dict[str, list[str]] = {
     "calibrate":         ["--no-browser"],
-    "learn_word_glyphs": ["--non-interactive"],
     "postprocess":       ["--non-interactive"],
     "damage_summary":    ["--non-interactive"],
 }
