@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -170,3 +171,21 @@ def test_an_abandoned_tab_does_not_strand_the_cli(server, monkeypatch):
     h.thread.join(timeout=15)
     assert not h.thread.is_alive()
     assert h.error is None
+
+
+def test_finishing_while_status_is_being_answered_still_shows_the_result(server, monkeypatch):
+    """A poll answered with "working" must not count as having seen the result."""
+    answering = threading.Event()
+
+    def slow_dumps(obj, **kw):
+        text = json.dumps(obj, **kw)
+        if obj.get("phase") == "working":
+            answering.set()
+            time.sleep(0.3)               # the work finishes in here
+        return text
+
+    monkeypatch.setattr(calibrate, "json", SimpleNamespace(dumps=slow_dumps, loads=json.loads))
+    h = server.start(lambda: answering.wait(10))
+    h.confirm()
+    assert json.loads(_get(h.port, "/status"))["phase"] == "working"
+    _await_phase(h.port, "done")

@@ -696,13 +696,14 @@ def run_browser_ui(
             elif self.path == "/frame.png":
                 self._serve_file(frame_file, "image/png")
             elif self.path == "/status":
-                payload = json.dumps(state).encode()
+                now = dict(state)   # the work may finish while this is being sent
+                payload = json.dumps(now).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
-                if state["phase"] in ("done", "error"):
+                if now["phase"] in ("done", "error"):
                     seen.set()
             else:
                 self.send_response(404)
