@@ -2466,5 +2466,68 @@
     "auto_generated": false,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "rhindeer": {
+    "file": "words/rhindeer.png",
+    "width": 56,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "harpy": {
+    "file": "words/harpy.png",
+    "width": 37,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "crape man": {
+    "file": "words/crape_man.png",
+    "width": 68,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "boar man": {
+    "file": "words/boar_man.png",
+    "width": 61,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "liodile": {
+    "file": "words/liodile.png",
+    "width": 39,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "carnivostrich": {
+    "file": "words/carnivostrich.png",
+    "width": 85,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "Loot of": {
+    "file": "words/Loot_of.png",
+    "width": 45,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
