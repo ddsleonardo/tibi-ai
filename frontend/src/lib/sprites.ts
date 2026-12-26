@@ -4,18 +4,26 @@ import { api } from './api'
 /** Creature name (lowercase) → sprite URL. Filled in as names are asked for. */
 export const sprites = writable<Record<string, string>>({})
 const asked = new Set<string>()
+let queue: string[] = []
 
-export async function loadSprites(names: string[]) {
-  const missing = [...new Set(names)].filter((n) => !asked.has(n))
-  if (!missing.length) return
-  missing.forEach((n) => asked.add(n))
+/** Ask for one creature's sprite. Names asked for together go in one request. */
+export function wantSprite(name: string) {
+  if (asked.has(name)) return
+  asked.add(name)
+  if (!queue.length) setTimeout(fetchQueued)
+  queue.push(name)
+}
+
+async function fetchQueued() {
+  const names = queue
+  queue = []
   try {
-    const found = await api.resolveCreatures(missing)
+    const found = await api.resolveCreatures(names)
     sprites.update((s) => ({
       ...s,
       ...Object.fromEntries(found.filter((c) => c.image_url).map((c) => [c.name.toLowerCase(), c.image_url!])),
     }))
   } catch {
-    missing.forEach((n) => asked.delete(n))   // sprites are decoration; try again next time
+    names.forEach((n) => asked.delete(n))   // sprites are decoration; try again next time
   }
 }

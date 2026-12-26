@@ -2,7 +2,6 @@
   import { onMount } from 'svelte'
   import { api, type HuntPreset, type HuntSummary, type LootSummaryData, type VideoRecord } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
-  import { loadSprites } from './sprites'
   import { clock, compact, dateLabel, videoTitle } from './videoInfo'
 
   export let video: VideoRecord
@@ -43,7 +42,6 @@
     }
   }
 
-  $: loadSprites(summary.creatures.map((c) => c.name))
   $: seconds   = summary.duration_s
   $: creatures = allCreatures ? summary.creatures : summary.creatures.slice(0, TOP)
   $: topDamage = summary.creatures[0]?.damage || 1

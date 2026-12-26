@@ -1,7 +1,6 @@
 <script lang="ts">
   import { api, type DamageTakenData } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
-  import { loadSprites } from './sprites'
 
   export let name: string
   export let player: string
@@ -20,7 +19,6 @@
       if (video !== name || who !== player) return   // another tab was opened meanwhile
       data = r
       if (!r.ready) error = r.reason ?? 'No damage-taken data.'
-      loadSprites(r.rows.flatMap((x) => x.creature ?? []))
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
     }

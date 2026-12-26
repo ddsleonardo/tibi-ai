@@ -17,7 +17,6 @@
   import { onMount, onDestroy, tick } from 'svelte'
   import { api, type TaskSnapshot } from '../lib/api'
   import { live } from '../lib/live'
-  import { loadSprites } from '../lib/sprites'
   import { isAnalysed } from '../lib/steps'
   import { monthLabel, recordedAt, videoTitle } from '../lib/videoInfo'
   import VideoCard from '../lib/VideoCard.svelte'
@@ -83,7 +82,6 @@
       const [v, st, su] = await Promise.all([api.videos(), api.steps(), api.summaries()])
       videos = v; steps = st; summaries = su
       error = ''
-      loadSprites(Object.values(su).flatMap((s) => s.creatures.slice(0, 3).map((c) => c.name)))
     } catch (e: unknown) {
       error = `Could not load the recordings. ${e instanceof Error ? e.message : e}`
     } finally {

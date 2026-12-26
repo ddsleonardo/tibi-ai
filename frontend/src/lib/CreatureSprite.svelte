@@ -1,16 +1,17 @@
 <script lang="ts">
-  import { sprites } from './sprites'
+  import { sprites, wantSprite } from './sprites'
 
   export let name: string
   export let size = 32
 
-  let broken = false
+  let brokenSrc = ''
+  $: wantSprite(name)
   $: src = $sprites[name.toLowerCase()]
 </script>
 
 <span class="sprite" style="width:{size}px;height:{size}px" title={name}>
-  {#if src && !broken}
-    <img {src} alt={name} loading="lazy" on:error={() => (broken = true)} />
+  {#if src && src !== brokenSrc}
+    <img {src} alt={name} loading="lazy" on:error={() => (brokenSrc = src)} />
   {:else}
     <span class="initial" aria-hidden="true">{name[0]}</span>
   {/if}
