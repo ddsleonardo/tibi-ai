@@ -259,6 +259,23 @@ export interface DamageInstance {
   skip: boolean
 }
 
+/** One hit a creature landed on a player. */
+export interface TakenInstance {
+  frame: number
+  game_time: string | null
+  /** Null when the log names no attacker. */
+  creature: string | null
+  player: string
+  amount: number
+}
+
+export interface TakenInstancesData {
+  ready: boolean
+  reason?: string
+  rows: TakenInstance[]
+  count?: number
+}
+
 export interface SpellUsageRow {
   source: string
   words: string | null
@@ -505,6 +522,8 @@ export const api = {
     request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/mana-drain`),
   damageTaken: (name: string, player: string) =>
     request<DamageTakenData>(`/videos/${encodeURIComponent(name)}/damage-taken?player=${encodeURIComponent(player)}`),
+  takenInstances: (name: string) =>
+    request<TakenInstancesData>(`/videos/${encodeURIComponent(name)}/taken-instances`),
   killTimeline: (name: string) =>
     request<KillTimelineData>(`/videos/${encodeURIComponent(name)}/kill-timeline`),
   frameUrl: (name: string, frame: number, w?: number) =>

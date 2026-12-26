@@ -162,3 +162,5 @@ def test_kill_timeline_answers_before_a_hunt_is_analysed(client, tmp_path, monke
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "tibiai.db")
     assert client.get("/api/videos/hunt.mp4/kill-timeline").json()["kills"] == []
     assert client.get("/api/videos/never_recorded.mp4/kill-timeline").status_code == 404
+    assert client.get("/api/videos/hunt.mp4/taken-instances").json()["ready"] is False
+    assert client.get("/api/videos/never_recorded.mp4/taken-instances").status_code == 404

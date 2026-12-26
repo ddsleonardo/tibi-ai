@@ -60,6 +60,16 @@ def test_damage_without_an_attacker_comes_last(taken):
     assert list(rows) == ["Harpy", None]
 
 
+def test_the_browser_lists_every_hit_in_frame_order(taken, monkeypatch):
+    monkeypatch.setattr(report, "_player_display_map", lambda stem: {"you": "Ashiok"})
+    taken([line("damage_taken_no_source", 5, frame=160), line("damage_taken", 549, "Harpy"),
+           line("damage_taken_by_player", 430, "Harpy", player="The Trooper")])
+    rows = report.build_taken_instances("hunt")["rows"]
+    assert [(r["frame"], r["creature"], r["player"], r["amount"]) for r in rows] == [
+        (100, "Harpy", "Ashiok", 549), (100, "Harpy", "The Trooper", 430), (160, None, "Ashiok", 5)]
+    assert not report.build_taken_instances("other")["ready"]
+
+
 def test_players_are_kept_apart(taken):
     entries = [line("damage_taken", 10, "Harpy"),
                line("damage_taken_by_player", 70, "Harpy", player="The Trooper")]

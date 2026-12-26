@@ -1,6 +1,6 @@
 <script lang="ts">
   import FrameLightbox from './FrameLightbox.svelte'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { api, type BattleReportData, type DamageInstance } from './api'
   import SpellUsageChart from './SpellUsageChart.svelte'
   import CharmChart from './CharmChart.svelte'
@@ -27,13 +27,14 @@
   // they can't collide with these lowercase keys.)
   const SUMMARY = 'summary'
   const BROWSER = 'browser'
+  const TAKEN = 'taken'   // the same browser, for the hits creatures land on players
   let activeTab: string = SUMMARY
   $: players = meta?.meta?.players ?? []
   $: tabPlayers = players.filter((p) => p.relevant)
   $: activePlayer = tabPlayers.find((p) => p.name === activeTab) ?? null
 
   // ── Frame viewer ────────────────────────────────────────────────────────────
-  let instances: DamageInstance[] = []
+  let instances: Row[] = []
   let instLoading = false
   let instErr = ''
   let selFrame: number | null = null
@@ -43,9 +44,9 @@
   let lightbox = false  // fullscreen frame viewer
 
   // ── Dataframe-style columns / sort / per-column filters ─────────────────────
-  type ColKey = 'frame' | 'game_time' | 'player' | 'creature' | 'source' | 'amount' | 'mods' | 'skip'
+  type ColKey = 'frame' | 'game_time' | 'player' | 'creature' | 'source' | 'amount' | 'mods' | 'skip' | 'hits'
   interface Col { key: ColKey; label: string; num: boolean; cls: string; width: string; ph: string }
-  const COLS: Col[] = [
+  const DEALT_COLS: Col[] = [
     // Only the columns whose content is a fixed size get a pixel width; the
     // four text columns are left to share whatever is left, equally. Fixed
     // widths for those overflow a narrow window (the table sits beside the
@@ -64,6 +65,61 @@
     // so hits around it may be missing entirely.
     { key: 'skip',      label: 'skip',     num: false, cls: 'skip',     width: '46px',  ph: 'skip' },
   ]
+  const col = (key: ColKey) => DEALT_COLS.find((c) => c.key === key)!
+  const TAKEN_COLS: Col[] = [col('frame'), col('game_time'), col('creature'), col('player'), col('amount')]
+  const HITS_COL: Col = { key: 'hits', label: 'hits', num: true, cls: 'num mono', width: '56px', ph: '>1' }
+
+  type Row = DamageInstance & { hits: number }
+  let taken: Row[] = []
+  let takenErr = ''
+  let together = false   // add up one species' hits on one player at one moment
+
+  // A frame where the log jumped a page holds lines from several seconds, so
+  // the game second is part of what makes a moment.
+  function groupHits(rows: Row[]): Row[] {
+    const groups = new Map<string, Row>()
+    for (const r of rows) {
+      const key = JSON.stringify([r.frame, r.game_time, r.creature, r.player])
+      const g = groups.get(key)
+      if (g) { g.amount += r.amount; g.hits += 1 }
+      else groups.set(key, { ...r })
+    }
+    return [...groups.values()]
+  }
+
+  $: onTaken = activeTab === TAKEN
+  $: COLS = !onTaken ? DEALT_COLS : together ? [...TAKEN_COLS, HITS_COL] : TAKEN_COLS
+  $: source = !onTaken ? instances : together ? groupHits(taken) : taken
+  $: sourceErr = onTaken ? takenErr : instErr
+
+  function setTogether(on: boolean) {
+    together = on
+    if (on) return
+    // The hits column goes away, so nothing may keep filtering or sorting on it.
+    const { hits: _, ...rest } = colFilters
+    colFilters = rest
+    if (sortKey === 'hits') sortKey = null
+  }
+
+  // Each browser keeps its own filters, sorting and frame.
+  interface View { filterText: string; colFilters: Record<string, string>; sortKey: ColKey | null; sortDir: 1 | -1; selFrame: number | null }
+  const views: Record<string, View> = {}
+  let shown = BROWSER
+
+  async function openBrowser(tab: string) {
+    if (tab !== shown) {
+      views[shown] = { filterText, colFilters, sortKey, sortDir, selFrame }
+      ;({ filterText, colFilters, sortKey, sortDir, selFrame } = views[tab]
+        ?? { filterText: '', colFilters: {}, sortKey: null, sortDir: 1, selFrame: (tab === TAKEN ? taken : instances)[0]?.frame ?? null })
+      shown = tab
+    }
+    activeTab = tab
+    await tick()
+    scrollTop = 0
+    if (scrollEl) scrollEl.scrollTop = 0
+    if (selFrame != null) selectAndScroll(selFrame)
+  }
+
   let colFilters: Record<string, string> = {}
   let sortKey: ColKey | null = null
   let sortDir: 1 | -1 = 1
@@ -78,20 +134,24 @@
     filterText = ''; colFilters = {}; sortKey = null; sortDir = 1
   }
 
-  function cellText(r: DamageInstance, key: ColKey): string {
+  const NO_ATTACKER = 'no attacker named'
+  const nobody = () => (activeTab === TAKEN ? NO_ATTACKER : '—')
+
+  function cellText(r: Row, key: ColKey): string {
     switch (key) {
       case 'frame':     return String(r.frame)
       case 'game_time': return r.game_time ?? '—'
       case 'player':    return r.player
-      case 'creature':  return r.creature ?? '—'
+      case 'creature':  return r.creature ?? nobody()
       case 'source':    return r.source || '—'
       case 'amount':    return n(r.amount)
       case 'mods':      return r.mods + (r.kill ? (r.mods !== '—' ? ', kill' : 'kill') : '')
       case 'skip':      return r.skip ? 'skip' : '—'
+      case 'hits':      return n(r.hits)
     }
   }
 
-  function matchCol(r: DamageInstance, col: Col, q: string): boolean {
+  function matchCol(r: Row, col: Col, q: string): boolean {
     q = q.trim()
     if (!q) return true
     if (col.num) {
@@ -112,12 +172,23 @@
     return cellText(r, col.key).toLowerCase().includes(q.toLowerCase())
   }
 
+  async function loadTaken() {
+    try {
+      const r = await api.takenInstances(name)
+      taken = r.rows.map((h) => ({ ...h, source: '', damage_id: null, kill: false, mods: '—', skip: false, hits: 1 }))
+      if (!r.ready) takenErr = r.reason ?? 'No instance data.'
+      else if (!taken.length) takenErr = 'No hits on players recorded.'
+    } catch (e) {
+      takenErr = e instanceof Error ? e.message : String(e)
+    }
+  }
+
   async function loadInstances() {
     instLoading = true
     instErr = ''
     try {
       const r = await api.instances(name)
-      instances = r.ready ? r.rows : []
+      instances = r.ready ? r.rows.map((h) => ({ ...h, hits: 1 })) : []
       if (!r.ready) instErr = r.reason ?? 'No instance data.'
       if (instances.length) selFrame = instances[0].frame
     } catch (e) {
@@ -131,7 +202,7 @@
     || COLS.some((c) => (colFilters[c.key] ?? '').trim()))
 
   $: filtered = (() => {
-    let rows = instances
+    let rows = source
     const gf = filterText.trim().toLowerCase()
     const activeCols = COLS.filter((c) => (colFilters[c.key] ?? '').trim())
     if (gf || activeCols.length) {
@@ -159,8 +230,11 @@
   })()
 
   $: selRow = selFrame != null
-    ? instances.find((r) => r.frame === selFrame) ?? null
+    ? source.find((r) => r.frame === selFrame) ?? null
     : null
+
+  $: creatureName = selRow?.creature ?? (onTaken ? NO_ATTACKER : '—')
+  $: [hitter, target] = onTaken ? [creatureName, selRow?.player] : [selRow?.player, creatureName]
 
   // ── Virtual scrolling ───────────────────────────────────────────────────────
   // Rendering all ~6k rows at once freezes the browser for tens of seconds, so
@@ -177,7 +251,7 @@
   $: padTop = vStart * ROW_H
   $: padBottom = Math.max(0, (total - vEnd) * ROW_H)
   // Any change to the filter/sort view resets the scroll to the top.
-  $: viewSig = `${filterText}|${JSON.stringify(colFilters)}|${sortKey}|${sortDir}`
+  $: viewSig = `${filterText}|${JSON.stringify(colFilters)}|${sortKey}|${sortDir}|${activeTab}|${together}`
   $: if (viewSig !== prevSig) {
     prevSig = viewSig
     scrollTop = 0
@@ -233,7 +307,7 @@
     try {
       meta = await api.report(name)
       if (!meta.ready) error = meta.reason ?? 'Report not available.'
-      else await loadInstances()
+      else await Promise.all([loadInstances(), loadTaken()])
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
     } finally {
@@ -254,7 +328,7 @@
 {#if lightbox && selFrame != null}
   <FrameLightbox {name} bind:frame={selFrame} max={meta?.meta?.fmax ?? Infinity} item="hit"
                  onItem={stepFrame} onClose={() => (lightbox = false)}>
-    {#if selRow} · {selRow.player} → {selRow.creature ?? '—'} · {n(selRow.amount)}{selRow.source ? ` · ${selRow.source}` : ''}{/if}
+    {#if selRow} · {hitter} → {target} · {n(selRow.amount)}{selRow.source ? ` · ${selRow.source}` : ''}{/if}
   </FrameLightbox>
 {/if}
 
@@ -285,8 +359,13 @@
         Summary
       </button>
       <button class="tab" role="tab" aria-selected={activeTab === BROWSER}
-              class:active={activeTab === BROWSER} on:click={() => (activeTab = BROWSER)}>
+              class:active={activeTab === BROWSER} on:click={() => openBrowser(BROWSER)}>
         Damage browser <span class="tab-count">{instances.length.toLocaleString()}</span>
+      </button>
+      <button class="tab" role="tab" aria-selected={activeTab === TAKEN}
+              class:active={activeTab === TAKEN} on:click={() => openBrowser(TAKEN)}
+              title="Every hit creatures landed on players">
+        Creature damage browser <span class="tab-count">{taken.length.toLocaleString()}</span>
       </button>
       {#each tabPlayers as p (p.name)}
         <button class="tab" role="tab" aria-selected={activeTab === p.name}
@@ -316,8 +395,16 @@
       <section class="frames-layout">
         <div class="card frames-table-card">
           <div class="frames-table-head">
-            <h2>Damage instances <span class="fcount">{filtered.length.toLocaleString()}{filtered.length !== instances.length ? ` / ${instances.length.toLocaleString()}` : ''}</span></h2>
+            <h2>{onTaken ? 'Hits on players' : 'Damage instances'} <span class="fcount">{filtered.length.toLocaleString()}{filtered.length !== source.length ? ` / ${source.length.toLocaleString()}` : ''}</span></h2>
             <div class="head-tools">
+              {#if onTaken}
+                <div class="modes" role="group" aria-label="Hits landing at the same moment">
+                  <button aria-pressed={!together} class:active={!together} on:click={() => setTogether(false)}
+                          title="One row for every hit in the log">Each hit</button>
+                  <button aria-pressed={together} class:active={together} on:click={() => setTogether(true)}
+                          title="Add up hits by the same kind of creature on the same player and frame">Same frame together</button>
+                </div>
+              {/if}
               <input class="frame-filter" type="text" placeholder="search all columns…" bind:value={filterText} />
               {#if hasActiveView}
                 <button class="btn ghost small" on:click={clearView}>Clear</button>
@@ -326,8 +413,8 @@
           </div>
           {#if instLoading}
             <div class="state">Loading instances…</div>
-          {:else if instErr}
-            <div class="state err">{instErr}</div>
+          {:else if sourceErr}
+            <div class="state err">{sourceErr}</div>
           {:else}
             <div class="frames-scroll" bind:this={scrollEl} bind:clientHeight={viewH} on:scroll={onScroll}>
               <table>
@@ -406,7 +493,7 @@
                 <span class="sep">·</span>
                 <span class="mono">{selRow.game_time ?? '—'}</span>
                 <span class="sep">·</span>
-                <span>{selRow.player} → {selRow.creature ?? '—'}</span>
+                <span>{hitter} → {target}</span>
                 <span class="sep">·</span>
                 <span class="amt">{n(selRow.amount)}</span>
                 {#if selRow.source}<span class="src">{selRow.source}</span>{/if}
@@ -494,6 +581,12 @@
   .fcount { color: var(--text3); font-weight: 400; font-size: 0.72rem; font-family: var(--mono, monospace); margin-left: 0.35rem; }
   .head-tools { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 220px; justify-content: flex-end; }
   .btn.small { font-size: 0.72rem; padding: 0.25rem 0.55rem; }
+  .modes { display: inline-flex; flex: none; border: 1px solid var(--border2); border-radius: 6px; overflow: hidden; }
+  .modes button { padding: 0.3rem 0.6rem; border: none; background: transparent; color: var(--text2); font-size: 0.72rem; white-space: nowrap; cursor: pointer; }
+  .modes button + button { border-left: 1px solid var(--border2); }
+  .modes button:hover { color: var(--text); }
+  .modes button.active { background: var(--surface2); color: var(--text); font-weight: 600; }
+  .modes button:focus-visible { outline-offset: -2px; }
   .frame-filter {
     flex: 0 1 260px; min-width: 140px;
     background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;

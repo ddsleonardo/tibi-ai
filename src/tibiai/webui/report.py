@@ -973,6 +973,26 @@ def build_damage_taken(stem: str, player: str) -> dict:
     return {"ready": True, "duration_s": seconds, "rows": rows}
 
 
+def build_taken_instances(stem: str) -> dict:
+    """Every hit on a player, for the creature side of the damage browser.
+
+    ``creature`` is None where the log names no attacker.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB", "rows": []}
+        hits = conn.execute(
+            "SELECT frame, game_time, creature, player, amount FROM damage_taken "
+            "WHERE video_id = ? ORDER BY frame, id", (vid,)).fetchall()
+    finally:
+        conn.close()
+    disp = _player_display_map(stem)
+    rows = [{**dict(h), "player": disp.get(h["player"], h["player"])} for h in hits]
+    return {"ready": True, "rows": rows, "count": len(rows)}
+
+
 # Kills in a steady hunt come well under half a minute apart.
 IDLE_SECONDS = 30.0
 
