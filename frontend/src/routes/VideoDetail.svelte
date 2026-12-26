@@ -115,6 +115,14 @@
   /** Everything the OCR sample step produces. Opens nothing: it runs unasked. */
   const loadSampleOutput = () => Promise.all([loadOcrSample(), loadGlyphCandidates(), loadGlyphFilter()])
 
+  /** Word glyphs were added or switched off from the results. */
+  async function sampleReread(frames: OcrSampleFrame[]) {
+    ocrSampleFrames = frames
+    showGlyphFilter = false   // it holds its own copy of the disabled list
+    await loadGlyphFilter()
+    if (!showGlyphReviewer) await loadGlyphCandidates()
+  }
+
   async function loadAndShowModifiers() {
     try {
       const m = await api.modifiers(name)
@@ -573,7 +581,7 @@
 
           <!-- OCR sample results -->
           {#if step === 'ocr_sample' && showOcrSample && ocrSampleFrames.length > 0}
-            <div class="panel"><OcrSample frames={ocrSampleFrames} /></div>
+            <div class="panel"><OcrSample {name} frames={ocrSampleFrames} disabled={glyphBlacklisted} onChanged={sampleReread} /></div>
           {/if}
 
           <!-- Modifiers panel -->

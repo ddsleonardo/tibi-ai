@@ -57,6 +57,8 @@ export interface OcrSegment {
   x_end: number
   text: string
   glyph: 'word' | 'char'
+  /** Each matched glyph: [x_start, x_end, text]. A word glyph is a single one. */
+  chars?: [number, number, string][]
 }
 
 export interface OcrSampleLine {
@@ -514,6 +516,12 @@ export const api = {
 
   ocrSample: (name: string) =>
     request<OcrSampleFrame[]>(`/videos/${encodeURIComponent(name)}/ocr-sample`),
+
+  rereadOcrSample: (name: string) =>
+    request<OcrSampleFrame[]>(`/videos/${encodeURIComponent(name)}/ocr-sample/reread`, { method: 'POST' }),
+
+  createWordGlyph: (name: string, glyph: { phrase: string; frame_no: number; y: number; x_start: number; x_end: number }) =>
+    request<{ phrase: string }>(`/videos/${encodeURIComponent(name)}/word-glyphs`, json('POST', glyph)),
 
   ocrGlyphMatches: (name: string) =>
     request<GlyphMatchesResult>(`/videos/${encodeURIComponent(name)}/ocr-glyph-matches`),
