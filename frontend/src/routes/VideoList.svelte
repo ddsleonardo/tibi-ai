@@ -20,8 +20,13 @@
   import { isAnalysed } from '../lib/steps'
   import { monthLabel, recordedAt, videoTitle } from '../lib/videoInfo'
   import VideoCard from '../lib/VideoCard.svelte'
+  import VideoRow from '../lib/VideoRow.svelte'
 
   let { videos, steps, summaries, query, show, sort } = saved
+  // Kept in the browser: how you like the list is a habit, not a passing filter.
+  let layout: 'cards' | 'list' = localStorage.getItem('recordings-layout') === 'list' ? 'list' : 'cards'
+  $: localStorage.setItem('recordings-layout', layout)
+
   let running: Record<string, string> = {}
   let loaded = videos.length > 0
   let error = ''
@@ -121,6 +126,10 @@
         <option value="longest">Longest</option>
         <option value="damage">Most damage</option>
       </select>
+      <div class="filters" role="group" aria-label="Layout">
+        <button class:active={layout === 'cards'} aria-pressed={layout === 'cards'} on:click={() => (layout = 'cards')}>Cards</button>
+        <button class:active={layout === 'list'} aria-pressed={layout === 'list'} on:click={() => (layout = 'list')}>List</button>
+      </div>
     </div>
   </div>
 
@@ -142,11 +151,14 @@
   {#each groups as g (g.title)}
     <section>
       {#if g.title && g.videos.length}<h2>{g.title}</h2>{/if}
-      <div class="grid">
-        {#each g.videos as v (v.name)}
-          <VideoCard video={v} {steps} summary={summaries[stem(v)]} running={running[v.name]} />
-        {/each}
-      </div>
+      {#if g.videos.length}
+        <div class={layout === 'list' ? 'rows' : 'grid'}>
+          {#each g.videos as v (v.name)}
+            <svelte:component this={layout === 'list' ? VideoRow : VideoCard}
+              video={v} {steps} summary={summaries[stem(v)]} running={running[v.name]} />
+          {/each}
+        </div>
+      {/if}
     </section>
   {/each}
 </main>
@@ -175,6 +187,8 @@
   section { margin-bottom: 2rem; }
   h2 { margin: 0 0 0.75rem; font-size: 1rem; font-weight: 600; color: var(--text2); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17.5rem, 100%), 1fr)); gap: 1.1rem; }
+  .rows { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .rows > :global(* + *) { border-top: 1px solid var(--border); }
 
   .skeleton { height: 19rem; border-radius: 10px; background: var(--surface); animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: 0.5; } }

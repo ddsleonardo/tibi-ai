@@ -1,7 +1,8 @@
 <script lang="ts">
   import { api, type HuntSummary, type VideoRecord } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
-  import { isAnalysed, requiredSteps, stepLabel } from './steps'
+  import StepProgress from './StepProgress.svelte'
+  import { isAnalysed, stepLabel } from './steps'
   import { clock, compact, dateLabel, videoTitle } from './videoInfo'
 
   export let video: VideoRecord
@@ -14,9 +15,6 @@
 
   $: title  = videoTitle(video)
   $: date   = dateLabel(video.name)
-  $: needed = requiredSteps(steps)
-  $: done   = needed.filter((s) => video.status[s] === 'done')
-  $: next   = needed.find((s) => video.status[s] !== 'done')
   $: chips  = [video.party, video.level != null ? `Level ${video.level}` : '', ...video.tags].filter(Boolean)
 </script>
 
@@ -51,14 +49,7 @@
           {#each summary.creatures.slice(0, 3) as c (c.name)}<CreatureSprite name={c.name} size={30} />{/each}
         </div>
       {:else}
-        <div class="progress">
-          <div class="segments" aria-hidden="true">
-            {#each needed as s (s)}
-              <i class:done={video.status[s] === 'done'} class:active={running === s}></i>
-            {/each}
-          </div>
-          <p>{done.length} of {needed.length} steps{next ? ` · next: ${stepLabel(next)}` : ''}</p>
-        </div>
+        <StepProgress {steps} status={video.status} {running} />
       {/if}
     </div>
   </div>
@@ -94,11 +85,4 @@
   dt { font-size: 0.7rem; color: var(--text3); white-space: nowrap; }
   dd { margin: 0; font-size: 0.98rem; font-weight: 650; line-height: 1.3; }
   .sprites { display: flex; }
-
-  .progress { flex: 1; }
-  .progress p { margin: 0.35rem 0 0; font-size: 0.76rem; color: var(--text3); }
-  .segments { display: flex; gap: 3px; }
-  .segments i { flex: 1; height: 4px; border-radius: 2px; background: var(--border); }
-  .segments i.done   { background: var(--green-d); }
-  .segments i.active { background: var(--blue); }
 </style>
