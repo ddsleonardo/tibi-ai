@@ -123,6 +123,68 @@ def test_auto_detect_needs_a_top_border():
 
 
 # ---------------------------------------------------------------------------
+# Unattended calibration
+# ---------------------------------------------------------------------------
+
+REGIONS = {"local_chat": {"x": 1, "y": 2, "w": 3, "h": 4}}
+
+
+@pytest.fixture
+def detections(monkeypatch):
+    """Feed auto_detect_video one canned result per sampled frame."""
+    def _set(*results):
+        it = iter(results)
+        monkeypatch.setattr(calibrate, "extract_frame", lambda video, fraction: None)
+        monkeypatch.setattr(calibrate, "find_chat_regions", lambda frame: next(it))
+    return _set
+
+
+def test_auto_tolerates_one_unreadable_frame(detections):
+    detections(REGIONS, None, REGIONS)
+    assert calibrate.auto_detect_video("v.mp4") == REGIONS
+
+
+def test_auto_refuses_a_single_sighting(detections):
+    detections(None, None, REGIONS)
+    with pytest.raises(ValueError, match="only 1 of 3"):
+        calibrate.auto_detect_video("v.mp4")
+
+
+def test_auto_refuses_a_layout_that_moves(detections):
+    moved = {"local_chat": {**REGIONS["local_chat"], "w": 9}}
+    detections(REGIONS, REGIONS, moved)
+    with pytest.raises(ValueError, match="move or resize"):
+        calibrate.auto_detect_video("v.mp4")
+
+
+def test_an_interrupted_auto_run_does_not_look_calibrated(monkeypatch, tmp_path):
+    cal_path = tmp_path / "hunt" / "_calibration" / "calibration.json"
+    monkeypatch.setattr(calibrate, "auto_detect_video", lambda video: REGIONS)
+
+    def fail(*_):
+        raise RuntimeError("scan died")
+
+    monkeypatch.setattr(calibrate, "post_calibration", fail)
+    with pytest.raises(RuntimeError):
+        calibrate.calibrate_auto("v.mp4", cal_path)
+    assert not cal_path.exists()
+
+    monkeypatch.setattr(calibrate, "post_calibration", lambda *_: None)
+    calibrate.calibrate_auto("v.mp4", cal_path)
+    assert cal_path.exists()
+    assert not cal_path.parent.with_name("_calibration.partial").exists()
+
+
+def test_leftover_text_in_a_plate_is_counted(render_line):
+    plate = np.zeros((1 + 3 * calibrate.GAME_LINE_STRIDE, 400, 3), np.uint8)
+    assert calibrate.count_text_lines(plate) == 0
+    line = render_line("23:24:07 You gained 52 mana.")
+    y = 1 + calibrate.GAME_LINE_STRIDE
+    plate[y : y + line.shape[0], : line.shape[1]] = line[:, :, None]
+    assert calibrate.count_text_lines(plate) == 1
+
+
+# ---------------------------------------------------------------------------
 # Line tightening
 # ---------------------------------------------------------------------------
 
@@ -180,6 +242,14 @@ def test_tightening_agrees_with_the_harvester_line_map():
     for height in range(STRIDE * 3, STRIDE * 6):
         tightened, line_ys = _tighten(height)
         assert _harvester_lines(tightened) == line_ys, f"disagreed at h={height}"
+
+
+def test_snapping_to_the_border_stacks_lines_up_from_the_bottom_rule():
+    region = {"x": 5, "y": 893, "w": 10, "h": 523}      # as measured at 1440p
+    snapped, line_ys = calibrate.snap_to_border(region)
+    assert (snapped["y"], snapped["h"]) == (896, 520)
+    assert snapped["y"] + snapped["h"] == region["y"] + region["h"]
+    assert _harvester_lines(snapped) == line_ys
 
 
 def test_a_full_stride_of_slack_is_left_on_whole_strides():

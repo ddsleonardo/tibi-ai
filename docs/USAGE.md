@@ -10,8 +10,7 @@ anywhere.
 ## The short version
 
 ```bash
-uv run tibiai calibrate videos/hunt.mp4   # once per capture setup
-uv run tibiai run       videos/hunt.mp4   # everything else
+uv run tibiai run videos/hunt.mp4   # calibrates first if needed, then everything else
 ```
 
 `tibiai run --from ocr videos/hunt.mp4` resumes partway through, which is what
@@ -21,21 +20,34 @@ you want after changing something mid-pipeline.
 
 ## 1. Calibrate
 
-Finds the Local Chat and Server Log windows in a frame near the end of the
-video, opens a browser to confirm or adjust, then tightens the crop onto the
-font's 13px line grid and captures a background plate for subtraction.
+Finds the Local Chat and Server Log windows from their borders, tightens the
+crop onto the font's 13px line grid and captures a background plate for
+subtraction. It also records every titled window in the sidebars (Skills, Hunt
+Analyser, each open backpack ...).
+
+This normally happens by itself: `tibiai run` calibrates a video that has no
+calibration, and so does the web UI shortly after a recording lands in
+`videos/`. Run it by hand to check or adjust the regions in the browser.
 
 ```bash
 uv run tibiai calibrate videos/hunt.mp4
+uv run tibiai calibrate videos/hunt.mp4 --auto          # browser only if detection is unsure
+uv run tibiai calibrate --new                           # --auto, for every uncalibrated video
 uv run tibiai calibrate videos/hunt.mp4 --rescan-bg     # redo the background only
-uv run tibiai calibrate videos/hunt.mp4 --no-browser    # headless, for the web UI
+uv run tibiai calibrate videos/hunt.mp4 --no-browser    # serve the page without opening it
 ```
 
-Writes `output/hunt/_calibration/` — `calibration.json`, `bg_<region>.png` and
-`linemap_<region>.png`.
+Writes `output/hunt/_calibration/` — `calibration.json`, `bg_<region>.png`,
+`linemap_<region>.png`, and `windows.json` with its overlay `windows.png`.
+Titles in `windows.json` are as drawn, so long ones end in `...`.
 
-Only re-run this when your screen layout changes. If a video has no calibration
-of its own, the pipeline falls back to `output/calibration.json`.
+`--auto` needs the same chat borders in at least two of three frames across the
+video. With `--no-browser` it fails instead of asking, which is what the web UI
+uses. Check for a warning about text left in a background plate: it means the
+chat was not cleared in the first 30 seconds (see [HOWTO.md](HOWTO.md)).
+
+If you run `tibiai harvest` directly on a video without a calibration, it falls
+back to `output/calibration.json`.
 
 ## 2. Harvest frames
 
@@ -175,7 +187,7 @@ output/
   hunt_presets.json       Hunt Planner presets
   calibration.json        optional fallback calibration
   <video>/
-    _calibration/         calibration.json, background plates, line maps
+    _calibration/         calibration.json, background plates, line maps, windows.json
     _frames_<region>/     harvested crops + manifest
     _crops_<region>/      canonical per-event crops + manifest
     server_log.json       OCR output

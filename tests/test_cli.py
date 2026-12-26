@@ -52,7 +52,24 @@ def test_delegate_reports_a_failing_stage_by_exit_code(monkeypatch):
     assert cli._delegate("fake", []) == 3
 
 
-def test_run_stops_at_the_first_failing_stage(monkeypatch, capsys):
+@pytest.fixture
+def calibrated(tmp_path, monkeypatch):
+    """Make `tibiai run` see video.mp4 as already calibrated."""
+    done = tmp_path / "calibration.json"
+    done.touch()
+    monkeypatch.setattr(cli, "calibration_path", lambda video: done)
+
+
+def test_run_calibrates_an_uncalibrated_video_first(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(cli, "calibration_path", lambda video: tmp_path / "missing.json")
+    monkeypatch.setattr(cli, "_delegate", lambda c, a: calls.append((c, a)) or 0)
+    assert cli._cmd_run(["video.mp4"]) == 0
+    assert calls[0] == ("calibrate", ["video.mp4", "--auto"])
+    assert [c for c, _ in calls[1:]] == [s for s, _ in cli._RUN_STAGES]
+
+
+def test_run_stops_at_the_first_failing_stage(calibrated, monkeypatch, capsys):
     calls = []
 
     def fake_delegate(command, argv):

@@ -35,14 +35,8 @@ and the OBS settings the OCR depends on.
 
 ## Use
 
-Calibrate once per capture setup — this is what tells the OCR where the chat
-windows are on your screen:
-
-```bash
-uv run tibiai calibrate videos/hunt.mp4
-```
-
-Then run the pipeline:
+Run the pipeline. It first finds the chat windows on your screen, and asks you
+to confirm them in the browser only if it is unsure:
 
 ```bash
 uv run tibiai run videos/hunt.mp4
@@ -76,7 +70,7 @@ Or run the halves separately — `uv run tibiai serve` and, in `frontend/`,
 
 | Stage | What it does |
 |-------|--------------|
-| `calibrate` | Finds the Local Chat and Server Log windows in a frame, snaps the crop to the font's 13px line grid, and captures a background plate for subtraction. |
+| `calibrate` | Finds the Local Chat and Server Log windows and every sidebar window in a frame, snaps the crop to the font's 13px line grid, and captures a background plate for subtraction. |
 | `harvest` | Walks the video and saves one crop per frame where the log changed. Cheap pixel diffing, no OCR. |
 | `crops` | Works out how many lines are genuinely new between consecutive frames and cuts one canonical crop per event, so nothing is read twice. |
 | `ocr` | Reads each crop with the template matcher, in parallel across cores. |

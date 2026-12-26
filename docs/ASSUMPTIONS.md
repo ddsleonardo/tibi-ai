@@ -21,6 +21,18 @@ Local Chat on the left, Server Log (with loot) on the right, both fully visible
 at the ⅔-mark frame `auto_detect` reads. Fewer than 3 vertical border clusters
 and auto-detection raises rather than guesses; the browser UI is the fallback.
 
+**1b. The client draws its borders the same way every time, and unscaled.**
+`core/windows.py` relies on fixed pixel offsets: 7 px between the two panes'
+bottom rules, the scrollbar divider 12 px inside each pane's right border, and
+every sidebar panel 175 px wide with its close button in the same corner. Lines
+stack upwards from the bottom rule, so `snap_to_border` gets the line grid from
+the border alone. A recording rescaled by OBS breaks all of this and is not
+recognised: `--auto` refuses it, and the browser flow falls back to the
+heuristics in [2]–[5] and [8].
+
+**1c. Left is Local Chat, right is Server Log.** Nothing checks this. `--auto`
+would swap the two logs without noticing if the panes were swapped.
+
 **2. The chat top border is exactly 2 px thick; every other UI border is 1 px.**
 `auto_detect` finds `y_top` by scanning the *bottom half* of the frame for the
 first consecutive pair of rows ≥70% filled. Toolbar and action-bar lines are
@@ -61,7 +73,7 @@ recording invalidates everything downstream from that point.
 
 **7. Both regions share the same vertical geometry.**
 `post_calibration` derives `y`, `h` and `line_start_phase` from one region and
-writes them to *all* of them (`calibrate.py:630-633`). Only `x`/`w` differ per
+writes them to *all* of them. Only `x`/`w` differ per
 region. This is what lets `harvest_video` compute one shared `LineMap`.
 
 **8. The font's 13 px stride means exactly 2 of the 13 row phases are blank.**

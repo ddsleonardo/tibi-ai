@@ -42,7 +42,7 @@ rather than setting it up.
 
 | # | Command | Module | Produces |
 |---|---------|--------|----------|
-| 1 | `tibiai calibrate` | `pipeline/calibrate.py` | `_calibration/` — regions, background plates, line map |
+| 1 | `tibiai calibrate` | `pipeline/calibrate.py` | `_calibration/` — regions, background plates, line map, `windows.json` |
 | 2 | `tibiai harvest` | `pipeline/frame_harvesting.py` | `_frames_<region>/` — one crop per changed frame |
 | 3 | `tibiai crops` | `pipeline/overlap_crops.py` | `_crops_<region>/` — canonical crops, new lines only |
 | 4 | `tibiai ocr` | `pipeline/run_ocr.py` | `server_log.json`, `local_chat.json` |
@@ -50,7 +50,8 @@ rather than setting it up.
 | 6 | `tibiai damage` | `pipeline/damage_summary.py` | `damage.csv`, `healing.csv`, `mana_drain.csv` + DB ingest |
 | 6 | `tibiai loot` | `pipeline/loot_summary.py` | `loot.csv` + DB ingest |
 
-`tibiai run <video>` chains stages 2–6. `tibiai proficiency` is optional and
+`tibiai run <video>` chains stages 2–6, calibrating first (`--auto`) if the
+video has no calibration; the web UI does the same for new files in `videos/`. `tibiai proficiency` is optional and
 standalone: it scans the first ~60s for the Weapon Proficiency window and reads
 the weapon + perks straight off raw frames.
 
@@ -82,6 +83,7 @@ videos/            raw footage (git-ignored)
 | `core/templates.py` | Message templates + fuzzy matcher (`match_line`). Fixed anchors, typed slots. |
 | `core/db.py` | SQLite store at `output/tibiai.db`. Idempotent per-video ingest; cross-hunt queries are a JOIN away. |
 | `core/tibiawiki.py` | Single place the TibiaWiki API is called from (`fetch_json`). |
+| `core/windows.py` | Finds the chat panes and every titled sidebar panel from their borders. |
 | `core/proficiency.py` | Weapon Proficiency window detection and field reading. |
 | `webui/report.py` | Queries the DB and shapes JSON for the Svelte charts. |
 | `webui/tasks.py` | Spawns stages as `python -m tibiai.pipeline.<stage>`, streams their logs. |

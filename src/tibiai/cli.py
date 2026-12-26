@@ -21,11 +21,12 @@ import sys
 from collections.abc import Sequence
 
 from tibiai import __version__
+from tibiai.paths import calibration_path
 
 # Subcommand → (module path, one-line help). Order defines --help order and the
 # order `tibiai run` executes stages in.
 _PIPELINE: dict[str, tuple[str, str]] = {
-    "calibrate":   ("tibiai.pipeline.calibrate",           "select the chat regions in a video (run once per capture setup)"),
+    "calibrate":   ("tibiai.pipeline.calibrate",           "locate the chat regions and game windows in a video"),
     "harvest":     ("tibiai.pipeline.frame_harvesting",    "scan the video and save one crop per changed frame"),
     "crops":       ("tibiai.pipeline.overlap_crops",       "detect line overlap and cut canonical per-event crops"),
     "ocr":         ("tibiai.pipeline.run_ocr",             "OCR the crops into structured log JSON"),
@@ -70,18 +71,21 @@ def _delegate(command: str, argv: Sequence[str]) -> int:
 
 
 def _cmd_run(argv: Sequence[str]) -> int:
-    """Chain every stage after calibration over one video."""
+    """Chain every stage over one video, calibrating it first if needed."""
     parser = argparse.ArgumentParser(
         prog="tibiai run",
-        description="Run the full pipeline on one video (calibrate it first).",
+        description="Run the full pipeline on one video, calibrating it first if needed.",
     )
     parser.add_argument("video", help="path to the gameplay video")
     parser.add_argument("--from", dest="start_at", choices=[s for s, _ in _RUN_STAGES],
                         default="harvest", help="stage to start from (default: harvest)")
     args = parser.parse_args(list(argv))
 
-    names = [s for s, _ in _RUN_STAGES]
-    for stage, extra in _RUN_STAGES[names.index(args.start_at):]:
+    names  = [s for s, _ in _RUN_STAGES]
+    stages = _RUN_STAGES[names.index(args.start_at):]
+    if args.start_at == "harvest" and not calibration_path(args.video).exists():
+        stages = [("calibrate", ["--auto"]), *stages]
+    for stage, extra in stages:
         print(f"\n=== tibiai {stage} ===", flush=True)
         code = _delegate(stage, [args.video, *extra])
         if code != 0:
@@ -114,7 +118,6 @@ def _build_parser() -> argparse.ArgumentParser:
         description="Turn Tibia gameplay footage into a structured combat log.",
         epilog=(
             "Typical first run:\n"
-            "  tibiai calibrate videos/hunt.mp4\n"
             "  tibiai run videos/hunt.mp4\n\n"
             "Every subcommand takes --help of its own."
         ),

@@ -13,8 +13,16 @@ After the user confirms regions, the script automatically:
   3. Scans the first --scan-seconds of the video for the emptiest frame per
      region and saves it as bg_<region>.png.
 
+It also locates every titled sidebar panel (Skills, Hunt Analyser, backpacks ...)
+and saves them to windows.json, with an overlay in windows.png.
+
+With --auto the browser step is skipped whenever the chat borders are found in
+the same place at several points of the video.
+
 Usage:
     tibiai calibrate videos/<video>.mp4
+    tibiai calibrate videos/<video>.mp4 --auto
+    tibiai calibrate --new                        # every uncalibrated video
     tibiai calibrate videos/<video>.mp4 --rescan-bg   # redo bg only
 """
 
@@ -22,6 +30,7 @@ import argparse
 import http.server
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -33,8 +42,17 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from tibiai.core.ocr import BRIGHTNESS_THRESHOLD, GAME_LINE_STRIDE
-from tibiai.paths import output_dir as output_dir_for
+from tibiai.core.ocr import (
+    BRIGHTNESS_THRESHOLD,
+    GAME_LINE_STRIDE,
+    binarize_colored,
+    binarize_white,
+    ocr_line,
+    prepare_glyphs,
+)
+from tibiai.core.windows import draw_windows, find_chat_regions, find_panels
+from tibiai.paths import VIDEOS_DIR, calibration_path
+from tibiai.webui.videos_meta import discover_videos
 
 GLYPH_HEIGHT: int = 11   # pixel height of each text glyph (11px glyph + 2px gap = 13px stride)
 
@@ -48,6 +66,8 @@ INPUT_BOX_MAX_HEIGHT: int = 60
 # Seconds to keep the calibration server up after the work finishes, so the
 # page can show the final state before the process exits.
 _STATUS_LINGER: float = 10.0
+# Points of the video --auto compares. The layout must be the same at all of them.
+AUTO_FRACTIONS: tuple[float, ...] = (1 / 3, 1 / 2, 2 / 3)
 
 
 # ── Frame extraction ────────────────────────────────────────────────────────────
@@ -129,7 +149,10 @@ def _find_text_area_bottom(
 def auto_detect(frame: np.ndarray) -> dict:
     """Detect Local Chat and Server Log regions from the frame.
 
-    Strategy:
+    The pane borders are matched exactly first (``windows.find_chat_regions``).
+    What follows is the fallback for a chat drawn differently, such as in a
+    rescaled recording, and its result needs checking by eye:
+
     - The chat top border is a 2-pixel-thick horizontal line.  Toolbar/action-bar
       lines are 1px thick.  We find the first consecutive pair of rows with >70%
       fill in the bottom half of the frame — that is the chat border.
@@ -146,6 +169,9 @@ def auto_detect(frame: np.ndarray) -> dict:
 
     Returns {local_chat: {x,y,w,h}, server_log: {x,y,w,h}}.
     """
+    if (regions := find_chat_regions(frame)) is not None:
+        return regions
+
     fh, fw = frame.shape[:2]
     bw = _binarize(frame)
 
@@ -235,6 +261,21 @@ def auto_detect(frame: np.ndarray) -> dict:
     }
 
 
+def auto_detect_video(video_path: str) -> dict:
+    """Return the chat regions if they can be trusted without a human check.
+
+    The borders must be found in at least two of the ``AUTO_FRACTIONS`` frames
+    and agree wherever they are found. Raises ValueError otherwise.
+    """
+    found = [r for f in AUTO_FRACTIONS
+             if (r := find_chat_regions(extract_frame(video_path, f))) is not None]
+    if len(found) < 2:
+        raise ValueError(f"chat borders found in only {len(found)} of {len(AUTO_FRACTIONS)} frames")
+    if any(r != found[0] for r in found):
+        raise ValueError("the chat windows move or resize during the video")
+    return found[0]
+
+
 # ── Line-based tightening ──────────────────────────────────────────────────────
 
 def tighten_to_lines(region: dict, frame: np.ndarray) -> tuple[dict, list[int]]:
@@ -304,6 +345,19 @@ def tighten_to_lines(region: dict, frame: np.ndarray) -> tuple[dict, list[int]]:
 
     line_ys = [1 + i * GAME_LINE_STRIDE for i in range(n_lines)]
     return tightened, line_ys
+
+
+def snap_to_border(region: dict) -> tuple[dict, list[int]]:
+    """Like tighten_to_lines, for a region whose bottom row is the pane's own rule.
+
+    The client stacks lines upwards from that rule, so the grid follows from
+    the border alone and no text has to be on screen.
+    """
+    n_lines = region["h"] // GAME_LINE_STRIDE
+    new_h   = n_lines * GAME_LINE_STRIDE
+    snapped = {**region, "y": region["y"] + region["h"] - new_h, "h": new_h,
+               "line_start_phase": 1}
+    return snapped, [1 + i * GAME_LINE_STRIDE for i in range(n_lines)]
 
 
 def save_linemap_vis(cal_dir: Path, regions: dict, frame: np.ndarray, line_ys: list[int]) -> None:
@@ -385,6 +439,21 @@ def scan_video_for_bg(
 
     cap.release()
     return best
+
+
+def count_text_lines(plate: np.ndarray) -> int:
+    """Count the timestamped lines left in a background plate.
+
+    Any text in the plate is subtracted from every frame, so chat lines drawn
+    over it go missing. A usable plate has none.
+    """
+    glyphs = prepare_glyphs()
+    count  = 0
+    for y in range(1, plate.shape[0] - GLYPH_HEIGHT + 1, GAME_LINE_STRIDE):
+        strip = plate[y : y + GLYPH_HEIGHT]
+        count += any(re.match(r"\d\d:\d\d", ocr_line(to_bw(strip), glyphs)[0])
+                     for to_bw in (binarize_white, binarize_colored))
+    return count
 
 
 # ── Browser UI ─────────────────────────────────────────────────────────────────
@@ -700,6 +769,7 @@ def post_calibration(
       1. Seek to the video midpoint, find exact line positions, tighten regions.
       2. Save linemap visualisations.
       3. Scan first scan_seconds for background frames and save bg templates.
+      4. Locate every sidebar panel and save windows.json + windows.png.
     """
     cal     = json.loads(cal_path.read_text())
     cal_dir = cal_path.parent
@@ -710,7 +780,11 @@ def post_calibration(
 
     ref_name   = "local_chat" if "local_chat" in cal else next(iter(cal))
     ref_region = cal[ref_name]
-    tightened, line_ys = tighten_to_lines(ref_region, mid_frame)
+    detected   = (find_chat_regions(mid_frame) or {}).get(ref_name)
+    if detected and all(detected[k] == ref_region[k] for k in ("y", "h")):
+        tightened, line_ys = snap_to_border(ref_region)
+    else:   # adjusted by hand, or the borders were not recognised
+        tightened, line_ys = tighten_to_lines(ref_region, mid_frame)
     n_lines = len(line_ys)
     print(f"  {n_lines} lines detected  →  y={tightened['y']}  h={tightened['h']}  "
           f"(line_start_phase=1: 1 gap row top + bottom)")
@@ -733,17 +807,111 @@ def post_calibration(
         span += f" (extend up to +{bg_extend:.0f}s if not empty)"
     print(f"\nScanning {span} for background frames ...")
     bg_results = scan_video_for_bg(video_path, cal, bg_from, bg_to, bg_extend)
+    warnings   = []
     for name, (crop, frame_num, ts, score) in bg_results.items():
         out_path = cal_dir / f"bg_{name}.png"
         cv2.imwrite(str(out_path), crop)
         print(f"  bg_{name}.png  ← frame {frame_num} ({ts}), {int(score)} bright pixels")
+        if n_text := count_text_lines(crop):
+            warnings.append(f"bg_{name}.png still holds {n_text} lines of text; "
+                            "log lines drawn over them can be lost")
+
+    # ── Step 4: every other window ────────────────────────────────────────────
+    print("\nLocating game windows ...")
+    panels = find_panels(mid_frame)
+    if not panels:
+        warnings.append("no sidebar panels found; the recording may be rescaled")
+    for p in panels:
+        print(f"  {p.title:<20} x={p.x}  y={p.y}  w={p.w}  h={p.h}")
+    (cal_dir / "windows.json").write_text(json.dumps(
+        {"windows": [p.as_dict() for p in panels], "warnings": warnings}, indent=2))
+    cv2.imwrite(str(cal_dir / "windows.png"), draw_windows(mid_frame, panels, cal))
+    for w in warnings:
+        print(f"  Warning: {w}")
+
+
+def calibrate_auto(video_path: str, cal_path: Path, *bg_args: float) -> None:
+    """Calibrate without a browser. Raises ValueError if it needs a human."""
+    regions = auto_detect_video(video_path)
+    # Work next to the real directory and move the files over at the end, with
+    # calibration.json last: an interrupted run must not look calibrated.
+    partial = cal_path.parent.with_name("_calibration.partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    partial.mkdir(parents=True)
+    work_path = partial / cal_path.name
+    work_path.write_text(json.dumps(regions, indent=2))
+    try:
+        post_calibration(video_path, work_path, *bg_args)
+        cal_path.parent.mkdir(exist_ok=True)
+        for f in sorted(partial.iterdir(), key=lambda f: f == work_path):
+            f.replace(cal_path.parent / f.name)
+    finally:
+        shutil.rmtree(partial, ignore_errors=True)
+    print(f"  Calibrated → {cal_path.parent}")
+
+
+def calibrate_interactive(
+    video_path: str, cal_path: Path, open_browser: bool, *bg_args: float
+) -> None:
+    """Detect the regions and have the user confirm them in the browser."""
+    print(f"Extracting calibration frame from {video_path} ...")
+    frame = extract_frame(video_path)
+    fh, fw = frame.shape[:2]
+    print(f"  Frame size: {fw}×{fh}")
+
+    print("Auto-detecting chat windows ...")
+    try:
+        regions = auto_detect(frame)
+        lc, sl = regions["local_chat"], regions["server_log"]
+        print(f"  Local Chat : x={lc['x']}  y={lc['y']}  w={lc['w']}  h={lc['h']}")
+        print(f"  Server Log : x={sl['x']}  y={sl['y']}  w={sl['w']}  h={sl['h']}")
+    except ValueError as e:
+        print(f"  Auto-detection failed: {e}")
+        print("  Falling back to full-frame halves — adjust in the browser.")
+        mid = fw // 2
+        y0  = fh // 2
+        regions = {
+            "local_chat": {"x": 0,   "y": y0, "w": mid,      "h": fh - y0},
+            "server_log": {"x": mid, "y": y0, "w": fw - mid, "h": fh - y0},
+        }
+
+    run_browser_ui(
+        frame, regions, cal_path,
+        open_browser=open_browser,
+        on_confirm=lambda: post_calibration(video_path, cal_path, *bg_args),
+    )
+
+
+def _run_auto(videos: list[Path], no_browser: bool, *bg_args: float) -> int:
+    """Calibrate each video unattended, then ask about the ones that need it."""
+    unsure = []
+    for video in videos:
+        print(f"\n=== {video.name} ===", flush=True)
+        try:
+            calibrate_auto(str(video), calibration_path(video), *bg_args)
+        except (ValueError, RuntimeError) as exc:
+            print(f"  Cannot calibrate automatically: {exc}")
+            unsure.append(video)
+    if no_browser:
+        for video in unsure:
+            print(f"Needs calibrating by hand: tibiai calibrate {video}")
+        return 1 if unsure else 0
+    for video in unsure:
+        calibrate_interactive(str(video), calibration_path(video), True, *bg_args)
+    return 0
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 
-def main():
+def main() -> int | None:
     parser = argparse.ArgumentParser(description="Calibrate dual-chat window regions")
-    parser.add_argument("video", help="Path to the video file")
+    parser.add_argument("video", nargs="?", help="Path to the video file")
+    parser.add_argument("--auto", action="store_true",
+                        help="Skip the browser when the chat borders are found reliably. "
+                             "Otherwise the browser opens as usual, or with --no-browser "
+                             "the command fails.")
+    parser.add_argument("--new", action="store_true",
+                        help="Run --auto on every video in videos/ that has no calibration yet.")
     parser.add_argument("--rescan-bg", action="store_true",
                         help="Re-scan for background frames without re-opening the browser UI. "
                              "Requires calibration.json to already exist.")
@@ -771,17 +939,26 @@ def main():
                              "Omit to update all regions.")
     args = parser.parse_args()
 
-    video_name = Path(args.video).stem
-    output_dir = output_dir_for(video_name)
-    cal_dir    = output_dir / "_calibration"
-    cal_path   = cal_dir / "calibration.json"
+    bg_args = (args.bg_from, args.bg_to, args.bg_extend)
+    if args.new == bool(args.video):
+        parser.error("give either a video or --new")
+    if args.new:
+        videos = [VIDEOS_DIR / name for name in discover_videos()
+                  if not calibration_path(name).exists()]
+        print(f"{len(videos)} video(s) without a calibration.")
+        return _run_auto(videos, args.no_browser, *bg_args)
+    if args.auto:
+        return _run_auto([Path(args.video)], args.no_browser, *bg_args)
+
+    cal_path = calibration_path(args.video)
+    cal_dir  = cal_path.parent
 
     if args.post_calibration:
         if not cal_path.exists():
             print(f"Error: {cal_path} not found. Confirm regions first.")
             sys.exit(1)
         print("Running post-calibration (line-tighten + bg scan) ...")
-        post_calibration(args.video, cal_path, args.bg_from, args.bg_to, args.bg_extend)
+        post_calibration(args.video, cal_path, *bg_args)
         print("Done.")
         return
 
@@ -825,36 +1002,9 @@ def main():
             print(f"  bg_{name}.png  ← frame {frame_num} ({ts}), {int(score)} bright pixels")
         return
 
-    print(f"Extracting calibration frame from {args.video} ...")
-    frame = extract_frame(args.video)
-    fh, fw = frame.shape[:2]
-    print(f"  Frame size: {fw}×{fh}")
-
-    print("Auto-detecting chat windows ...")
-    try:
-        regions = auto_detect(frame)
-        lc, sl = regions["local_chat"], regions["server_log"]
-        print(f"  Local Chat : x={lc['x']}  y={lc['y']}  w={lc['w']}  h={lc['h']}")
-        print(f"  Server Log : x={sl['x']}  y={sl['y']}  w={sl['w']}  h={sl['h']}")
-    except ValueError as e:
-        print(f"  Auto-detection failed: {e}")
-        print("  Falling back to full-frame halves — adjust in the browser.")
-        mid = fw // 2
-        y0  = fh // 2
-        regions = {
-            "local_chat": {"x": 0,   "y": y0, "w": mid,      "h": fh - y0},
-            "server_log": {"x": mid, "y": y0, "w": fw - mid, "h": fh - y0},
-        }
-
-    run_browser_ui(
-        frame, regions, cal_path,
-        open_browser=not args.no_browser,
-        on_confirm=lambda: post_calibration(
-            args.video, cal_path, args.bg_from, args.bg_to, args.bg_extend
-        ),
-    )
+    calibrate_interactive(args.video, cal_path, not args.no_browser, *bg_args)
     print("\nDone. You can now run frame_harvesting.py.")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
