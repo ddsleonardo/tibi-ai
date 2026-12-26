@@ -16,6 +16,7 @@ The old aggregation code lives in git history (see commit 7f47582's parent).
 
 from __future__ import annotations
 
+import itertools
 import json
 
 import pandas as pd
@@ -932,6 +933,51 @@ def build_summaries() -> dict[str, dict]:
             "creatures":  totals(hits, "creature", {}),
         }
     return out
+
+
+# Kills in a steady hunt come well under half a minute apart.
+IDLE_SECONDS = 30.0
+
+
+def build_kill_timeline(stem: str, duration_s: float | None = None) -> dict:
+    """When each creature died, in seconds into the video, and the lulls between.
+
+    ``idle`` holds every stretch of IDLE_SECONDS or more without a kill, the
+    ones before the first and after the last included. Counts the same kills as
+    ``build_summaries``.
+    """
+    conn = db.connect()
+    try:
+        rows = conn.execute(
+            "SELECT d.frame, d.timestamp, d.creature FROM damage d "
+            "JOIN videos v ON v.id = d.video_id "
+            "WHERE v.stem = ? AND d.kill = 1 AND d.player IS NOT NULL "
+            "AND d.creature IS NOT NULL ORDER BY d.frame", (stem,)
+        ).fetchall()
+    finally:
+        conn.close()
+    if not rows:
+        return {"fps": None, "duration_s": duration_s, "kills": [], "idle": []}
+
+    kills = [{"t": _video_seconds(r["timestamp"]), "creature": r["creature"]} for r in rows]
+    last  = kills[-1]["t"]
+    end   = max(duration_s or 0.0, last)
+    edges = [0.0, *(k["t"] for k in kills), end]
+    return {
+        "fps":        rows[-1]["frame"] / last if last else None,
+        "duration_s": end,
+        "kills":      kills,
+        "idle":       [{"start": a, "end": b} for a, b in itertools.pairwise(edges)
+                       if b - a >= IDLE_SECONDS],
+    }
+
+
+def _video_seconds(timestamp: str) -> float:
+    """"38:32.17" → 2312.17"""
+    total = 0.0
+    for part in timestamp.split(":"):
+        total = total * 60 + float(part)
+    return total
 
 
 def build_loot_summary(stem: str) -> dict:

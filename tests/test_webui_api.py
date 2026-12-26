@@ -155,3 +155,10 @@ def test_reading_again_drops_the_parsed_logs_but_keeps_the_answers(client, tmp_p
         (out / f).write_text("{}")
     client.post("/api/videos/hunt.mp4/reset/run_ocr")
     assert [p.name for p in out.iterdir()] == ["entity_map.json"]
+
+
+def test_kill_timeline_answers_before_a_hunt_is_analysed(client, tmp_path, monkeypatch):
+    from tibiai.core import db
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "tibiai.db")
+    assert client.get("/api/videos/hunt.mp4/kill-timeline").json()["kills"] == []
+    assert client.get("/api/videos/never_recorded.mp4/kill-timeline").status_code == 404

@@ -19,6 +19,14 @@ export interface VideoMedia {
 
 export interface HuntTotal { name: string; damage: number; kills: number }
 
+/** Times are seconds into the video. `idle` is every long stretch without a kill. */
+export interface KillTimelineData {
+  fps: number | null
+  duration_s: number | null
+  kills: { t: number; creature: string }[]
+  idle: { start: number; end: number }[]
+}
+
 /** Headline numbers of one analysed hunt. Lists are by damage, most first. */
 export interface HuntSummary {
   t_start: string | null
@@ -485,6 +493,8 @@ export const api = {
     request<Record<string, number>>('/item-values', json('PUT', { item, value })),
   manaDrain: (name: string) =>
     request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/mana-drain`),
+  killTimeline: (name: string) =>
+    request<KillTimelineData>(`/videos/${encodeURIComponent(name)}/kill-timeline`),
   frameUrl: (name: string, frame: number, w?: number) =>
     `${base}/videos/${encodeURIComponent(name)}/frame/${frame}${w ? `?w=${w}` : ''}`,
   updateTags: (name: string, patch: Partial<Pick<VideoRecord, 'dungeon' | 'party' | 'level' | 'tags' | 'notes'>>) =>

@@ -407,6 +407,14 @@ def get_creature_healing(name: str) -> dict:
     return report.build_creature_healing(Path(name).stem)
 
 
+@app.get("/api/videos/{name}/kill-timeline")
+def get_kill_timeline(name: str) -> dict:
+    """Every kill's time in the video, and the stretches without one."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return report.build_kill_timeline(Path(name).stem, media.probe(name)["duration_s"])
+
+
 @app.get("/api/videos/{name}/loot-summary")
 def get_loot_summary(name: str) -> dict:
     """Per-creature loot drops, for the loot table on the summary tab."""
