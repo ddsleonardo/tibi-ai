@@ -59,6 +59,10 @@ export interface OcrSegment {
   glyph: 'word' | 'char'
   /** Each matched glyph: [x_start, x_end, text]. A word glyph is a single one. */
   chars?: [number, number, string][]
+  /** What character glyphs alone read here, when that is not what the word glyph says. */
+  letters?: string
+  /** [x_start, x_end, text] of the word there, going by the letters. */
+  whole_word?: [number, number, string] | null
 }
 
 export interface OcrSampleLine {
