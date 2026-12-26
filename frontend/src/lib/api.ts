@@ -6,6 +6,28 @@ export interface VideoRecord {
   tags: string[]
   notes: string
   status: Record<string, string>
+  media: VideoMedia
+}
+
+/** Read from the file itself; null where it could not be opened. */
+export interface VideoMedia {
+  size_bytes: number
+  duration_s: number | null
+  width: number | null
+  height: number | null
+}
+
+export interface HuntTotal { name: string; damage: number; kills: number }
+
+/** Headline numbers of one analysed hunt. Lists are by damage, most first. */
+export interface HuntSummary {
+  t_start: string | null
+  t_end: string | null
+  duration_s: number | null
+  damage: number
+  kills: number
+  players: HuntTotal[]
+  creatures: HuntTotal[]
 }
 
 export interface TaskSnapshot {
@@ -383,6 +405,10 @@ export interface GameWindows {
 export const api = {
   videos: () => request<VideoRecord[]>('/videos'),
   video: (name: string) => request<VideoRecord>(`/videos/${encodeURIComponent(name)}`),
+  /** Keyed by filename without its extension; only analysed hunts are in it. */
+  summaries: () => request<Record<string, HuntSummary>>('/summaries'),
+  thumbnailUrl: (name: string, view: 'full' | 'game') =>
+    `${base}/videos/${encodeURIComponent(name)}/thumbnail?view=${view}`,
   steps: () => request<string[]>('/steps'),
   report: (name: string) =>
     request<BattleReportData>(`/videos/${encodeURIComponent(name)}/report`),

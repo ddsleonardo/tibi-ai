@@ -1,31 +1,44 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 :root {
-  --bg:       #0f172a;
-  --surface:  #1e293b;
-  --surface2: #263348;
-  --border:   #334155;
-  --border2:  #475569;
-  --text:     #f1f5f9;
-  --text2:    #94a3b8;
-  --text3:    #64748b;
+  color-scheme: dark;
+  --bg:       #12110f;
+  --surface:  #1b1917;
+  --surface2: #27241f;
+  --border:   #35312b;
+  --border2:  #4f493f;
+  --text:     #f4f0e8;
+  --text2:    #b8b0a3;
+  --text3:    #918979;
+  /* Brand and primary actions. Charts and states use the colours below it. */
+  --gold:     #dba842;
+  --gold-h:   #ecc067;
+  --on-gold:  #1d1606;
   --blue:     #3b82f6;
   --blue-d:   #2563eb;
   --green:    #22c55e;
   --green-d:  #16a34a;
   --red:      #ef4444;
   --amber:    #f59e0b;
+  --page:     1440px;
 }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   line-height: 1.5;
 }
 
-::-webkit-scrollbar          { width: 6px; height: 6px; }
-::-webkit-scrollbar-track    { background: var(--surface); }
-::-webkit-scrollbar-thumb    { background: var(--border2); border-radius: 3px; }
+button, input, select { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+::-webkit-scrollbar          { width: 8px; height: 8px; }
+::-webkit-scrollbar-track    { background: transparent; }
+::-webkit-scrollbar-thumb    { background: var(--border2); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

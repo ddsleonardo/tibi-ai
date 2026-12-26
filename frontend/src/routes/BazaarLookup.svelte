@@ -302,7 +302,7 @@
 </div>
 
 <style>
-  .bl-root  { padding: 1.5rem 2rem; max-width: 960px; }
+  .bl-root  { padding: 1.5rem 2rem; max-width: 960px; margin-left: max(0px, calc((100% - var(--page)) / 2)); }
   .bl-title { margin: 0; font-size: 1.1rem; font-weight: 600; color: var(--text); }
   .bl-header {
     display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;

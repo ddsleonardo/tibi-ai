@@ -1,15 +1,19 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type GlyphMatchItem, type GameWindows } from '../lib/api'
+  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type GlyphMatchItem, type GameWindows, type HuntSummary } from '../lib/api'
   import BuildPanel from '../lib/BuildPanel.svelte'
   import WeaponProficiency from '../lib/WeaponProficiency.svelte'
   import StatusBadge from '../lib/StatusBadge.svelte'
   import GlyphReviewer from '../lib/GlyphReviewer.svelte'
   import GlyphFilter from '../lib/GlyphFilter.svelte'
   import BattleReport from '../lib/BattleReport.svelte'
+  import HuntOverview from '../lib/HuntOverview.svelte'
+  import VideoHeader from '../lib/VideoHeader.svelte'
+  import { isAnalysed, requiredSteps, stepLabel, STEP_INFO } from '../lib/steps'
 
   export let name: string
-  export let onBack: () => void
+  /** From the URL: '', 'overview', 'pipeline', 'build' or 'report'. */
+  export let section: string
 
   let video: VideoRecord | null = null
   let steps: string[] = []
@@ -18,13 +22,31 @@
   let error = ''
   let timer: ReturnType<typeof setInterval>
 
-  // Collapsible column state
-  let colStepsOpen = true
-  let colFrameOpen = true
-  let colBuildOpen  = true
+  const here = `#/videos/${encodeURIComponent(name)}`
+  const TABS = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'pipeline', label: 'Pipeline' },
+    { key: 'build',    label: 'Build' },
+  ]
+  $: analysed = !!video && isAnalysed(video.status)
+  // Decided once, on arrival: a run finishing must not pull the user off the
+  // pipeline tab they are watching.
+  let landing = ''
+  $: if (video && !landing) landing = analysed ? 'overview' : 'pipeline'
+  $: tab = TABS.some((t) => t.key === section) ? section : landing
 
-  // Battle report overlay
-  let showReport = false
+  let summary: HuntSummary | null = null
+  let summaryLoaded = false
+  $: if (analysed) loadSummary()
+  async function loadSummary() {
+    try {
+      summary = (await api.summaries())[name.replace(/\.[^.]+$/, '')] ?? null
+    } catch (e: unknown) {
+      error = String(e)
+    } finally {
+      summaryLoaded = true
+    }
+  }
 
   // Calibration
   let calOpening = false
@@ -179,61 +201,9 @@
   // Steps that spawn non-interactively without any extra setup
   const FULLY_AUTO = new Set(['frame_harvest', 'overlap_crops', 'run_ocr', 'loot_summary'])
 
-  // Tag editor
-  let tagDraft: { dungeon: string; party: string; level: string; tags: string[]; notes: string } | null = null
-  let tagSaving = false
-  let tagSaved = false
-  let newTag = ''
-
-  function initTagDraft(v: VideoRecord) {
-    tagDraft = {
-      dungeon: v.dungeon,
-      party:   v.party,
-      level:   v.level != null ? String(v.level) : '',
-      tags:    [...v.tags],
-      notes:   v.notes,
-    }
-  }
-
-  function addTag() {
-    const t = newTag.trim()
-    if (!t || !tagDraft) return
-    if (!tagDraft.tags.includes(t)) tagDraft = { ...tagDraft, tags: [...tagDraft.tags, t] }
-    newTag = ''
-  }
-
-  function removeTag(i: number) {
-    if (!tagDraft) return
-    tagDraft = { ...tagDraft, tags: tagDraft.tags.filter((_, idx) => idx !== i) }
-  }
-
-  async function saveTags() {
-    if (!tagDraft) return
-    addTag() // commit any partially-typed tag
-    tagSaving = true
-    try {
-      const patch: Record<string, unknown> = {
-        dungeon: tagDraft.dungeon,
-        party:   tagDraft.party,
-        level:   tagDraft.level !== '' ? parseInt(tagDraft.level) : null,
-        tags:    tagDraft.tags,
-        notes:   tagDraft.notes,
-      }
-      await api.updateTags(name, patch as Parameters<typeof api.updateTags>[1])
-      tagSaved = true
-      setTimeout(() => tagSaved = false, 2000)
-      await load()
-    } catch (e: unknown) {
-      error = String(e)
-    } finally {
-      tagSaving = false
-    }
-  }
-
   async function load() {
     try {
       ;[video, steps] = await Promise.all([api.video(name), api.steps()])
-      if (!tagDraft && video) initTagDraft(video)
     } catch (e: unknown) {
       error = String(e)
     }
@@ -247,6 +217,7 @@
       const updated = await api.task(t.task_id)
       tasks = { ...tasks, [step]: updated }
       checkSentinel(step, tasks[step])
+      if (step === 'damage_summary' && prev === 'running' && updated.status === 'done') await loadSummary()
       if (step === 'learn_word_glyphs' && prev === 'running' && updated.status === 'done') {
         await loadGlyphCandidates()
       }
@@ -304,6 +275,7 @@
   }
 
   onMount(() => {
+    window.scrollTo(0, 0)
     load()
     loadActiveTasks()
     loadGlyphFilter()
@@ -423,6 +395,8 @@
   }
 
   // Reactive map so Svelte re-derives statuses whenever tasks or video changes.
+  // The one step to run next gets the primary button.
+  $: nextStep = requiredSteps(steps).find((s) => stepStatuses[s] !== 'done')
   $: stepStatuses = Object.fromEntries(steps.map(s => [s, stepStatus(s)]))
 
   function formatDuration(t: TaskSnapshot): string {
@@ -436,71 +410,38 @@
   }
 </script>
 
-<div class="container">
-  <button class="back-btn" on:click={onBack}>← Back</button>
-  <h1>{name}</h1>
+<main>
+  <a class="back" href="#/">← Recordings</a>
 
   {#if error}
-    <p class="error">{error}</p>
+    <p class="error" role="alert">{error}</p>
   {/if}
 
   {#if video}
-    <div class="main-layout">
+    <VideoHeader {video} {analysed} reportHref="{here}/report" onSaved={load} />
 
-    <!-- ── Frame column ───────────────────────────────────────────────────── -->
-    <div class="panel-col col-frame" class:is-collapsed={!colFrameOpen}>
-      <button class="col-header" on:click={() => colFrameOpen = !colFrameOpen}>
-        <span class="col-title">Frame</span>
-        <span class="col-chevron">{colFrameOpen ? '◀' : '▶'}</span>
-      </button>
-      <div class="col-body" hidden={!colFrameOpen}>
-        <img
-          class="thumbnail"
-          src="/api/videos/{encodeURIComponent(name)}/thumbnail"
-          alt="mid-video frame"
-        />
-      </div>
-    </div> <!-- /col-frame -->
+    <!-- Tabs replace the URL instead of adding to it, so Back leaves the video. -->
+    <nav class="tabs" aria-label="Sections">
+      {#each TABS as t (t.key)}
+        <a href="{here}/{t.key}" class:active={tab === t.key} aria-current={tab === t.key ? 'page' : undefined}
+           on:click|preventDefault={() => location.replace(`${here}/${t.key}`)}>{t.label}</a>
+      {/each}
+    </nav>
 
-    <!-- ── Pipeline steps column ─────────────────────────────────────────── -->
-    <div class="panel-col col-steps" class:is-collapsed={!colStepsOpen}>
-      <button class="col-header" on:click={() => colStepsOpen = !colStepsOpen}>
-        <span class="col-title">Pipeline</span>
-        <span class="col-chevron">{colStepsOpen ? '◀' : '▶'}</span>
-      </button>
-      {#if colStepsOpen}
-    {#if tagDraft}
-      <div class="tag-form">
-        <label>Dungeon<input bind:value={tagDraft.dungeon} /></label>
-        <label>Party
-          <select bind:value={tagDraft.party}>
-            <option value="">—</option>
-            <option value="solo">solo</option>
-            <option value="duo">duo</option>
-            <option value="team">team</option>
-          </select>
-        </label>
-        <label>Level<input type="number" bind:value={tagDraft.level} /></label>
-        <label class="tags-label">Tags
-          <div class="tag-chips-field">
-            {#each tagDraft.tags as tag, i}
-              <span class="tag-chip">{tag}<button class="tag-del" on:click|preventDefault={() => removeTag(i)}>×</button></span>
-            {/each}
-            <input
-              class="tag-new-input"
-              bind:value={newTag}
-              placeholder={tagDraft.tags.length === 0 ? 'Add tag…' : ''}
-              on:keydown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } if (e.key === 'Backspace' && newTag === '') removeTag(tagDraft!.tags.length - 1) }}
-            />
-          </div>
-        </label>
-        <label class="notes-label">Notes<input bind:value={tagDraft.notes} /></label>
-        <button class="btn btn-save" on:click={saveTags} disabled={tagSaving}>
-          {tagSaved ? '✓ Saved' : tagSaving ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    {/if}
-
+    {#if tab === 'overview'}
+      {#if summary}
+        <HuntOverview {name} {summary} />
+      {:else if !analysed || summaryLoaded}
+        <div class="nothing">
+          <p>{analysed ? 'No damage was found in this recording.' : 'This recording has not been analysed yet.'}</p>
+          {#if !analysed}<a href="{here}/pipeline" on:click|preventDefault={() => location.replace(`${here}/pipeline`)}>Go to the pipeline</a>{/if}
+        </div>
+      {/if}
+      <figure>
+        <figcaption>Full frame, halfway through</figcaption>
+        <img src={api.thumbnailUrl(name, 'full')} alt="Whole screen halfway through the recording" loading="lazy" />
+      </figure>
+    {:else if tab === 'pipeline'}
     <div class="steps">
       {#each steps as step}
         {@const st = stepStatuses[step] ?? 'not_started'}
@@ -514,7 +455,10 @@
              class:status-failed={st === 'failed'}>
           <div class="step-header">
             <StatusBadge status={st} {step} />
-            <span class="step-name">{step}</span>
+            <div class="step-name">
+              {stepLabel(step)}{#if STEP_INFO[step]?.optional}<span class="optional">Optional</span>{/if}
+              <span class="about">{STEP_INFO[step]?.about ?? ''}</span>
+            </div>
             {#if task}
               <span class="step-dur">{formatDuration(task)}</span>
             {/if}
@@ -522,14 +466,14 @@
               {#if st === 'running'}
                 <button class="btn btn-cancel" on:click={() => cancel(step)}>Cancel</button>
               {:else if step === 'calibrate'}
-                <button class="btn btn-run" on:click={openCalibration} disabled={calOpening}>
+                <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={openCalibration} disabled={calOpening}>
                   {calOpening ? 'Starting…' : st === 'done' ? 'Re-calibrate' : 'Calibrate'}
                 </button>
                 <label class="cal-extend" title="If the default window has no fully empty frame, keep scanning this many extra seconds for the background.">
                   +<input type="number" min="0" step="5" bind:value={calBgExtend} disabled={calOpening} />s
                 </label>
               {:else if step === 'learn_word_glyphs'}
-                <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
                   {st === 'done' ? 'Re-scan' : 'Scan'}
                 </button>
                 {#if st === 'done' || glyphCandidates.length > 0}
@@ -538,7 +482,7 @@
                   </button>
                 {/if}
               {:else if step === 'run_ocr'}
-                <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
                   {st === 'done' ? 'Re-run' : 'Run'}
                 </button>
                 <button class="btn btn-sample"
@@ -560,7 +504,7 @@
                   </button>
                 {/if}
               {:else if step === 'damage_summary'}
-                <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
                   {st === 'done' ? 'Re-run' : 'Run'}
                 </button>
                 <button class="btn btn-view" on:click={() => showModifiers ? (showModifiers = false) : loadAndShowModifiers()}>
@@ -570,7 +514,7 @@
                   Summons
                 </button>
               {:else if isRunnable(step)}
-                <button class="btn {st === 'done' ? 'btn-rerun' : 'btn-run'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
                   {st === 'done' ? 'Re-run' : 'Run'}
                 </button>
               {:else}
@@ -808,7 +752,7 @@
         {#if activeLog === step && task}
           <div class="log-panel">
             <div class="log-header">
-              <strong>{step}</strong>
+              <strong>{stepLabel(step)}</strong>
               <span class="log-status">{task.status}</span>
               <span class="log-cmd">{task.cmd}</span>
             </div>
@@ -818,183 +762,69 @@
       {/each}
     </div>
 
-    {#if video.status['damage_summary'] === 'done'}
-      <div class="report-link">
-        <button class="report-btn" on:click={() => (showReport = true)}>
-          Open Battle Report →
-        </button>
-      </div>
     {/if}
-      {/if} <!-- /colStepsOpen -->
-    </div> <!-- /col-steps -->
 
-    <!-- ── Build & proficiency column ────────────────────────────────────── -->
-    <div class="panel-col col-build" class:is-collapsed={!colBuildOpen}>
-      <button class="col-header" on:click={() => colBuildOpen = !colBuildOpen}>
-        <span class="col-title">Build</span>
-        <span class="col-chevron">{colBuildOpen ? '◀' : '▶'}</span>
-      </button>
-      <!-- hidden not destroyed, so weapon selection + lock state survive collapse -->
-      <div class="col-body" hidden={!colBuildOpen}>
-        <BuildPanel {name} />
-        <div class="build-spacer">
-          <WeaponProficiency {name} />
-        </div>
-      </div>
-    </div> <!-- /col-build -->
-
-    </div> <!-- /main-layout -->
+    <!-- Hidden, not destroyed, so unsaved weapon and lock choices survive a tab change. -->
+    <div class="build" hidden={tab !== 'build'}>
+      <BuildPanel {name} />
+      <WeaponProficiency {name} />
+    </div>
 
   {:else if !error}
-    <p>Loading…</p>
+    <p class="loading">Loading…</p>
   {/if}
-</div>
+</main>
 
-{#if showReport}
-  <BattleReport {name} onClose={() => (showReport = false)} />
+{#if section === 'report'}
+  <BattleReport {name} onClose={() => location.replace(`${here}/overview`)} />
 {/if}
 
 <style>
-  .container { padding: 1.75rem 2rem; max-width: 100%; }
+  main { max-width: var(--page); margin: 0 auto; padding: 1.25rem 2rem 5rem; }
+  .back { display: inline-block; margin-bottom: 1rem; color: var(--text2); font-size: 0.86rem; text-decoration: none; }
+  .back:hover { color: var(--text); }
+  .loading { color: var(--text2); }
 
-  /* ── Three-column layout ─────────────────────────────────────────────── */
-  .main-layout {
-    display: flex;
-    flex-direction: row;
-    align-items: start;
-    gap: 1.5rem;
-  }
+  .tabs { display: flex; gap: 1.5rem; margin: 1.75rem 0 1.25rem; border-bottom: 1px solid var(--border); }
+  .tabs a { padding: 0.5rem 0; margin-bottom: -1px; color: var(--text2); font-size: 0.95rem; font-weight: 500;
+            text-decoration: none; border-bottom: 2px solid transparent; }
+  .tabs a:hover  { color: var(--text); }
+  .tabs a.active { color: var(--text); border-bottom-color: var(--gold); }
 
-  .panel-col {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .panel-col.is-collapsed { gap: 0; }
+  .nothing { padding: 2.5rem 0; text-align: center; color: var(--text2); }
+  .nothing p { margin: 0 0 0.4rem; }
+  .nothing a { color: var(--gold); }
 
-  /* Pipeline steps: fixed width, scrolls with the page */
-  .col-steps { width: 500px; }
-  .col-steps.is-collapsed { width: auto; }
+  figure { margin: 1.75rem 0 0; }
+  figcaption { margin-bottom: 0.5rem; color: var(--text2); font-size: 0.86rem; }
+  figure img { display: block; width: 100%; border-radius: 10px; }
 
-  /* Frame: flexible, sticks to viewport top while steps scroll */
-  .col-frame { flex: 1 1 240px; min-width: 180px; position: sticky; top: 1rem; }
-  .col-frame.is-collapsed { flex: 0 0 auto; min-width: auto; }
-
-  /* Build: auto-sized to content; proficiency table scrolls internally */
-  .col-build { width: auto; }
-  .col-build.is-collapsed { width: auto; }
-
-  /* Collapse toggle header (acts as a button for the whole header row) */
-  .col-header {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.28rem 0.65rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    cursor: pointer;
-    width: 100%;
-    text-align: left;
-    transition: background 0.12s;
-    flex-shrink: 0;
-  }
-  .panel-col.is-collapsed .col-header { width: auto; }
-  .col-header:hover { background: var(--surface2); }
-
-  .col-title {
-    flex: 1;
-    font-size: 0.68rem;
-    font-weight: 700;
-    color: var(--text3);
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-  }
-  .col-chevron { font-size: 0.6rem; color: var(--text3); }
-
-  .build-spacer { margin-top: 1.25rem; }
-
-  /* hidden attribute hides content without destroying the component */
-  .col-body[hidden] { display: none; }
-
-  .back-btn { background: none; border: none; cursor: pointer; color: var(--text3);
-              font-size: 0.82rem; margin-bottom: 0.75rem; padding: 0;
-              transition: color 0.15s; display: inline-flex; align-items: center; gap: 0.3rem; }
-  .back-btn:hover { color: var(--text2); }
-
-  h1 { margin: 0 0 1.25rem; font-size: 1.3rem; font-weight: 700; word-break: break-all;
-       color: var(--text); letter-spacing: -0.01em; }
-
-  .thumbnail { display: block; width: 100%; border-radius: 8px;
-               border: 1px solid var(--border); }
-
-  /* ── Tag form ─────────────────────────────────────────────────────────── */
-  .tag-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem;
-              margin-bottom: 1rem; background: var(--surface); border: 1px solid var(--border);
-              border-radius: 8px; padding: 0.9rem 1rem; }
-  .tag-form label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.72rem;
-                    font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text3); }
-  .tag-form input, .tag-form select {
-    background: var(--bg); border: 1px solid var(--border2); border-radius: 5px;
-    padding: 0.3rem 0.5rem; font-size: 0.85rem; color: var(--text);
-    transition: border-color 0.15s;
-  }
-  .tag-form input:focus, .tag-form select:focus { outline: none; border-color: var(--blue); }
-  .tag-form select option { background: var(--surface); }
-  .tag-chips-field {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem;
-    background: var(--bg); border: 1px solid var(--border2); border-radius: 5px;
-    padding: 0.25rem 0.4rem; min-width: 14rem; cursor: text;
-    transition: border-color 0.15s;
-  }
-  .tag-chips-field:focus-within { border-color: var(--blue); }
-  .tag-chip {
-    display: inline-flex; align-items: center; gap: 0.2rem;
-    background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3);
-    color: #93c5fd; border-radius: 4px; padding: 0.1rem 0.35rem;
-    font-size: 0.78rem; font-weight: 500; white-space: nowrap;
-  }
-  .tag-del {
-    background: none; border: none; color: #93c5fd; cursor: pointer;
-    font-size: 0.8rem; padding: 0; line-height: 1; opacity: 0.6;
-    transition: opacity 0.1s;
-  }
-  .tag-del:hover { opacity: 1; }
-  .tag-new-input {
-    background: none; border: none; outline: none; color: var(--text);
-    font-size: 0.85rem; min-width: 6rem; flex: 1; padding: 0.1rem 0;
-  }
-  .notes-label input { width: 18rem; }
-
-  .btn-save { background: var(--blue); color: #fff; border: none; border-radius: 5px;
-              padding: 0.35rem 1rem; font-size: 0.82rem; cursor: pointer; align-self: flex-end;
-              font-weight: 500; transition: background 0.15s; }
-  .btn-save:hover:not(:disabled) { background: var(--blue-d); }
-  .btn-save:disabled { opacity: 0.6; cursor: default; }
+  .build { display: grid; gap: 1.25rem; justify-items: start; }
+  .build[hidden] { display: none; }
 
   /* ── Step cards ───────────────────────────────────────────────────────── */
-  .steps { display: flex; flex-direction: column; gap: 0.35rem; }
+  .steps { display: flex; flex-direction: column; gap: 0.5rem; }
 
   .step-card { background: var(--surface); border: 1px solid var(--border);
-               border-left: 3px solid var(--border); border-radius: 7px;
-               padding: 0.55rem 0.85rem; transition: border-left-color 0.2s; }
+               border-left: 3px solid var(--border); border-radius: 8px;
+               padding: 0.7rem 1rem; transition: border-left-color 0.2s; }
   .step-card.status-done    { border-left-color: var(--green); }
-  .step-card.status-running { border-left-color: var(--amber); }
+  .step-card.status-running { border-left-color: var(--blue); }
   .step-card.status-failed  { border-left-color: var(--red); }
   .step-card.has-panel      { border-color: var(--border2); }
 
-  .step-header { display: flex; align-items: center; gap: 0.65rem; }
-  .step-name { flex: 1; font-size: 0.88rem; font-weight: 500; color: var(--text); }
+  .step-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; }
+  .step-name { flex: 1 1 14rem; font-size: 0.95rem; font-weight: 600; color: var(--text); line-height: 1.35; }
+  .about { display: block; font-size: 0.8rem; font-weight: 400; color: var(--text2); }
+  .optional { margin-left: 0.5rem; font-size: 0.74rem; font-weight: 400; color: var(--text3); }
   .step-dur  { font-size: 0.72rem; color: var(--text3); font-variant-numeric: tabular-nums; }
-  .step-actions { display: flex; gap: 0.35rem; }
+  .step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 
   /* ── Buttons ──────────────────────────────────────────────────────────── */
-  .btn { border: none; border-radius: 5px; padding: 0.22rem 0.65rem; font-size: 0.78rem;
+  .btn { border: none; border-radius: 6px; padding: 0.35rem 0.8rem; font-size: 0.82rem;
          cursor: pointer; font-weight: 500; transition: background 0.15s, opacity 0.15s; }
-  .btn-run      { background: var(--blue); color: #fff; }
-  .btn-run:hover { background: var(--blue-d); }
+  .btn-run      { background: var(--gold); color: var(--on-gold); }
+  .btn-run:hover { background: var(--gold-h); }
   .btn-rerun    { background: transparent; color: var(--text2); border: 1px solid var(--border2); }
   .btn-rerun:hover { background: var(--surface2); color: var(--text); }
   .btn-cancel   { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
@@ -1036,7 +866,7 @@
                 border-bottom: 1px solid var(--border); padding: 0.45rem 0.85rem; font-size: 0.78rem; }
   .log-status { font-weight: 700; color: var(--text2); }
   .log-cmd { color: var(--text3); font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .log-body { background: #0d1117; color: #c9d1d9; padding: 0.85rem 1rem; margin: 0;
+  .log-body { background: #0c0b0a; color: var(--text2); padding: 0.85rem 1rem; margin: 0;
               overflow-x: auto; font-size: 0.74rem; line-height: 1.5; max-height: 420px;
               overflow-y: auto; white-space: pre-wrap; font-family: 'Cascadia Code', 'Fira Mono', monospace; }
 
@@ -1102,14 +932,6 @@
   .sample-divider { border: none; border-top: 1px solid var(--border); margin: 0.25rem 0; }
 
   .mods-actions { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
-
-  /* ── Report button ───────────────────────────────────────────────────── */
-  .report-link { margin-top: 1.5rem; }
-  .report-btn { color: var(--blue); font-size: 0.88rem; cursor: pointer;
-                background: transparent; padding: 0.4rem 0.85rem;
-                border: 1px solid var(--blue); border-radius: 6px;
-                transition: background 0.15s; }
-  .report-btn:hover { background: rgba(59,130,246,0.12); }
 
   .error { color: var(--red); font-size: 0.85rem; background: rgba(239,68,68,0.1);
            border: 1px solid rgba(239,68,68,0.25); border-radius: 5px; padding: 0.5rem 0.75rem; }

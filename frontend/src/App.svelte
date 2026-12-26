@@ -5,65 +5,71 @@
   import HuntPlanner from './routes/HuntPlanner.svelte'
   import TaskManager from './lib/TaskManager.svelte'
 
-  type View = 'videos' | 'hunt' | 'bazaar'
-  let view: View = 'videos'
-  let selected: string | null = null
+  // The page lives in the URL hash, so refresh and the back button work:
+  //   #/  ·  #/videos/<name>[/<section>]  ·  #/hunt  ·  #/bazaar
+  let hash = location.hash
+  $: [page, video, section] = parse(hash)
 
-  function switchView(v: View) {
-    view = v
-    selected = null
+  function parse(h: string): [string, string, string] {
+    const [p = '', v = '', s = ''] = h.replace(/^#\/?/, '').split('/')
+    try {
+      return [p || 'videos', decodeURIComponent(v), s]
+    } catch {
+      return ['videos', '', '']   // hand-edited into invalid escapes
+    }
   }
+
+  const LINKS = [
+    { page: 'videos', href: '#/',       label: 'Recordings' },
+    { page: 'hunt',   href: '#/hunt',   label: 'Hunt Planner' },
+    { page: 'bazaar', href: '#/bazaar', label: 'FF12 Bazaar' },
+  ]
 </script>
 
-<nav class="app-nav">
-  <button
-    class="nav-btn"
-    class:active={view === 'videos'}
-    on:click={() => switchView('videos')}
-  >Videos</button>
-  <button
-    class="nav-btn"
-    class:active={view === 'hunt'}
-    on:click={() => switchView('hunt')}
-  >Hunt Planner</button>
-  <button
-    class="nav-btn"
-    class:active={view === 'bazaar'}
-    on:click={() => switchView('bazaar')}
-  >FF12 Bazaar</button>
-</nav>
+<svelte:window on:hashchange={() => (hash = location.hash)} />
 
-{#if view === 'hunt'}
+<header class="app-nav">
+  <a class="brand" href="#/">tibi<span>·</span>ai</a>
+  <nav>
+    {#each LINKS as l (l.page)}
+      <a class="nav-link" href={l.href} class:active={page === l.page}
+         aria-current={page === l.page ? 'page' : undefined}>{l.label}</a>
+    {/each}
+  </nav>
+</header>
+
+{#if page === 'hunt'}
   <HuntPlanner />
-{:else if view === 'bazaar'}
+{:else if page === 'bazaar'}
   <BazaarLookup />
-{:else if selected}
-  <VideoDetail name={selected} onBack={() => (selected = null)} />
+{:else if video}
+  {#key video}
+    <VideoDetail name={video} {section} />
+  {/key}
 {:else}
-  <VideoList onSelect={(name) => (selected = name)} />
+  <VideoList />
 {/if}
 
 <TaskManager />
 
 <style>
   .app-nav {
-    display: flex;
-    gap: 0.25rem;
-    padding: 0.5rem 1rem;
+    position: sticky; top: 0; z-index: 200;
+    display: flex; align-items: center; gap: 1.75rem;
+    height: 3.25rem; padding: 0 max(2rem, calc((100% - var(--page)) / 2 + 2rem));
     border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--bg);
   }
-  .nav-btn {
-    background: var(--surface2);
-    border: 1px solid var(--border2);
-    border-radius: 5px;
-    color: var(--text2);
-    cursor: pointer;
-    font-size: 0.82rem;
-    font-weight: 500;
-    padding: 0.25rem 0.75rem;
-    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  .brand { color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.1rem; letter-spacing: -0.02em; }
+  .brand span { color: var(--gold); }
+  nav { display: flex; gap: 1.25rem; height: 100%; }
+  .nav-link {
+    display: flex; align-items: center;
+    color: var(--text2); text-decoration: none; font-size: 0.88rem; font-weight: 500;
+    border-bottom: 2px solid transparent; border-top: 2px solid transparent;
+    white-space: nowrap; transition: color 0.15s;
   }
-  .nav-btn:hover  { color: var(--text); border-color: var(--text3); }
-  .nav-btn.active { background: var(--blue-d); border-color: var(--blue); color: var(--text); }
+  .nav-link:hover  { color: var(--text); }
+  .nav-link.active { color: var(--text); border-bottom-color: var(--gold); }
+  @media (max-width: 600px) { .app-nav { padding: 0 1rem; gap: 1rem; } nav { gap: 0.9rem; } }
 </style>

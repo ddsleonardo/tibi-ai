@@ -310,7 +310,7 @@
 </div>
 
 <style>
-  .hp-root  { padding: 1.5rem 2rem; max-width: 1040px; display: flex; flex-direction: column; gap: 1.25rem; }
+  .hp-root  { padding: 1.5rem 2rem; max-width: 1040px; margin-left: max(0px, calc((100% - var(--page)) / 2)); display: flex; flex-direction: column; gap: 1.25rem; }
   .hp-title { margin: 0; font-size: 1.1rem; font-weight: 600; color: var(--text); }
   .hp-sub   { margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--text2); line-height: 1.45; }
 
@@ -356,11 +356,11 @@
   .hp-preset-name { flex: 0 1 180px; width: auto; }
   .hp-place-input:focus, .hp-preset-name:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
   .hp-save-btn {
-    flex-shrink: 0; background: var(--blue-d); border: 1px solid var(--blue); color: #fff;
+    flex-shrink: 0; background: var(--gold); border: 1px solid var(--gold); color: var(--on-gold);
     border-radius: 6px; font-size: 0.8rem; font-weight: 500; padding: 0.35rem 0.85rem; cursor: pointer;
     transition: background 0.15s, opacity 0.15s;
   }
-  .hp-save-btn:hover:not(:disabled) { background: var(--blue); }
+  .hp-save-btn:hover:not(:disabled) { background: var(--gold-h); }
   .hp-save-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
   .hp-preset-list { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }

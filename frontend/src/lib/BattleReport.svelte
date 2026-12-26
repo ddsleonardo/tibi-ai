@@ -490,7 +490,7 @@
   .tab.active {
     background: var(--surface); border-color: var(--border);
     color: var(--text); font-weight: 600;
-    box-shadow: inset 0 2px 0 var(--blue);
+    box-shadow: inset 0 2px 0 var(--gold);
   }
   .tab-count {
     font-family: var(--mono, monospace); font-size: 0.66rem; color: var(--text3);

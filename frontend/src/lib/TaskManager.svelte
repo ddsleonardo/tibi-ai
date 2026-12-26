@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
   import { api, type TaskSnapshot } from './api'
+  import { stepLabel } from './steps'
+  import { videoTitle } from './videoInfo'
 
   let tasks: TaskSnapshot[] = []
   let timer: ReturnType<typeof setInterval>
@@ -33,10 +35,11 @@
 
 {#if tasks.length > 0}
   <div class="task-bar">
-    <span class="label">Running:</span>
+    <span class="label">Running</span>
     {#each tasks as t}
       <div class="task-chip">
-        <span class="task-info">{t.step} · <span class="video-name">{t.video}</span></span>
+        <span class="task-info">{stepLabel(t.step)} · <a class="video-name" title={t.video}
+          href="#/videos/{encodeURIComponent(t.video)}/pipeline">{videoTitle({ name: t.video, dungeon: '' })}</a></span>
         <span class="task-dur">{formatDuration(t)}</span>
         <button class="kill-btn" title="Cancel task" on:click={() => cancel(t.task_id)}>✕</button>
       </div>
@@ -48,9 +51,8 @@
   .task-bar {
     position: fixed;
     bottom: 0; left: 0; right: 0;
-    background: rgba(15,23,42,0.96);
+    background: var(--surface);
     border-top: 1px solid var(--border);
-    backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -59,7 +61,7 @@
     z-index: 100;
     flex-wrap: wrap;
   }
-  .label { color: var(--text3); font-weight: 600; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; flex-shrink: 0; }
+  .label { color: var(--text3); font-weight: 600; font-size: 0.78rem; flex-shrink: 0; }
   .task-chip {
     display: flex;
     align-items: center;
@@ -70,7 +72,7 @@
     padding: 0.2rem 0.5rem;
   }
   .task-info { color: var(--text2); }
-  .video-name { color: #93c5fd; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+  .video-name { color: var(--text); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
   .task-dur { color: var(--text3); font-variant-numeric: tabular-nums; }
   .kill-btn {
     background: none;
