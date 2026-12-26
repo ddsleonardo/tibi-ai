@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
@@ -220,20 +221,19 @@ def scan_word_glyph_matches(
     line_strips: uint8 binarized line crops (GLYPH_HEIGHT tall), same arrays
                  that go into ocr_line() — no re-binarization needed.
     """
-    best_scores: dict[str, float] = {}
-    for phrase, padded, _lp, _rp in word_glyphs:
-        _ph, pw = padded.shape
-        phrase_best = 0.0
-        for strip in line_strips:
-            if strip.shape[1] < pw:
-                continue
-            line_f = strip.astype(np.float32) / 255.0
-            scores = cv2.matchTemplate(line_f, padded, cv2.TM_CCOEFF_NORMED)[0]
-            if scores.size > 0:
-                phrase_best = max(phrase_best, float(scores.max()))
-        if phrase_best >= threshold:
-            best_scores[phrase] = phrase_best
-    return sorted(best_scores.items(), key=lambda kv: -kv[1])
+    # Skip blank lines, and what lies further right than a glyph can reach from text.
+    reach = max((g[1].shape[1] for g in word_glyphs), default=0)
+    lit = [(strip, np.flatnonzero(strip.any(axis=0))) for strip in line_strips]
+    lines = [strip[:, : cols[-1] + reach].astype(np.float32) / 255.0 for strip, cols in lit if cols.size]
+
+    def best_score(padded: np.ndarray) -> float:
+        return max((float(cv2.matchTemplate(line, padded, cv2.TM_CCOEFF_NORMED).max())
+                    for line in lines if line.shape[1] >= padded.shape[1]), default=0.0)
+
+    with ThreadPoolExecutor() as pool:
+        scores = pool.map(best_score, [padded for _, padded, _, _ in word_glyphs])
+        best = {g[0]: score for g, score in zip(word_glyphs, scores, strict=True) if score >= threshold}
+    return sorted(best.items(), key=lambda kv: -kv[1])
 
 
 def prepare_glyphs(glyph_meta: Path = GLYPH_META,

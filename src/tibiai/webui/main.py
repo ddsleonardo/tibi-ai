@@ -31,6 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from tibiai import paths
+from tibiai.tools import ocr_sample
 from tibiai.webui import auto_process, media, pipeline_state, report, tasks, videos_meta
 
 # Every path this module touches, named once. `paths` is the single source of
@@ -603,11 +604,19 @@ _WORDS_META = _WORDS_META_PATH
 
 def _safe_glyph_filename(phrase: str) -> str:
     name = phrase.replace(" ", "_").replace(":", "colon").replace(".", "dot")
-    return re.sub(r"[()[\]/\\]", "", name)
+    return re.sub(r"[^\w'-]", "", name) or "symbol"
 
 
-def _save_glyph_from_png(phrase: str, png_bytes: bytes) -> None:
-    safe_name = _safe_glyph_filename(phrase)
+def _save_glyph_from_png(phrase: str, png_bytes: bytes, source: str = "learn_word_glyphs") -> None:
+    with open(_WORDS_META) as f:
+        meta = json.load(f)
+    # "(Bounty" and "Bounty" both come out as Bounty.png: number the newcomer.
+    taken = {info["file"] for p, info in meta.items() if p != phrase}
+    base = safe_name = _safe_glyph_filename(phrase)
+    n = 2
+    while f"words/{safe_name}.png" in taken:
+        safe_name = f"{base}_{n}"
+        n += 1
     out_dir = _FONT_WORDS_DIR
     out_dir.mkdir(exist_ok=True)
     (out_dir / f"{safe_name}.png").write_bytes(png_bytes)
@@ -616,14 +625,12 @@ def _save_glyph_from_png(phrase: str, png_bytes: bytes) -> None:
     img = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
     h, w = (img.shape[:2] if img is not None else (11, 0))
 
-    with open(_WORDS_META) as f:
-        meta = json.load(f)
     meta[phrase] = {
         "file":           f"words/{safe_name}.png",
         "width":          w,
         "height":         h,
-        "source":         "learn_word_glyphs",
-        "auto_generated": True,
+        "source":         source,
+        "auto_generated": source == "learn_word_glyphs",
         "left_pad":       1,
         "right_pad":      1,
     }
@@ -725,6 +732,46 @@ def ocr_sample_image(name: str, filename: str) -> Response:
     if not path.exists():
         raise HTTPException(status_code=404)
     return Response(content=path.read_bytes(), media_type="image/png")
+
+
+@app.post("/api/videos/{name}/ocr-sample/reread")
+def reread_ocr_sample(name: str) -> list:
+    """Read the sampled frames again with the word glyphs as they are now."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    if tasks.running_task_id(name, "ocr_sample"):
+        raise HTTPException(status_code=409, detail="The OCR sample is running. Try again when it is done.")
+    try:
+        ocr_sample.reread(Path(name).stem)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return ocr_sample_results(name)
+
+
+class NewWordGlyph(BaseModel):
+    phrase:   str
+    frame_no: int
+    y:        int
+    x_start:  int
+    x_end:    int
+
+
+@app.post("/api/videos/{name}/word-glyphs")
+def create_word_glyph(name: str, body: NewWordGlyph) -> dict:
+    """Save a piece of a sampled line as a word glyph, for every video."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    phrase = " ".join(body.phrase.split())
+    if not phrase:
+        raise HTTPException(status_code=400, detail="Type the text this glyph stands for.")
+    if phrase in _read_json(_WORDS_META):
+        raise HTTPException(status_code=409, detail=f"There is already a word glyph for “{phrase}”.")
+    try:
+        img = ocr_sample.cut_glyph(Path(name).stem, body.frame_no, body.y, body.x_start, body.x_end)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    _save_glyph_from_png(phrase, cv2.imencode(".png", img)[1].tobytes(), source="ocr_sample")
+    return {"phrase": phrase}
 
 
 # ── Word glyph discovery / blacklist ─────────────────────────────────────────

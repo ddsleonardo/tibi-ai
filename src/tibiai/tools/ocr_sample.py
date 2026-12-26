@@ -24,9 +24,11 @@ import argparse
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 from tibiai.core import ocr as ocr_mod
 from tibiai.paths import output_dir as output_dir_for
@@ -51,7 +53,8 @@ def _video_timestamp(frame_no: int, fps: float) -> str:
 def _segments(tokens: list[ocr_mod.Token]) -> list[dict]:
     """Say where each piece of a line was read and by which kind of glyph.
 
-    Neighbouring characters are joined into one segment up to the next space.
+    Neighbouring characters are joined into one segment up to the next space;
+    its "chars" keep their own [x_start, x_end, text].
     """
     segments: list[dict] = []
     for tok in tokens:
@@ -60,50 +63,93 @@ def _segments(tokens: list[ocr_mod.Token]) -> list[dict]:
                 and tok.x_start - last["x_end"] < ocr_mod.MIN_SPACE_GAP):
             last["x_end"] = tok.x_end
             last["text"] += tok.text
+            last["chars"].append([tok.x_start, tok.x_end, tok.text])
         else:
             segments.append({"x_start": tok.x_start, "x_end": tok.x_end, "text": tok.text,
-                             "glyph": "word" if tok.is_word else "char"})
+                             "glyph": "word" if tok.is_word else "char",
+                             "chars": [[tok.x_start, tok.x_end, tok.text]]})
     return segments
 
 
+class _Reader:
+    """Reads crops of one region with the glyphs as they are right now."""
+
+    def __init__(self, stem: str, region_name: str) -> None:
+        video_dir = output_dir_for(stem)
+        self.out_dir = video_dir / "_ocr_sample"
+
+        cal_path = video_dir / "_calibration" / "calibration.json"
+        if not cal_path.exists():
+            raise ValueError(f"calibration not found at {cal_path}")
+        self.region = load_calibration(str(cal_path)).get(region_name)
+        if not self.region:
+            raise ValueError(f"region '{region_name}' not in calibration")
+        self.region_name = region_name
+
+        # Static line positions and background plate, same as learn_word_glyphs.
+        self.line_ys = find_lines(self.region).line_ys
+        self.bg = load_bg_template(video_dir / "_calibration" / f"bg_{region_name}.png")
+        if self.bg is None:
+            self.bg = load_bg_template(ocr_mod.BG_TEMPLATE)
+
+        # Word glyphs switched off for this video; may not exist on first run.
+        blacklist_path = video_dir / "_word_glyphs" / "blacklist.json"
+        blacklist = set(json.loads(blacklist_path.read_text())) if blacklist_path.exists() else set()
+        self.glyphs = ocr_mod.prepare_glyphs()
+        self.all_word_glyphs = ocr_mod.load_word_glyphs()
+        self.word_glyphs = [g for g in self.all_word_glyphs if g[0] not in blacklist]
+        self.strips: list[np.ndarray] = []
+
+    def binarize(self, crop_bgr: np.ndarray) -> np.ndarray:
+        """Turn a crop black and white, the way learn_word_glyphs does."""
+        if crop_bgr.shape[:2] != (self.region["h"], self.region["w"]):
+            raise ValueError("The video was re-calibrated since this sample. Re-run the step.")
+        if self.bg is not None:
+            return process_frame(crop_bgr, self.bg)
+        return ocr_mod.binarize_white(crop_bgr)
+
+    def read(self, crop_bgr: np.ndarray) -> tuple[list[dict], list[str]]:
+        """Return the lines read from a crop, and what looks wrong with them."""
+        bw = self.binarize(crop_bgr)
+        lines = []
+        for line_y in self.line_ys:
+            strip = bw[line_y : line_y + ocr_mod.GLYPH_HEIGHT, :]
+            self.strips.append(strip)
+            tokens = ocr_mod.ocr_line_tokens(strip, self.glyphs, self.word_glyphs)
+            text, _first_x = ocr_mod.join_tokens(tokens)
+            if not text.strip():
+                continue
+            lines.append({
+                "text": text,
+                "has_timestamp": bool(_TIMESTAMP_RE.match(text.strip())),
+                "is_continuation": ocr_mod.is_continuation_line(strip),
+                "y": int(line_y),
+                "segments": _segments(tokens),
+            })
+
+        if not lines:
+            return lines, ["empty"]
+        if any(not ln["has_timestamp"] and not ln["is_continuation"] for ln in lines):
+            return lines, ["no_timestamp"]
+        return lines, []
+
+    def save(self, results: list[dict]) -> None:
+        """Write matched_glyphs.json, then results.json, which marks the step done."""
+        # Scan the FULL set, so switched-off phrases remain visible for review.
+        matched = ocr_mod.scan_word_glyph_matches(self.strips, self.all_word_glyphs)
+        (self.out_dir / "matched_glyphs.json").write_text(json.dumps(
+            [{"phrase": phrase, "score": round(score, 4)} for phrase, score in matched], indent=2))
+        (self.out_dir / "results.json").write_text(json.dumps(results))
+
+
 def sample(video_path: Path, n_frames: int, region_name: str) -> None:
-    stem = video_path.stem
-    out_dir = output_dir_for(stem) / "_ocr_sample"
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    # Load per-video calibration.
-    cal_path = output_dir_for(stem) / "_calibration" / "calibration.json"
-    if not cal_path.exists():
-        print(f"ERROR: calibration not found at {cal_path}", flush=True)
+    try:
+        reader = _Reader(video_path.stem, region_name)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", flush=True)
         sys.exit(1)
-    cal = load_calibration(str(cal_path))
-    region = cal.get(region_name)
-    if not region:
-        print(f"ERROR: region '{region_name}' not in calibration", flush=True)
-        sys.exit(1)
-
-    rx, ry, rw, rh = region["x"], region["y"], region["w"], region["h"]
-
-    # Load per-video glyph blacklist (may not exist on first run).
-    blacklist_path = output_dir_for(stem) / "_word_glyphs" / "blacklist.json"
-    blacklist: set[str] = set()
-    if blacklist_path.exists():
-        with open(blacklist_path) as f:
-            blacklist = set(json.load(f))
-
-    # Load OCR assets.
-    glyphs          = ocr_mod.prepare_glyphs()
-    word_glyphs     = ocr_mod.load_word_glyphs(blacklist=blacklist)  # filtered — used for OCR
-    all_word_glyphs = ocr_mod.load_word_glyphs()                     # unfiltered — used for discovery scan
-
-    # Load per-video background template (same path as learn_word_glyphs uses).
-    bg_path = output_dir_for(stem) / "_calibration" / f"bg_{region_name}.png"
-    bg = load_bg_template(bg_path)
-    if bg is None:
-        bg = load_bg_template(ocr_mod.BG_TEMPLATE)
-
-    # Get static line positions from calibration (same as learn_word_glyphs).
-    linemap = find_lines(region)
+    reader.out_dir.mkdir(parents=True, exist_ok=True)
+    r = reader.region
 
     # Open video.
     cap = cv2.VideoCapture(str(video_path))
@@ -118,7 +164,6 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
     else:
         indices = [margin + int(i * usable / (n_frames - 1)) for i in range(n_frames)]
 
-    all_line_strips: list = []
     results = []
     for i, frame_no in enumerate(indices):
         cap.set(cv2.CAP_PROP_POS_FRAMES, frame_no)
@@ -127,69 +172,69 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
             print(f"[{i+1}/{n_frames}] frame {frame_no}: could not read", flush=True)
             continue
 
-        crop_bgr = frame[ry:ry+rh, rx:rx+rw]
+        crop_bgr = frame[r["y"]:r["y"]+r["h"], r["x"]:r["x"]+r["w"]]
         filename = f"{i:02d}_frame.png"
-        cv2.imwrite(str(out_dir / filename), crop_bgr)
-
-        # Use the same binarization pipeline as learn_word_glyphs.py:
-        # process_frame = bg-subtract + grayscale + threshold 128.
-        if bg is not None:
-            bw = process_frame(crop_bgr, bg)
-        else:
-            bw = ocr_mod.binarize_white(crop_bgr)
-
-        line_data = []
-        for line_y in linemap.line_ys:
-            line_strip = bw[line_y : line_y + ocr_mod.GLYPH_HEIGHT, :]
-            all_line_strips.append(line_strip)
-            tokens = ocr_mod.ocr_line_tokens(line_strip, glyphs, word_glyphs)
-            text, _first_x = ocr_mod.join_tokens(tokens)
-            if not text.strip():
-                continue
-            is_cont = ocr_mod.is_continuation_line(line_strip)
-            has_ts = bool(_TIMESTAMP_RE.match(text.strip()))
-            line_data.append({
-                "text": text,
-                "has_timestamp": has_ts,
-                "is_continuation": is_cont,
-                "y":               int(line_y),
-                "segments":        _segments(tokens),
-            })
-
-        warnings: list[str] = []
-        if not line_data:
-            warnings.append("empty")
-        elif any(not ld["has_timestamp"] and not ld["is_continuation"] for ld in line_data):
-            warnings.append("no_timestamp")
-
+        cv2.imwrite(str(reader.out_dir / filename), crop_bgr)
+        lines, warnings = reader.read(crop_bgr)
         results.append({
             "frame_no": frame_no,
             "video_timestamp": _video_timestamp(frame_no, fps),
-            "lines": line_data,
+            "region": region_name,
+            "lines": lines,
             "frame_image": filename,
             "warnings": warnings,
         })
-
-        status = "ok" if not warnings else ", ".join(warnings)
         print(f"[{i+1}/{n_frames}] frame {frame_no} ({_video_timestamp(frame_no, fps)}) "
-              f"— {len(line_data)} lines — {status}", flush=True)
+              f"— {len(lines)} lines — {', '.join(warnings) or 'ok'}", flush=True)
 
     cap.release()
-
-    # Discovery scan: find all word glyphs that match at >= WORD_DISCOVERY_THRESHOLD.
-    # Uses the FULL unfiltered set so blacklisted phrases remain visible for review.
-    print("Scanning word glyphs at discovery threshold...", flush=True)
-    matched = ocr_mod.scan_word_glyph_matches(all_line_strips, all_word_glyphs)
-    matched_data = [{"phrase": phrase, "score": round(score, 4)} for phrase, score in matched]
-    with open(out_dir / "matched_glyphs.json", "w") as f:
-        json.dump(matched_data, f, indent=2)
-    print(f"  {len(matched_data)} word glyph(s) matched at "
-          f">= {ocr_mod.WORD_DISCOVERY_THRESHOLD}", flush=True)
-
-    with open(out_dir / "results.json", "w") as f:
-        json.dump(results, f, indent=2)
-
+    reader.save(results)
     print(json.dumps({"OCR_SAMPLE_DONE": True, "count": len(results)}), flush=True)
+
+
+def _load_results(stem: str) -> list[dict]:
+    path = output_dir_for(stem) / "_ocr_sample" / "results.json"
+    if not path.exists():
+        raise ValueError("There is no OCR sample yet. Run the step first.")
+    return json.loads(path.read_text())
+
+
+def reread(stem: str) -> None:
+    """Read the saved frames again, after the word glyphs changed. No video needed.
+
+    Raises ValueError if the saved frames can no longer be read.
+    """
+    results = _load_results(stem)
+    if not results:
+        return
+    reader = _Reader(stem, results[0].get("region", "server_log"))
+    crops = [cv2.imread(str(reader.out_dir / r["frame_image"])) for r in results]
+    with ThreadPoolExecutor() as pool:   # someone is waiting for this one
+        for r, read in zip(results, pool.map(reader.read, crops), strict=True):
+            r["lines"], r["warnings"] = read
+    reader.save(results)
+
+
+def cut_glyph(stem: str, frame_no: int, y: int, x_start: int, x_end: int) -> np.ndarray:
+    """Cut a word glyph out of a line of a sampled frame, trimmed to its lit pixels.
+
+    Raises ValueError if there is no text there.
+    """
+    frame = next((r for r in _load_results(stem) if r["frame_no"] == frame_no), None)
+    if frame is None:
+        raise ValueError(f"Frame {frame_no} is not in the sample.")
+    reader = _Reader(stem, frame.get("region", "server_log"))
+    bw = reader.binarize(cv2.imread(str(reader.out_dir / frame["frame_image"])))
+    if y not in reader.line_ys:
+        raise ValueError(f"No line starts at y={y}.")
+    strip = bw[y : y + ocr_mod.GLYPH_HEIGHT]
+    lit = np.flatnonzero(strip[:, max(0, x_start) : max(0, x_end)].any(axis=0))
+    if not lit.size:
+        raise ValueError("There is no text in that selection.")
+    x0 = max(0, x_start) + int(lit[0])
+    x1 = max(0, x_start) + int(lit[-1]) + 1
+    # Glyphs from learn_word_glyphs end in one blank column. Match them.
+    return np.pad(strip[:, x0:x1], ((0, 0), (0, 1)))
 
 
 def main() -> None:
