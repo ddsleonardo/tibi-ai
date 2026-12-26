@@ -6,6 +6,7 @@
   import WeaponProficiency from '../lib/WeaponProficiency.svelte'
   import StatusBadge from '../lib/StatusBadge.svelte'
   import GlyphReviewer from '../lib/GlyphReviewer.svelte'
+  import OcrSample from '../lib/OcrSample.svelte'
   import GlyphFilter from '../lib/GlyphFilter.svelte'
   import BattleReport from '../lib/BattleReport.svelte'
   import HuntOverview from '../lib/HuntOverview.svelte'
@@ -572,46 +573,7 @@
 
           <!-- OCR sample results -->
           {#if step === 'ocr_sample' && showOcrSample && ocrSampleFrames.length > 0}
-            <div class="panel ocr-sample-panel">
-              <div class="sample-header">
-                <span class="sample-title">OCR Sample — {ocrSampleFrames.length} frames</span>
-                <span class="sample-legend"><span class="warn-badge">⚠</span> = suspicious line</span>
-              </div>
-              {#each ocrSampleFrames as frame, fi}
-                {@const hasWarning = frame.warnings.length > 0}
-                <div class="sample-frame" class:sample-has-warning={hasWarning}>
-                  <div class="sample-frame-header">
-                    <span class="sample-ts">⏱ {frame.video_timestamp}</span>
-                    <span class="sample-fn">frame {frame.frame_no}</span>
-                    {#each frame.warnings as w}
-                      <span class="sample-warn-chip">{w}</span>
-                    {/each}
-                  </div>
-                  <img
-                    class="sample-crop"
-                    src={frame.frame_image_url}
-                    alt="frame {frame.frame_no} crop"
-                  />
-                  <div class="sample-lines">
-                    {#if frame.lines.length === 0}
-                      <span class="sample-empty">(no text recognized)</span>
-                    {:else}
-                      {#each frame.lines as line}
-                        <div class="sample-line" class:sample-line-warn={!line.has_timestamp && !line.is_continuation}>
-                          {#if !line.has_timestamp && !line.is_continuation}
-                            <span class="warn-badge" title="No game timestamp">⚠</span>
-                          {/if}
-                          <span class="sample-line-text">{line.text}</span>
-                        </div>
-                      {/each}
-                    {/if}
-                  </div>
-                </div>
-                {#if fi < ocrSampleFrames.length - 1}
-                  <hr class="sample-divider" />
-                {/if}
-              {/each}
-            </div>
+            <div class="panel"><OcrSample frames={ocrSampleFrames} /></div>
           {/if}
 
           <!-- Modifiers panel -->
@@ -871,35 +833,6 @@
   }
 
   /* ── OCR sample panel ────────────────────────────────────────────────── */
-  .ocr-sample-panel { display: flex; flex-direction: column; gap: 0.85rem; }
-
-  .sample-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.1rem; }
-  .sample-title  { font-size: 0.82rem; font-weight: 600; color: var(--text2); }
-  .sample-legend { font-size: 0.74rem; color: var(--text3); }
-
-  .sample-frame { display: flex; flex-direction: column; gap: 0.45rem; }
-
-  .sample-frame-header { display: flex; align-items: center; gap: 0.55rem; font-size: 0.76rem; }
-  .sample-ts { font-family: monospace; font-weight: 600; color: var(--text2); }
-  .sample-fn { color: var(--text3); }
-
-  .sample-warn-chip { background: rgba(245,158,11,0.18); color: var(--amber);
-                      border: 1px solid rgba(245,158,11,0.35); border-radius: 4px;
-                      padding: 0.05rem 0.4rem; font-size: 0.72rem; font-weight: 600; }
-
-  .sample-crop { display: block; width: 100%; height: auto;
-                 border: 1px solid var(--border); border-radius: 5px;
-                 background: #000; }
-
-  .sample-lines { display: flex; flex-direction: column; gap: 0.12rem; }
-  .sample-line  { display: flex; align-items: baseline; gap: 0.35rem; font-size: 0.76rem;
-                  font-family: 'Cascadia Code', 'Fira Mono', monospace; color: var(--text2); }
-  .sample-line-warn { color: var(--amber); }
-  .sample-line-text { word-break: break-all; }
-  .sample-empty { font-size: 0.78rem; color: var(--text3); font-style: italic; }
-
-  .warn-badge { font-size: 0.75rem; }
-  .sample-divider { border: none; border-top: 1px solid var(--border); margin: 0.25rem 0; }
 
   .mods-actions { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
 

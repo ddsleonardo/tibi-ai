@@ -51,10 +51,21 @@ export interface Region {
   h: number
 }
 
+/** A piece of a line, placed in the frame image's pixels. */
+export interface OcrSegment {
+  x_start: number
+  x_end: number
+  text: string
+  glyph: 'word' | 'char'
+}
+
 export interface OcrSampleLine {
   text: string
   has_timestamp: boolean
   is_continuation: boolean
+  /** Missing, like segments, from samples taken before 2026-12-26. */
+  y?: number
+  segments?: OcrSegment[]
 }
 
 export interface OcrSampleFrame {
