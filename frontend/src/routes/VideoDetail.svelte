@@ -379,7 +379,7 @@
 
     {#if tab === 'overview'}
       {#if summary}
-        <HuntOverview {name} {summary} />
+        <HuntOverview {video} {summary} />
       {:else if !analysed || summaryLoaded}
         <div class="nothing">
           <p>{analysed ? 'No damage was found in this recording.' : 'This recording has not been analysed yet.'}</p>

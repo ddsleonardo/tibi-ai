@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type HuntSummary, type LootSummaryData } from './api'
+  import { api, type HuntPreset, type HuntSummary, type LootSummaryData, type VideoRecord } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
   import { loadSprites } from './sprites'
-  import { clock, compact } from './videoInfo'
+  import { clock, compact, dateLabel, videoTitle } from './videoInfo'
 
-  export let name: string
+  export let video: VideoRecord
   export let summary: HuntSummary
 
   const TOP = 8
@@ -13,10 +13,35 @@
 
   let loot: LootSummaryData | null = null
   let allCreatures = false
+  let presets: HuntPreset[] | null = null   // null until loaded, so nothing is overwritten blindly
+  let adding = false
+  let addError = ''
 
   onMount(async () => {
-    loot = await api.lootSummary(name).catch(() => null)   // the hunt may have no loot step yet
+    api.huntPresets().then((p) => (presets = p)).catch(() => {})
+    loot = await api.lootSummary(video.name).catch(() => null)   // the hunt may have no loot step yet
   })
+
+  // The Hunt Planner weighs creatures by kills. The date keeps hunts in one place apart.
+  $: killed     = summary.creatures.filter((c) => c.kills > 0).sort((a, b) => b.kills - a.kills)
+  $: presetName = [...new Set([videoTitle(video), dateLabel(video.name)])].filter(Boolean).join(' · ')
+  $: inPlanner  = !!presets?.some((p) => p.name.toLowerCase() === presetName.toLowerCase())
+
+  async function addToPlanner() {
+    adding = true
+    addError = ''
+    try {
+      presets = await api.saveHuntPreset({
+        name: presetName,
+        hunting_place: video.dungeon || null,
+        creatures: killed.map((c) => ({ name: c.name, count: c.kills })),
+      })
+    } catch (e: unknown) {
+      addError = String(e)
+    } finally {
+      adding = false
+    }
+  }
 
   $: loadSprites(summary.creatures.map((c) => c.name))
   $: seconds   = summary.duration_s
@@ -58,7 +83,16 @@
 
 <div class="columns">
   <section>
-    <h2>Creatures</h2>
+    <div class="head">
+      <h2>Creatures</h2>
+      {#if inPlanner}
+        <a class="more" href="#/hunt/{encodeURIComponent(presetName)}">Open in Hunt Planner</a>
+      {:else if presets && killed.length}
+        <button class="more" on:click={addToPlanner} disabled={adding}
+          title="Save these creatures as a preset, weighted by kills">{adding ? 'Adding…' : 'Add to Hunt Planner'}</button>
+      {/if}
+    </div>
+    {#if addError}<p class="error" role="alert">{addError}</p>{/if}
     <table>
       <thead><tr><th colspan="2">Creature</th><th class="num">Damage taken</th><th class="num">Kills</th></tr></thead>
       <tbody>
@@ -147,6 +181,10 @@
   .item { display: table-cell; }
   .track { display: block; margin-top: 0.3rem; }
   .track i { display: block; height: 5px; min-width: 2px; border-radius: 0 3px 3px 0; background: var(--blue); }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .head .more { margin-top: 0; text-decoration: none; }
+  .head .more:hover { text-decoration: underline; }
+  .error { margin: 0 0 0.5rem; color: var(--red); font-size: 0.85rem; }
   .more { margin-top: 0.6rem; background: none; border: none; padding: 0; color: var(--gold); cursor: pointer; font-size: 0.85rem; }
   .more:hover { text-decoration: underline; }
   @media (max-width: 900px) { .columns { grid-template-columns: 1fr; } }

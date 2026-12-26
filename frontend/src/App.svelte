@@ -6,7 +6,7 @@
   import TaskManager from './lib/TaskManager.svelte'
 
   // The page lives in the URL hash, so refresh and the back button work:
-  //   #/  ·  #/videos/<name>[/<section>]  ·  #/hunt  ·  #/bazaar
+  //   #/  ·  #/videos/<name>[/<section>]  ·  #/hunt[/<preset>]  ·  #/bazaar
   let hash = location.hash
   $: [page, video, section] = parse(hash)
 
@@ -39,7 +39,7 @@
 </header>
 
 {#if page === 'hunt'}
-  <HuntPlanner />
+  {#key video}<HuntPlanner preset={video} />{/key}
 {:else if page === 'bazaar'}
   <BazaarLookup />
 {:else if video}

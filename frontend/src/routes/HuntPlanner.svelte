@@ -6,6 +6,9 @@
     type CreatureModifiers, type SelectedCreature, type Element,
   } from '../lib/huntPlanner'
 
+  /** Preset to load on arrival, from the URL. */
+  export let preset = ''
+
   const ELEMENT_ICONS: Record<Element, string> = {
     fire: '🔥', ice: '❄️', energy: '⚡', earth: '🌿', holy: '✨', death: '💀', physical: '⚔️',
   }
@@ -40,6 +43,8 @@
   onMount(async () => {
     try {
       [huntingPlaces, presets] = await Promise.all([api.huntingPlaces(), api.huntPresets()])
+      const wanted = presets.find(p => p.name === preset)
+      if (wanted) await loadPreset(wanted)
     } catch (e) {
       console.error('failed to load hunting places / presets', e)
     }
