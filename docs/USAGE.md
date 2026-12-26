@@ -177,6 +177,8 @@ uv run tibiai proficiency videos/hunt.mp4 --extract-skeleton --at 9
 Reference data under `data/` is committed, so `enrich-items` and `fetch-spells`
 are only needed after a game update. `scripts/fetch_items.py`,
 `fetch_creatures.py` and `fetch_hunting_places.py` refresh the rest.
+Run `fetch_items.py` before `enrich-items`, which then only has the proficiencies
+of new weapons left to fetch.
 
 ---
 
