@@ -47,11 +47,11 @@
     "exp": 128000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/aweakspot.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
-    "mod_death": 100.0,
+    "mod_fire": 155.0,
+    "mod_ice": 155.0,
+    "mod_energy": 155.0,
+    "mod_earth": 155.0,
+    "mod_death": 155.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
   },
@@ -341,9 +341,9 @@
     "exp": 17500,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/ahau.gif",
-    "mod_fire": 95.0,
-    "mod_ice": 108.0,
-    "mod_energy": 95.0,
+    "mod_fire": 100.0,
+    "mod_ice": 110.0,
+    "mod_energy": 100.0,
     "mod_earth": 0.0,
     "mod_death": 0.0,
     "mod_holy": 100.0,
@@ -1195,13 +1195,13 @@
     "exp": 6800,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/atab.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
+    "mod_fire": 80.0,
+    "mod_ice": 105.0,
     "mod_energy": 115.0,
-    "mod_earth": 100.0,
-    "mod_death": 100.0,
+    "mod_earth": 80.0,
+    "mod_death": 50.0,
     "mod_holy": 50.0,
-    "mod_physical": 100.0
+    "mod_physical": 70.0
   },
   {
     "name": "Avalanche (Creature)",
@@ -1440,6 +1440,20 @@
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
+  },
+  {
+    "name": "Banner's Nemesis",
+    "hp": null,
+    "exp": null,
+    "bestiary_class": null,
+    "image_url": "https://static.tibia.com/images/library/bannersnemesis.gif",
+    "mod_fire": -100.0,
+    "mod_ice": 102.0,
+    "mod_energy": 106.0,
+    "mod_earth": 86.0,
+    "mod_death": 105.0,
+    "mod_holy": 95.0,
+    "mod_physical": 95.0
   },
   {
     "name": "Banshee",
@@ -1746,7 +1760,7 @@
     "mod_energy": 90.0,
     "mod_earth": 0.0,
     "mod_death": 0.0,
-    "mod_holy": 120.0,
+    "mod_holy": 125.0,
     "mod_physical": 100.0
   },
   {
@@ -1979,10 +1993,10 @@
     "exp": 25500,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/blightmariner.gif",
-    "mod_fire": 100.0,
+    "mod_fire": 80.0,
     "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_energy": 110.0,
+    "mod_earth": 105.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -2773,7 +2787,7 @@
   },
   {
     "name": "Bound Ape",
-    "hp": null,
+    "hp": 1850,
     "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/boundape.gif",
@@ -2815,7 +2829,7 @@
   },
   {
     "name": "Bound Iks Aucar",
-    "hp": null,
+    "hp": 1700,
     "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/boundiksaucar.gif",
@@ -3075,9 +3089,9 @@
     "mod_ice": 0.0,
     "mod_energy": 115.0,
     "mod_earth": 0.0,
-    "mod_death": 100.0,
+    "mod_death": 85.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 105.0
   },
   {
     "name": "Broodrider Inferniarch",
@@ -3767,14 +3781,14 @@
   },
   {
     "name": "Chagorz",
-    "hp": null,
+    "hp": 600000,
     "exp": 3250000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/chagorz.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 90.0,
+    "mod_fire": 105.0,
+    "mod_ice": 90.0,
+    "mod_energy": 65.0,
+    "mod_earth": 100.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -4085,7 +4099,7 @@
     "mod_earth": 112.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
-    "mod_physical": 125.0
+    "mod_physical": 120.0
   },
   {
     "name": "Clay Guardian",
@@ -4527,10 +4541,10 @@
     "exp": 840,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/cosmicenergyprisma.gif",
-    "mod_fire": 100.0,
+    "mod_fire": 90.0,
     "mod_ice": 100.0,
     "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_earth": 25.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -4541,10 +4555,10 @@
     "exp": 840,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/cosmicenergyprismb.gif",
-    "mod_fire": 100.0,
+    "mod_fire": 90.0,
     "mod_ice": 100.0,
     "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_earth": 25.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -4555,10 +4569,10 @@
     "exp": 840,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/cosmicenergyprismc.gif",
-    "mod_fire": 100.0,
+    "mod_fire": 90.0,
     "mod_ice": 100.0,
     "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_earth": 25.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -4569,10 +4583,10 @@
     "exp": 840,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/cosmicenergyprismd.gif",
-    "mod_fire": 100.0,
+    "mod_fire": 90.0,
     "mod_ice": 100.0,
     "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_earth": 25.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -4631,7 +4645,7 @@
     "mod_earth": 120.0,
     "mod_death": 125.0,
     "mod_holy": 70.0,
-    "mod_physical": 80.0
+    "mod_physical": 90.0
   },
   {
     "name": "Court Warlock",
@@ -5591,7 +5605,7 @@
     "exp": 22250,
     "bestiary_class": "Slime",
     "image_url": "https://static.tibia.com/images/library/darklightmatter.gif",
-    "mod_fire": 125.0,
+    "mod_fire": 120.0,
     "mod_ice": 80.0,
     "mod_energy": 60.0,
     "mod_earth": 110.0,
@@ -5605,7 +5619,7 @@
     "exp": 22465,
     "bestiary_class": "Magical",
     "image_url": "https://static.tibia.com/images/library/darklightsource.gif",
-    "mod_fire": 115.0,
+    "mod_fire": 110.0,
     "mod_ice": 60.0,
     "mod_energy": 45.0,
     "mod_earth": 110.0,
@@ -5619,7 +5633,7 @@
     "exp": 22200,
     "bestiary_class": "Magical",
     "image_url": "https://static.tibia.com/images/library/darklightstriker.gif",
-    "mod_fire": 125.0,
+    "mod_fire": 115.0,
     "mod_ice": 70.0,
     "mod_energy": 65.0,
     "mod_earth": 115.0,
@@ -5703,10 +5717,10 @@
     "exp": 750,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/deadeyedevious.gif",
-    "mod_fire": 100.0,
+    "mod_fire": 105.0,
     "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_energy": 110.0,
+    "mod_earth": 75.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -5891,7 +5905,7 @@
     "mod_earth": 0.0,
     "mod_death": 60.0,
     "mod_holy": 80.0,
-    "mod_physical": null
+    "mod_physical": 75.0
   },
   {
     "name": "Decaying Totem",
@@ -6372,21 +6386,21 @@
   {
     "name": "Devoted Radiant Acolyte",
     "hp": 39790,
-    "exp": 30600,
+    "exp": 47820,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/devotedradiantacolyte.gif",
-    "mod_fire": 101.0,
-    "mod_ice": 101.0,
-    "mod_energy": 99.0,
-    "mod_earth": 99.0,
-    "mod_death": 101.0,
-    "mod_holy": 101.0,
-    "mod_physical": 101.0
+    "mod_fire": 60.0,
+    "mod_ice": 90.0,
+    "mod_energy": 110.0,
+    "mod_earth": 105.0,
+    "mod_death": 70.0,
+    "mod_holy": 95.0,
+    "mod_physical": 95.0
   },
   {
     "name": "Devoted Radiant Inquisitor",
     "hp": 40020,
-    "exp": 32700,
+    "exp": 47050,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/devotedradiantinquisitor.gif",
     "mod_fire": 105.0,
@@ -6400,21 +6414,21 @@
   {
     "name": "Devoted Radiant Paragon",
     "hp": 41400,
-    "exp": 32400,
+    "exp": 50560,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/devotedradiantparagon.gif",
-    "mod_fire": 101.0,
-    "mod_ice": 101.0,
-    "mod_energy": 99.0,
-    "mod_earth": 99.0,
-    "mod_death": 101.0,
+    "mod_fire": 70.0,
+    "mod_ice": 95.0,
+    "mod_energy": 110.0,
+    "mod_earth": 115.0,
+    "mod_death": 80.0,
     "mod_holy": 100.0,
-    "mod_physical": 101.0
+    "mod_physical": 90.0
   },
   {
     "name": "Devoted Radiant Templar",
     "hp": 42550,
-    "exp": 34720,
+    "exp": 49900,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/devotedradianttemplar.gif",
     "mod_fire": 110.0,
@@ -6428,21 +6442,21 @@
   {
     "name": "Devoted Radiant Warden",
     "hp": 44275,
-    "exp": 33000,
+    "exp": 51280,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/devotedradiantwarden.gif",
-    "mod_fire": 101.0,
-    "mod_ice": 101.0,
-    "mod_energy": 99.0,
-    "mod_earth": 99.0,
-    "mod_death": 101.0,
-    "mod_holy": 99.0,
-    "mod_physical": 101.0
+    "mod_fire": 70.0,
+    "mod_ice": 90.0,
+    "mod_energy": 110.0,
+    "mod_earth": 105.0,
+    "mod_death": 80.0,
+    "mod_holy": 110.0,
+    "mod_physical": 90.0
   },
   {
     "name": "Devoted Radiant Zealot",
     "hp": 41980,
-    "exp": 42800,
+    "exp": 50500,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/devotedradiantzealot.gif",
     "mod_fire": 105.0,
@@ -7310,7 +7324,7 @@
   {
     "name": "Druid's Apparition",
     "hp": 25000,
-    "exp": 18870,
+    "exp": 21130,
     "bestiary_class": "Undead",
     "image_url": "https://static.tibia.com/images/library/druidsapparition.gif",
     "mod_fire": 120.0,
@@ -7492,7 +7506,7 @@
   {
     "name": "Dworc Shadowstalker",
     "hp": 8900,
-    "exp": 8930,
+    "exp": 7680,
     "bestiary_class": "Undead",
     "image_url": "https://static.tibia.com/images/library/dworcshadowstalker.gif",
     "mod_fire": 105.0,
@@ -7719,13 +7733,13 @@
     "exp": null,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/elderbloodjaw.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
-    "mod_death": 100.0,
+    "mod_fire": 85.0,
+    "mod_ice": 85.0,
+    "mod_energy": 110.0,
+    "mod_earth": 110.0,
+    "mod_death": 90.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 105.0
   },
   {
     "name": "Elder Bonelord",
@@ -7809,7 +7823,7 @@
     "mod_earth": 100.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
-    "mod_physical": 75.0
+    "mod_physical": 90.0
   },
   {
     "name": "Elf",
@@ -7901,10 +7915,10 @@
     "exp": 50000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/eliztheunyielding.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_fire": 80.0,
+    "mod_ice": 80.0,
+    "mod_energy": 80.0,
+    "mod_earth": 80.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -8397,7 +8411,7 @@
     "mod_earth": 100.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 150.0
   },
   {
     "name": "Eshtaba the Conjurer",
@@ -8635,7 +8649,7 @@
     "mod_earth": 100.0,
     "mod_death": 50.0,
     "mod_holy": 100.0,
-    "mod_physical": 80.0
+    "mod_physical": 70.0
   },
   {
     "name": "Fahim the Wise",
@@ -9848,9 +9862,9 @@
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/fungosaurus.gif",
     "mod_fire": 90.0,
-    "mod_ice": 100.0,
+    "mod_ice": 110.0,
     "mod_energy": 90.0,
-    "mod_earth": 100.0,
+    "mod_earth": 90.0,
     "mod_death": 100.0,
     "mod_holy": 80.0,
     "mod_physical": 100.0
@@ -10290,6 +10304,20 @@
     "mod_physical": 0.0
   },
   {
+    "name": "Giant Rat",
+    "hp": 3000,
+    "exp": 2700,
+    "bestiary_class": "Mammal",
+    "image_url": "https://static.tibia.com/images/library/giantrat.gif",
+    "mod_fire": 100.0,
+    "mod_ice": 75.0,
+    "mod_energy": 100.0,
+    "mod_earth": 110.0,
+    "mod_death": 75.0,
+    "mod_holy": 75.0,
+    "mod_physical": 110.0
+  },
+  {
     "name": "Giant Spider",
     "hp": 1300,
     "exp": 900,
@@ -10600,7 +10628,7 @@
   {
     "name": "Gloom Maw",
     "hp": 8700,
-    "exp": 8770,
+    "exp": 7550,
     "bestiary_class": "Undead",
     "image_url": "https://static.tibia.com/images/library/gloommaw.gif",
     "mod_fire": 105.0,
@@ -11187,7 +11215,7 @@
   },
   {
     "name": "Goshnar's Malice",
-    "hp": null,
+    "hp": 550000,
     "exp": 75000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/goshnarsmalice.gif",
@@ -11243,7 +11271,7 @@
   },
   {
     "name": "Goshnar's Spite",
-    "hp": null,
+    "hp": 550000,
     "exp": 75000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/goshnarsspite.gif",
@@ -11494,6 +11522,20 @@
     "mod_physical": 50.0
   },
   {
+    "name": "Greater Greed",
+    "hp": 5500,
+    "exp": 6250,
+    "bestiary_class": "Elemental",
+    "image_url": "https://static.tibia.com/images/library/greatergreed.gif",
+    "mod_fire": 75.0,
+    "mod_ice": 110.0,
+    "mod_energy": 115.0,
+    "mod_earth": 75.0,
+    "mod_death": 110.0,
+    "mod_holy": 65.0,
+    "mod_physical": 105.0
+  },
+  {
     "name": "Greater Splinter of Madness",
     "hp": null,
     "exp": null,
@@ -11520,6 +11562,20 @@
     "mod_death": 0.0,
     "mod_holy": 0.0,
     "mod_physical": 0.0
+  },
+  {
+    "name": "Greed Elemental",
+    "hp": 4250,
+    "exp": 3750,
+    "bestiary_class": "Elemental",
+    "image_url": "https://static.tibia.com/images/library/greedelemental.gif",
+    "mod_fire": 75.0,
+    "mod_ice": 110.0,
+    "mod_energy": 115.0,
+    "mod_earth": 75.0,
+    "mod_death": 110.0,
+    "mod_holy": 65.0,
+    "mod_physical": 105.0
   },
   {
     "name": "Greed Worm",
@@ -11550,6 +11606,20 @@
     "mod_physical": 100.0
   },
   {
+    "name": "Greedcarrier Rat",
+    "hp": 3300,
+    "exp": 3300,
+    "bestiary_class": "Mammal",
+    "image_url": "https://static.tibia.com/images/library/greedcarrierrat.gif",
+    "mod_fire": 100.0,
+    "mod_ice": 75.0,
+    "mod_energy": 100.0,
+    "mod_earth": 110.0,
+    "mod_death": 75.0,
+    "mod_holy": 75.0,
+    "mod_physical": 110.0
+  },
+  {
     "name": "Greedok",
     "hp": 50000,
     "exp": null,
@@ -11562,6 +11632,20 @@
     "mod_death": -50.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
+  },
+  {
+    "name": "Greedweaver",
+    "hp": 4500,
+    "exp": 4500,
+    "bestiary_class": "Elemental",
+    "image_url": "https://static.tibia.com/images/library/greedweaver.gif",
+    "mod_fire": 75.0,
+    "mod_ice": 115.0,
+    "mod_energy": 110.0,
+    "mod_earth": 75.0,
+    "mod_death": 110.0,
+    "mod_holy": 65.0,
+    "mod_physical": 105.0
   },
   {
     "name": "Green Collector Unit",
@@ -11866,10 +11950,10 @@
     "mod_fire": 100.0,
     "mod_ice": 100.0,
     "mod_energy": 100.0,
-    "mod_earth": 60.0,
+    "mod_earth": 50.0,
     "mod_death": 100.0,
     "mod_holy": 120.0,
-    "mod_physical": 85.0
+    "mod_physical": 80.0
   },
   {
     "name": "Guardian Golem",
@@ -12185,10 +12269,10 @@
     "exp": 66000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/hazardousphantom.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_fire": 120.0,
+    "mod_ice": 85.0,
+    "mod_energy": 115.0,
+    "mod_earth": 80.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -12355,11 +12439,11 @@
     "image_url": "https://static.tibia.com/images/library/heraldoffire.gif",
     "mod_fire": 70.0,
     "mod_ice": 110.0,
-    "mod_energy": 106.0,
+    "mod_energy": 105.0,
     "mod_earth": 90.0,
     "mod_death": 95.0,
-    "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_holy": 110.0,
+    "mod_physical": 110.0
   },
   {
     "name": "Herald of Gloom",
@@ -12382,10 +12466,10 @@
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/herdweevil.gif",
     "mod_fire": 85.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
+    "mod_ice": 103.0,
+    "mod_energy": 105.0,
     "mod_earth": 0.0,
-    "mod_death": 100.0,
+    "mod_death": 90.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
   },
@@ -12514,6 +12598,20 @@
     "mod_death": 0.0,
     "mod_holy": 0.0,
     "mod_physical": 0.0
+  },
+  {
+    "name": "Hoarder Rat",
+    "hp": 4000,
+    "exp": 4400,
+    "bestiary_class": "Mammal",
+    "image_url": "https://static.tibia.com/images/library/hoarderrat.gif",
+    "mod_fire": 100.0,
+    "mod_ice": 75.0,
+    "mod_energy": 100.0,
+    "mod_earth": 110.0,
+    "mod_death": 75.0,
+    "mod_holy": 75.0,
+    "mod_physical": 110.0
   },
   {
     "name": "Holy Bog Frog",
@@ -12979,17 +13077,17 @@
   },
   {
     "name": "Ichgahal",
-    "hp": null,
+    "hp": 600000,
     "exp": 3250000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/ichgahal.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 65.0,
-    "mod_death": 100.0,
+    "mod_fire": 95.0,
+    "mod_ice": 105.0,
+    "mod_energy": 105.0,
+    "mod_earth": 70.0,
+    "mod_death": 70.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 86.0
   },
   {
     "name": "Icicle (Creature)",
@@ -13347,13 +13445,13 @@
     "exp": 17500,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/inkwing.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
+    "mod_fire": 80.0,
+    "mod_ice": 110.0,
     "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_earth": 105.0,
     "mod_death": 100.0,
-    "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_holy": 95.0,
+    "mod_physical": 95.0
   },
   {
     "name": "Inky",
@@ -13946,7 +14044,7 @@
   {
     "name": "Knight's Apparition",
     "hp": 25000,
-    "exp": 18870,
+    "exp": 21130,
     "bestiary_class": "Undead",
     "image_url": "https://static.tibia.com/images/library/knightsapparition.gif",
     "mod_fire": 120.0,
@@ -14108,7 +14206,7 @@
     "mod_energy": 110.0,
     "mod_earth": 0.0,
     "mod_death": 100.0,
-    "mod_holy": 100.0,
+    "mod_holy": 80.0,
     "mod_physical": 100.0
   },
   {
@@ -14148,10 +14246,10 @@
     "mod_fire": 95.0,
     "mod_ice": 85.0,
     "mod_energy": 95.0,
-    "mod_earth": 80.0,
+    "mod_earth": 85.0,
     "mod_death": 40.0,
     "mod_holy": 99.0,
-    "mod_physical": 100.0
+    "mod_physical": 95.0
   },
   {
     "name": "Ladybug",
@@ -14621,13 +14719,13 @@
     "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/lionknight.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
+    "mod_fire": 90.0,
+    "mod_ice": 80.0,
     "mod_energy": 100.0,
     "mod_earth": 100.0,
-    "mod_death": 100.0,
+    "mod_death": 85.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 65.0
   },
   {
     "name": "Lion Warlock",
@@ -15545,13 +15643,13 @@
     "exp": 3500000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/maiordomus.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
-    "mod_death": 100.0,
-    "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_fire": 75.0,
+    "mod_ice": 80.0,
+    "mod_energy": 90.0,
+    "mod_earth": 85.0,
+    "mod_death": 75.0,
+    "mod_holy": 75.0,
+    "mod_physical": 70.0
   },
   {
     "name": "Maior Domus (Final)",
@@ -16707,13 +16805,13 @@
     "exp": 75000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/michaelthestalwart.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_fire": 115.0,
+    "mod_ice": 80.0,
+    "mod_energy": 91.0,
+    "mod_earth": 106.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 112.0
   },
   {
     "name": "Midnight Asura",
@@ -16787,7 +16885,7 @@
   },
   {
     "name": "Mimar Haffar",
-    "hp": null,
+    "hp": 460000,
     "exp": 3500000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/mimarhaffar.gif",
@@ -17128,9 +17226,9 @@
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/minotauridol.gif",
     "mod_fire": 75.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_ice": 95.0,
+    "mod_energy": 95.0,
+    "mod_earth": 80.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -17337,13 +17435,13 @@
     "exp": 300000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/mitmahvanguard.gif",
-    "mod_fire": 65.0,
-    "mod_ice": 80.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_fire": 75.0,
+    "mod_ice": 85.0,
+    "mod_energy": 110.0,
+    "mod_earth": 110.0,
     "mod_death": 50.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 80.0
   },
   {
     "name": "Modified Gnarlhound",
@@ -17432,11 +17530,11 @@
   {
     "name": "Monk's Apparition",
     "hp": 25000,
-    "exp": 18870,
+    "exp": 21130,
     "bestiary_class": "Undead",
     "image_url": "https://static.tibia.com/images/library/monksapparition.gif",
-    "mod_fire": 110.0,
-    "mod_ice": 100.0,
+    "mod_fire": 111.0,
+    "mod_ice": 70.0,
     "mod_energy": 100.0,
     "mod_earth": 100.0,
     "mod_death": 120.0,
@@ -17515,7 +17613,7 @@
   },
   {
     "name": "Moonsilver Custodian",
-    "hp": null,
+    "hp": 23300,
     "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/moonsilvercustodian.gif",
@@ -17529,7 +17627,7 @@
   },
   {
     "name": "Moonsilver Guardian",
-    "hp": null,
+    "hp": 10600,
     "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/moonsilverguardian.gif",
@@ -17589,11 +17687,11 @@
     "exp": 10000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/moonspawnjuggernaut.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
-    "mod_death": 100.0,
+    "mod_fire": 105.0,
+    "mod_ice": 85.0,
+    "mod_energy": 85.0,
+    "mod_earth": 0.0,
+    "mod_death": 65.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
   },
@@ -17758,7 +17856,7 @@
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/mountedthornknight.gif",
     "mod_fire": 100.0,
-    "mod_ice": 60.0,
+    "mod_ice": 55.0,
     "mod_energy": 50.0,
     "mod_earth": 0.0,
     "mod_death": -1000.0,
@@ -17893,17 +17991,17 @@
   },
   {
     "name": "Murcion",
-    "hp": null,
+    "hp": 600000,
     "exp": 3250000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/murcion.gif",
     "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 85.0,
+    "mod_ice": 115.0,
+    "mod_energy": 65.0,
+    "mod_earth": 75.0,
     "mod_death": 100.0,
-    "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_holy": 115.0,
+    "mod_physical": 90.0
   },
   {
     "name": "Murderous Ghost",
@@ -18081,7 +18179,7 @@
     "image_url": "https://static.tibia.com/images/library/mycobionticbeetle.gif",
     "mod_fire": 65.0,
     "mod_ice": 125.0,
-    "mod_energy": 115.0,
+    "mod_energy": 110.0,
     "mod_earth": 40.0,
     "mod_death": 100.0,
     "mod_holy": 105.0,
@@ -18360,7 +18458,7 @@
     "bestiary_class": "Mammal",
     "image_url": "https://static.tibia.com/images/library/nighthunter.gif",
     "mod_fire": 100.0,
-    "mod_ice": 100.0,
+    "mod_ice": 105.0,
     "mod_energy": 105.0,
     "mod_earth": 85.0,
     "mod_death": 80.0,
@@ -18788,6 +18886,90 @@
     "mod_physical": 100.0
   },
   {
+    "name": "Omega Bastion",
+    "hp": 10600,
+    "exp": 8400,
+    "bestiary_class": "Human",
+    "image_url": "https://static.tibia.com/images/library/omegabastion.gif",
+    "mod_fire": 92.0,
+    "mod_ice": 105.0,
+    "mod_energy": 109.0,
+    "mod_earth": 96.0,
+    "mod_death": 110.0,
+    "mod_holy": 108.0,
+    "mod_physical": 95.0
+  },
+  {
+    "name": "Omega Battler",
+    "hp": 11200,
+    "exp": 9000,
+    "bestiary_class": "Human",
+    "image_url": "https://static.tibia.com/images/library/omegabattler.gif",
+    "mod_fire": 82.0,
+    "mod_ice": 107.0,
+    "mod_energy": 108.0,
+    "mod_earth": 90.0,
+    "mod_death": 104.0,
+    "mod_holy": 114.0,
+    "mod_physical": 97.0
+  },
+  {
+    "name": "Omega Bulwark",
+    "hp": 11400,
+    "exp": 8600,
+    "bestiary_class": "Human",
+    "image_url": "https://static.tibia.com/images/library/omegabulwark.gif",
+    "mod_fire": 92.0,
+    "mod_ice": 106.0,
+    "mod_energy": 104.0,
+    "mod_earth": 96.0,
+    "mod_death": 112.0,
+    "mod_holy": 106.0,
+    "mod_physical": 95.0
+  },
+  {
+    "name": "Omega Cinderflayer",
+    "hp": 31400,
+    "exp": 45500,
+    "bestiary_class": "Human",
+    "image_url": "https://static.tibia.com/images/library/omegacinderflayer.gif",
+    "mod_fire": 92.0,
+    "mod_ice": 105.0,
+    "mod_energy": 109.0,
+    "mod_earth": 96.0,
+    "mod_death": 110.0,
+    "mod_holy": 108.0,
+    "mod_physical": 94.0
+  },
+  {
+    "name": "Omega Moonbreaker",
+    "hp": 33800,
+    "exp": 48500,
+    "bestiary_class": "Human",
+    "image_url": "https://static.tibia.com/images/library/omegamoonbreaker.gif",
+    "mod_fire": 92.0,
+    "mod_ice": 106.0,
+    "mod_energy": 104.0,
+    "mod_earth": 96.0,
+    "mod_death": 112.0,
+    "mod_holy": 106.0,
+    "mod_physical": 92.0
+  },
+  {
+    "name": "Omega Rampart",
+    "hp": 34500,
+    "exp": 50500,
+    "bestiary_class": "Human",
+    "image_url": "https://static.tibia.com/images/library/omegarampart.gif",
+    "mod_fire": 82.0,
+    "mod_ice": 107.0,
+    "mod_energy": 108.0,
+    "mod_earth": 92.0,
+    "mod_death": 104.0,
+    "mod_holy": 114.0,
+    "mod_physical": 94.0
+  },
+  {
     "name": "Omnivora",
     "hp": 1200,
     "exp": 750,
@@ -18830,6 +19012,20 @@
     "mod_physical": 100.0
   },
   {
+    "name": "Onyx Beast",
+    "hp": 75000,
+    "exp": 0,
+    "bestiary_class": null,
+    "image_url": "https://static.tibia.com/images/library/onyxbeast.gif",
+    "mod_fire": 99.0,
+    "mod_ice": 101.0,
+    "mod_energy": 101.0,
+    "mod_earth": 99.0,
+    "mod_death": 99.0,
+    "mod_holy": 101.0,
+    "mod_physical": 99.0
+  },
+  {
     "name": "Oodok Witchmaster",
     "hp": 450,
     "exp": 550,
@@ -18865,7 +19061,7 @@
     "image_url": "https://static.tibia.com/images/library/oozingcorpus.gif",
     "mod_fire": 75.0,
     "mod_ice": 110.0,
-    "mod_energy": 125.0,
+    "mod_energy": 115.0,
     "mod_earth": 60.0,
     "mod_death": 100.0,
     "mod_holy": 110.0,
@@ -19112,7 +19308,7 @@
   {
     "name": "Orclops Bloodbreaker",
     "hp": 10300,
-    "exp": 10250,
+    "exp": 8820,
     "bestiary_class": "Undead",
     "image_url": "https://static.tibia.com/images/library/orclopsbloodbreaker.gif",
     "mod_fire": 110.0,
@@ -19317,7 +19513,7 @@
     "mod_earth": 106.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
-    "mod_physical": 106.0
+    "mod_physical": 112.0
   },
   {
     "name": "Owin (Creature)",
@@ -19378,7 +19574,7 @@
   {
     "name": "Paladin's Apparition",
     "hp": 25000,
-    "exp": 18870,
+    "exp": 21130,
     "bestiary_class": "Undead",
     "image_url": "https://static.tibia.com/images/library/paladinsapparition.gif",
     "mod_fire": 111.0,
@@ -19605,10 +19801,10 @@
     "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/phosphorus.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
+    "mod_fire": 95.0,
+    "mod_ice": 95.0,
     "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_earth": 105.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -19787,10 +19983,10 @@
     "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/pillarofsummoning.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_fire": 45.0,
+    "mod_ice": 75.0,
+    "mod_energy": 85.0,
+    "mod_earth": 85.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -20399,7 +20595,7 @@
   },
   {
     "name": "Plunder Patriarch",
-    "hp": null,
+    "hp": 50000,
     "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/plunderpatriarch.gif",
@@ -21212,7 +21408,7 @@
   {
     "name": "Radiant Acolyte",
     "hp": 34600,
-    "exp": 25500,
+    "exp": 32960,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/radiantacolyte.gif",
     "mod_fire": 60.0,
@@ -21226,7 +21422,7 @@
   {
     "name": "Radiant Inquisitor",
     "hp": 34800,
-    "exp": 25200,
+    "exp": 32460,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/radiantinquisitor.gif",
     "mod_fire": 105.0,
@@ -21240,7 +21436,7 @@
   {
     "name": "Radiant Paragon",
     "hp": 36000,
-    "exp": 27000,
+    "exp": 34780,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/radiantparagon.gif",
     "mod_fire": 70.0,
@@ -21254,7 +21450,7 @@
   {
     "name": "Radiant Templar",
     "hp": 37000,
-    "exp": 26800,
+    "exp": 34520,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/radianttemplar.gif",
     "mod_fire": 110.0,
@@ -21268,7 +21464,7 @@
   {
     "name": "Radiant Warden",
     "hp": 38500,
-    "exp": 27500,
+    "exp": 35540,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/radiantwarden.gif",
     "mod_fire": 70.0,
@@ -21282,7 +21478,7 @@
   {
     "name": "Radiant Zealot",
     "hp": 36500,
-    "exp": 27200,
+    "exp": 35220,
     "bestiary_class": "Human",
     "image_url": "https://static.tibia.com/images/library/radiantzealot.gif",
     "mod_fire": 105.0,
@@ -21476,6 +21672,20 @@
     "mod_physical": 100.0
   },
   {
+    "name": "Ratasha",
+    "hp": null,
+    "exp": null,
+    "bestiary_class": null,
+    "image_url": "https://static.tibia.com/images/library/ratasha.gif",
+    "mod_fire": 100.0,
+    "mod_ice": 85.0,
+    "mod_energy": 100.0,
+    "mod_earth": 115.0,
+    "mod_death": 115.0,
+    "mod_holy": 100.0,
+    "mod_physical": 115.0
+  },
+  {
     "name": "Rateye Ric",
     "hp": null,
     "exp": null,
@@ -21490,11 +21700,53 @@
     "mod_physical": 100.0
   },
   {
+    "name": "Rathena",
+    "hp": null,
+    "exp": null,
+    "bestiary_class": null,
+    "image_url": "https://static.tibia.com/images/library/rathena.gif",
+    "mod_fire": 100.0,
+    "mod_ice": 100.0,
+    "mod_energy": 100.0,
+    "mod_earth": 100.0,
+    "mod_death": 100.0,
+    "mod_holy": 100.0,
+    "mod_physical": 100.0
+  },
+  {
+    "name": "Rathilda",
+    "hp": null,
+    "exp": null,
+    "bestiary_class": null,
+    "image_url": "https://static.tibia.com/images/library/rathilda.gif",
+    "mod_fire": 100.0,
+    "mod_ice": 100.0,
+    "mod_energy": 100.0,
+    "mod_earth": 100.0,
+    "mod_death": 100.0,
+    "mod_holy": 100.0,
+    "mod_physical": 100.0
+  },
+  {
     "name": "Ratmiral Blackwhiskers",
     "hp": null,
     "exp": 50000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/ratmiralblackwhiskers.gif",
+    "mod_fire": 100.0,
+    "mod_ice": 100.0,
+    "mod_energy": 100.0,
+    "mod_earth": 100.0,
+    "mod_death": 100.0,
+    "mod_holy": 100.0,
+    "mod_physical": 100.0
+  },
+  {
+    "name": "Rattila",
+    "hp": null,
+    "exp": null,
+    "bestiary_class": null,
+    "image_url": "https://static.tibia.com/images/library/rattila.gif",
     "mod_fire": 100.0,
     "mod_ice": 100.0,
     "mod_energy": 100.0,
@@ -21919,7 +22171,7 @@
     "mod_ice": 85.0,
     "mod_energy": 103.0,
     "mod_earth": 0.0,
-    "mod_death": 80.0,
+    "mod_death": 78.0,
     "mod_holy": 100.0,
     "mod_physical": 95.0
   },
@@ -22766,13 +23018,13 @@
   {
     "name": "Scarith's Soulcage",
     "hp": null,
-    "exp": null,
+    "exp": 0,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/scarithssoulcage.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_fire": 50.0,
+    "mod_ice": 125.0,
+    "mod_energy": 50.0,
+    "mod_earth": 25.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -23512,12 +23764,12 @@
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/sirleonard.gif",
     "mod_fire": 100.0,
-    "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
-    "mod_death": 100.0,
+    "mod_ice": 110.0,
+    "mod_energy": 105.0,
+    "mod_earth": 95.0,
+    "mod_death": 70.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 90.0
   },
   {
     "name": "Sir Leopold",
@@ -23984,7 +24236,7 @@
   {
     "name": "Sorcerer's Apparition",
     "hp": 25000,
-    "exp": 18870,
+    "exp": 21130,
     "bestiary_class": "Undead",
     "image_url": "https://static.tibia.com/images/library/sorcerersapparition.gif",
     "mod_fire": 120.0,
@@ -24067,7 +24319,7 @@
   },
   {
     "name": "Soul Sphere",
-    "hp": null,
+    "hp": 15000,
     "exp": null,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/soulsphere.gif",
@@ -25164,12 +25416,12 @@
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/sugarmommy.gif",
     "mod_fire": 105.0,
-    "mod_ice": 85.0,
-    "mod_energy": 90.0,
-    "mod_earth": 105.0,
-    "mod_death": 100.0,
-    "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_ice": 90.0,
+    "mod_energy": 75.0,
+    "mod_earth": 110.0,
+    "mod_death": 60.0,
+    "mod_holy": 90.0,
+    "mod_physical": 90.0
   },
   {
     "name": "Sulphider",
@@ -26202,10 +26454,10 @@
     "mod_fire": -100.0,
     "mod_ice": 100.0,
     "mod_energy": 95.0,
-    "mod_earth": 100.0,
-    "mod_death": 100.0,
+    "mod_earth": 105.0,
+    "mod_death": 80.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 105.0
   },
   {
     "name": "The Enraged Thorn Knight",
@@ -26388,6 +26640,20 @@
     "mod_death": 0.0,
     "mod_holy": 0.0,
     "mod_physical": 0.0
+  },
+  {
+    "name": "The Greedking",
+    "hp": 75000,
+    "exp": 100000,
+    "bestiary_class": null,
+    "image_url": "https://static.tibia.com/images/library/thegreedking.gif",
+    "mod_fire": 85.0,
+    "mod_ice": 118.0,
+    "mod_energy": 118.0,
+    "mod_earth": 85.0,
+    "mod_death": 118.0,
+    "mod_holy": 100.0,
+    "mod_physical": 112.0
   },
   {
     "name": "The Hag",
@@ -26685,7 +26951,7 @@
   },
   {
     "name": "The Moonsnow Magnolia",
-    "hp": 60000,
+    "hp": 52000,
     "exp": 240000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/themoonsnowmagnolia.gif",
@@ -27516,7 +27782,7 @@
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/timirathemany-headed.gif",
     "mod_fire": 90.0,
-    "mod_ice": 90.0,
+    "mod_ice": 110.0,
     "mod_energy": 90.0,
     "mod_earth": 100.0,
     "mod_death": 90.0,
@@ -27867,8 +28133,8 @@
     "image_url": "https://static.tibia.com/images/library/trollwut.gif",
     "mod_fire": 100.0,
     "mod_ice": 100.0,
-    "mod_energy": 100.0,
-    "mod_earth": 100.0,
+    "mod_energy": 110.0,
+    "mod_earth": 110.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
     "mod_physical": 100.0
@@ -27893,8 +28159,8 @@
     "exp": 23000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/tropicaldesolator.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 103.0,
+    "mod_fire": 110.0,
+    "mod_ice": 105.0,
     "mod_energy": 100.0,
     "mod_earth": 95.0,
     "mod_death": 100.0,
@@ -27904,7 +28170,7 @@
   {
     "name": "True Dawnfire Asura",
     "hp": 8500,
-    "exp": 7475,
+    "exp": 8100,
     "bestiary_class": "Demon",
     "image_url": "https://static.tibia.com/images/library/truedawnfireasura.gif",
     "mod_fire": 0.0,
@@ -27918,7 +28184,7 @@
   {
     "name": "True Feverbloom Asura",
     "hp": 8600,
-    "exp": 7850,
+    "exp": 8600,
     "bestiary_class": "Demon",
     "image_url": "https://static.tibia.com/images/library/truefeverbloomasura.gif",
     "mod_fire": -50.0,
@@ -27946,7 +28212,7 @@
   {
     "name": "True Midnight Asura",
     "hp": 9000,
-    "exp": 7313,
+    "exp": 8200,
     "bestiary_class": "Demon",
     "image_url": "https://static.tibia.com/images/library/truemidnightasura.gif",
     "mod_fire": 90.0,
@@ -28510,12 +28776,12 @@
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/urmahlullutheimmaculate.gif",
     "mod_fire": 0.0,
-    "mod_ice": 100.0,
+    "mod_ice": 130.0,
     "mod_energy": 60.0,
     "mod_earth": 100.0,
     "mod_death": 100.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 50.0
   },
   {
     "name": "Urmahlullu the Tamed",
@@ -28827,7 +29093,7 @@
   },
   {
     "name": "Vemiath",
-    "hp": null,
+    "hp": 600000,
     "exp": 3250000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/vemiath.gif",
@@ -29055,13 +29321,13 @@
     "exp": 450000,
     "bestiary_class": null,
     "image_url": "https://static.tibia.com/images/library/vladrukh.gif",
-    "mod_fire": 100.0,
-    "mod_ice": 100.0,
+    "mod_fire": 105.0,
+    "mod_ice": 90.0,
     "mod_energy": 100.0,
     "mod_earth": 100.0,
-    "mod_death": 100.0,
+    "mod_death": 80.0,
     "mod_holy": 100.0,
-    "mod_physical": 100.0
+    "mod_physical": 95.0
   },
   {
     "name": "Voidshard",

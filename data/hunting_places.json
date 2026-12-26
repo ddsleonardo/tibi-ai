@@ -228,6 +228,10 @@
     "city": "Edron"
   },
   {
+    "name": "Corrupted Mines",
+    "city": "Newhaven"
+  },
+  {
     "name": "Corruption Hole",
     "city": "Farmine"
   },
@@ -550,6 +554,10 @@
   {
     "name": "Folda",
     "city": "Carlin"
+  },
+  {
+    "name": "Forbidden Gardens",
+    "city": "Marapur"
   },
   {
     "name": "Forbidden Lands",
@@ -1142,6 +1150,10 @@
   {
     "name": "Muggy Plains",
     "city": "Farmine"
+  },
+  {
+    "name": "Muglex Clan Camp",
+    "city": "Newhaven"
   },
   {
     "name": "Murky Caverns",
