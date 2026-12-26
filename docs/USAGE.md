@@ -147,9 +147,15 @@ uv run tibiai fetch-spells                    # refresh data/spells.json
 before committing to a full run. It also does the `learn-glyphs` scan and keeps
 the words it finds for review in the web UI, where **Results** shows each line
 above the text read from it, coloured by the kind of glyph that matched. Select
-part of a line there to disable its word glyph for that video, or to save it as a
-new word glyph for every video. `--random` (**5 random frames** in the web UI)
-reads other frames and skips the scan.
+part of a line there to disable its word glyph for that video, or to save it as
+a new word glyph for every video.
+
+Every line is also read with character glyphs alone. Word glyphs that disagree
+with that reading are flagged at the top: one can win on a word it merely
+resembles, like "tree" on "true".
+
+`--random` (**5 random frames** in the web UI) reads other frames and skips the
+scan.
 
 **`learn-glyphs`** samples frames, finds runs of characters that matched
 near-perfectly, and offers them as whole-phrase templates. Confirmed ones land

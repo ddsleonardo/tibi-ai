@@ -120,3 +120,18 @@ def test_random_frames_differ_and_stay_inside_the_video():
         assert p == sorted(set(p)) and len(p) == 5
         assert p[0] >= 60 and p[-1] < 9_940
     assert len(ocr_sample._pick_frames(3, 30.0, 5, random_frames=True)) == 1   # tiny clip
+
+
+def test_a_word_glyph_that_disagrees_with_the_letters_is_flagged(render_line, char_glyphs):
+    """Regression: "tree" matched "true" closely enough to win, unnoticed."""
+    def flagged(glyph: str, line: str) -> list[tuple[str, str, str]]:
+        image = np.pad(render_line(glyph)[:, 2:-1].astype(np.float32) / 255, ((0, 0), (1, 1)))
+        strip = np.pad(render_line(line), ((0, 0), (0, 40)))
+        tokens = ocr.ocr_line_tokens(strip, char_glyphs, [(glyph, image, 1, 1)])
+        segments = ocr_sample._segments(tokens, ocr.ocr_line_tokens(strip, char_glyphs))
+        return [(s["text"], s["letters"], s["whole_word"][2]) for s in segments if "letters" in s]
+
+    assert flagged("tree", "01:02:33 A true asura") == [("tree", "true", "true")]
+    assert flagged("tree", "01:02:33 A tree asura") == []
+    # The fix is a glyph for the whole word, without the comma.
+    assert flagged("blue", "01:02:33 A flask of demonic blood, a coin") == [("blue", "bloo", "blood")]

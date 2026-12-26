@@ -51,11 +51,32 @@ def _video_timestamp(frame_no: int, fps: float) -> str:
     return f"{m:02d}:{s:05.2f}"
 
 
-def _segments(tokens: list[ocr_mod.Token]) -> list[dict]:
+def _whole_word(letters: list[ocr_mod.Token], tok: ocr_mod.Token) -> list | None:
+    """Return [x_start, x_end, text] of the letters' word(s) that `tok` touches."""
+    words: list[list[ocr_mod.Token]] = []
+    for t in letters:
+        if not t.text.isalnum():
+            words.append([])   # punctuation ends a word
+        elif words and words[-1] and t.x_start - words[-1][-1].x_end < ocr_mod.MIN_SPACE_GAP:
+            words[-1].append(t)
+        else:
+            words.append([t])
+    touched = [t for w in words if w and w[0].x_start < tok.x_end and w[-1].x_end > tok.x_start for t in w]
+    if not touched:
+        return None
+    return [touched[0].x_start, touched[-1].x_end, ocr_mod.join_tokens(touched)[0]]
+
+
+def _segments(tokens: list[ocr_mod.Token], letters: list[ocr_mod.Token]) -> list[dict]:
     """Say where each piece of a line was read and by which kind of glyph.
 
     Neighbouring characters are joined into one segment up to the next space;
     its "chars" keep their own [x_start, x_end, text].
+
+    `letters` is the same line read with character glyphs alone. A word glyph
+    that reads differently there gets "letters", the other reading: a word glyph
+    can win on a word it merely resembles, like "tree" on "true". "whole_word" is
+    where the letters put the word around it, as the right place to cut a glyph.
     """
     segments: list[dict] = []
     for tok in tokens:
@@ -69,6 +90,12 @@ def _segments(tokens: list[ocr_mod.Token]) -> list[dict]:
             segments.append({"x_start": tok.x_start, "x_end": tok.x_end, "text": tok.text,
                              "glyph": "word" if tok.is_word else "char",
                              "chars": [[tok.x_start, tok.x_end, tok.text]]})
+        if tok.is_word:
+            under = [t for t in letters if tok.x_start <= (t.x_start + t.x_end) / 2 < tok.x_end]
+            other, _ = ocr_mod.join_tokens(under)
+            if other.replace(" ", "") != tok.text.replace(" ", ""):
+                segments[-1]["letters"] = other
+                segments[-1]["whole_word"] = _whole_word(letters, tok)
     return segments
 
 
@@ -117,6 +144,7 @@ class _Reader:
             strip = bw[line_y : line_y + ocr_mod.GLYPH_HEIGHT, :]
             self.strips.append(strip)
             tokens = ocr_mod.ocr_line_tokens(strip, self.glyphs, self.word_glyphs)
+            letters = ocr_mod.ocr_line_tokens(strip, self.glyphs)
             text, _first_x = ocr_mod.join_tokens(tokens)
             if not text.strip():
                 continue
@@ -125,7 +153,7 @@ class _Reader:
                 "has_timestamp": bool(_TIMESTAMP_RE.match(text.strip())),
                 "is_continuation": ocr_mod.is_continuation_line(strip),
                 "y": int(line_y),
-                "segments": _segments(tokens),
+                "segments": _segments(tokens, letters),
             })
 
         if not lines:
