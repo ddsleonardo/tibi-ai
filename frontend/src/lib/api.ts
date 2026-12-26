@@ -19,6 +19,16 @@ export interface VideoMedia {
 
 export interface HuntTotal { name: string; damage: number; kills: number }
 
+export interface HitStats { hits: number; avg: number; max: number }
+
+/** Damage one player took. `grouped` adds up a creature's hits landing at once. */
+export interface DamageTakenData {
+  ready: boolean
+  reason?: string
+  duration_s?: number | null
+  rows: { creature: string | null; total: number; split: HitStats; grouped: HitStats }[]
+}
+
 /** Times are seconds into the video. `idle` is every long stretch without a kill. */
 export interface KillTimelineData {
   fps: number | null
@@ -493,6 +503,8 @@ export const api = {
     request<Record<string, number>>('/item-values', json('PUT', { item, value })),
   manaDrain: (name: string) =>
     request<CreatureBoxData>(`/videos/${encodeURIComponent(name)}/mana-drain`),
+  damageTaken: (name: string, player: string) =>
+    request<DamageTakenData>(`/videos/${encodeURIComponent(name)}/damage-taken?player=${encodeURIComponent(player)}`),
   killTimeline: (name: string) =>
     request<KillTimelineData>(`/videos/${encodeURIComponent(name)}/kill-timeline`),
   frameUrl: (name: string, frame: number, w?: number) =>

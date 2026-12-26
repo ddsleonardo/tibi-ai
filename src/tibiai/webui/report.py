@@ -935,6 +935,44 @@ def build_summaries() -> dict[str, dict]:
     return out
 
 
+def build_damage_taken(stem: str, player: str) -> dict:
+    """What each creature did to one player, counted two ways.
+
+    A pack often lands several hits at once. ``split`` counts every log line;
+    ``grouped`` adds up what one species did at one moment: same video frame and
+    same game second, since a frame where the log jumped a whole page holds
+    lines from several seconds. Totals are the same either way.
+
+    ``creature`` is None on the row of damage the log names no attacker for.
+    """
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        if vid is None:
+            return {"ready": False, "reason": "no data for this video in the DB", "rows": []}
+        df = db.load_damage_taken(conn, vid)
+        seconds = conn.execute("SELECT duration_s FROM videos WHERE id = ?", (vid,)).fetchone()[0]
+    finally:
+        conn.close()
+
+    disp = _player_display_map(stem)
+    df = df[df["player"].map(lambda p: disp.get(p, p)) == player]
+
+    def stats(amounts: pd.Series) -> dict:
+        return {"hits": int(len(amounts)), "avg": float(amounts.mean()), "max": int(amounts.max())}
+
+    rows = []
+    for creature, grp in df.groupby("creature", dropna=False):
+        rows.append({
+            "creature": None if pd.isna(creature) else str(creature),
+            "total":    int(grp["amount"].sum()),
+            "split":    stats(grp["amount"]),
+            "grouped":  stats(grp.groupby(["frame", "game_time"], dropna=False)["amount"].sum()),
+        })
+    rows.sort(key=lambda r: (r["creature"] is None, -r["total"]))
+    return {"ready": True, "duration_s": seconds, "rows": rows}
+
+
 # Kills in a steady hunt come well under half a minute apart.
 IDLE_SECONDS = 30.0
 

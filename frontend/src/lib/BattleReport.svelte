@@ -8,6 +8,7 @@
   import CritRates from './CritRates.svelte'
   import CreatureHealing from './CreatureHealing.svelte'
   import ManaDrain from './ManaDrain.svelte'
+  import DamageTaken from './DamageTaken.svelte'
   import KillTimeline from './KillTimeline.svelte'
   import LootSummary from './LootSummary.svelte'
 
@@ -309,6 +310,7 @@
         <DamageSpread {name} player={activePlayer.name} />
         <CritRates {name} player={activePlayer.name} />
         <CharmChart {name} player={activePlayer.name} />
+        <DamageTaken {name} player={activePlayer.name} />
       </section>
     {:else}
       <section class="frames-layout">
