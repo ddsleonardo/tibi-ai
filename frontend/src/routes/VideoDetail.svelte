@@ -576,7 +576,7 @@
           {/if}
 
           {#if step === 'overlap_crops' && showSkips && skipRegions.length > 0}
-            <div class="panel"><FrameSkips regions={skipRegions} /></div>
+            <div class="panel"><FrameSkips {name} regions={skipRegions} /></div>
           {/if}
 
           <!-- Glyph reviewer -->

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FrameLightbox from './FrameLightbox.svelte'
   import { onMount } from 'svelte'
   import { api, type BattleReportData, type DamageInstance } from './api'
   import SpellUsageChart from './SpellUsageChart.svelte'
@@ -38,18 +39,6 @@
   let jumpVal = ''
   let fitFrame = true   // inline: fit-to-width vs. 1:1 original pixels
   let lightbox = false  // fullscreen frame viewer
-  let lbZoom = false    // 1:1 zoom inside the lightbox
-
-  function onLightboxKey(e: KeyboardEvent) {
-    if (!lightbox) return
-    switch (e.key) {
-      case 'Escape':     lightbox = false; break
-      case 'ArrowLeft':  stepVideoFrame(e.shiftKey ? -10 : -1); break
-      case 'ArrowRight': stepVideoFrame(e.shiftKey ? 10 : 1); break
-      case 'ArrowUp':    e.preventDefault(); stepFrame(-1); break
-      case 'ArrowDown':  e.preventDefault(); stepFrame(1); break
-    }
-  }
 
   // ── Dataframe-style columns / sort / per-column filters ─────────────────────
   type ColKey = 'frame' | 'game_time' | 'player' | 'creature' | 'source' | 'amount' | 'mods' | 'skip'
@@ -260,26 +249,11 @@
   }
 </script>
 
-<svelte:window on:keydown={onLightboxKey} />
-
 {#if lightbox && selFrame != null}
-  <div class="lightbox">
-    <button class="lb-backdrop" aria-label="Close" on:click={() => (lightbox = false)}></button>
-    <button class="lb-close" title="Close (Esc)" on:click={() => (lightbox = false)}>✕</button>
-    <button class="lb-imgbtn" class:zoomed={lbZoom} on:click={() => (lbZoom = !lbZoom)}
-            title={lbZoom ? 'Fit to screen' : 'View 1:1'}>
-      <img class="lb-img" class:zoom={lbZoom} src={api.frameUrl(name, selFrame)} alt="frame {selFrame}" />
-    </button>
-    <div class="lb-nav">
-      <button title="Previous hit (↑)" on:click={() => stepFrame(-1)}>⏮</button>
-      <button title="Previous frame (←, Shift = −10)" on:click={() => stepVideoFrame(-1)}>‹</button>
-      <span class="lb-cap">
-        frame {selFrame}{#if selRow} · {selRow.player} → {selRow.creature ?? '—'} · {n(selRow.amount)}{#if selRow.source} · {selRow.source}{/if}{/if}
-      </span>
-      <button title="Next frame (→, Shift = +10)" on:click={() => stepVideoFrame(1)}>›</button>
-      <button title="Next hit (↓)" on:click={() => stepFrame(1)}>⏭</button>
-    </div>
-  </div>
+  <FrameLightbox {name} bind:frame={selFrame} max={meta?.meta?.fmax ?? Infinity} item="hit"
+                 onItem={stepFrame} onClose={() => (lightbox = false)}>
+    {#if selRow} · {selRow.player} → {selRow.creature ?? '—'} · {n(selRow.amount)}{selRow.source ? ` · ${selRow.source}` : ''}{/if}
+  </FrameLightbox>
 {/if}
 
 <div class="report-overlay">
@@ -409,7 +383,7 @@
                     title="Toggle fit-to-width / original 1:1 pixels">
               {fitFrame ? '1:1' : 'Fit'}
             </button>
-            <button class="btn" on:click={() => { lightbox = true; lbZoom = false }}
+            <button class="btn" on:click={() => (lightbox = true)}
                     disabled={selFrame == null} title="Expand (fullscreen)">⛶ Expand</button>
             <div class="jump">
               <input type="number" placeholder="frame #" bind:value={jumpVal}
@@ -590,38 +564,6 @@
   .frame-caption .amt { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
   .frame-caption .src { color: var(--blue); }
   .frame-caption .mono { font-family: var(--mono, monospace); }
-
-  /* ── Lightbox ─────────────────────────────────────────────────────────── */
-  .lightbox {
-    position: fixed; inset: 0; z-index: 4000; display: flex;
-    background: rgba(0, 0, 0, 0.92); overflow: auto;
-  }
-  .lb-backdrop { position: absolute; inset: 0; border: none; background: transparent;
-    padding: 0; cursor: zoom-out; }
-  .lb-close {
-    position: fixed; top: 1rem; right: 1.25rem; z-index: 2;
-    width: 2rem; height: 2rem; border-radius: 6px; cursor: pointer;
-    background: rgba(255, 255, 255, 0.1); border: 1px solid var(--border2); color: #fff;
-    font-size: 0.95rem; line-height: 1;
-  }
-  .lb-close:hover { background: rgba(255, 255, 255, 0.2); }
-  .lb-imgbtn { position: relative; z-index: 1; margin: auto; padding: 0; border: none;
-    background: transparent; cursor: zoom-in; display: flex; }
-  .lb-imgbtn.zoomed { cursor: zoom-out; }
-  .lb-img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto;
-    object-fit: contain; }
-  .lb-img.zoom { max-width: none; max-height: none; }
-  .lb-nav {
-    position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 2;
-    display: flex; align-items: center; gap: 0.6rem; max-width: 92vw;
-    background: rgba(0, 0, 0, 0.65); border: 1px solid var(--border2); border-radius: 8px;
-    padding: 0.35rem 0.7rem; color: #fff;
-    font-family: var(--mono, monospace); font-size: 0.76rem;
-  }
-  .lb-nav button { background: rgba(255, 255, 255, 0.12); border: none; color: #fff;
-    border-radius: 5px; cursor: pointer; font-size: 1.05rem; padding: 0 0.55rem; line-height: 1.7; }
-  .lb-nav button:hover { background: rgba(255, 255, 255, 0.24); }
-  .lb-cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   table { border-collapse: collapse; width: 100%; font-family: var(--mono, monospace); font-size: 0.72rem; }
   th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }

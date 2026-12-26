@@ -87,7 +87,8 @@ has to search for them.
 A frame that shares no lines with the one before is a full skip, and every line
 in it is kept. The web UI counts them on the **Crop new lines** card and shows
 both sides of each, along with the frames where a game window covered part of the
-chat and only the lines still visible could be matched.
+chat and only the lines still visible could be matched. **Browse video** steps
+through the recording around one: ← → by frame (Shift for 10), ↑ ↓ by skip.
 
 ## 4. OCR
 

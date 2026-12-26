@@ -1,6 +1,8 @@
 <script lang="ts">
+  import FrameLightbox from './FrameLightbox.svelte'
   import type { SkipFrame, SkipKind, SkipRegion, FrameSkip } from './api'
 
+  export let name: string
   export let regions: SkipRegion[]
 
   const KINDS: { key: SkipKind; label: string; about: string }[] = [
@@ -35,11 +37,44 @@
     return [Math.max(0, r.line_ys[lines[0]] - 1), Math.min(r.height, r.line_ys[lines[lines.length - 1]] + LINE - 1)]
   }
 
+  // ── The video itself ──────────────────────────────────────────────────
+  let watching: FrameSkip | null = null
+  let frame = 0
+
+  function watch(s: FrameSkip, at = s.before.frame) {
+    watching = s
+    frame = at
+  }
+
+  function stepSkip(dir: 1 | -1) {
+    const next = watching && shown[shown.indexOf(watching) + dir]
+    if (next) watch(next)
+  }
+
+  function position(s: FrameSkip, frame: number): string {
+    const from = s.before.frame, to = s.after.frame
+    if (frame === from) return 'last frame before the skip'
+    if (frame === to) return 'first frame after the skip'
+    if (frame < from) return `${from - frame} frames before the skip`
+    if (frame > to) return `${frame - to} frames past the skip`
+    return `${frame - from} of ${to - from} into the gap`
+  }
+
   const sides = (s: FrameSkip) => [
     { side: 'before' as const, frame: s.before, marked: [] as number[] },
     { side: 'after' as const,  frame: s.after,  marked: s.repeated },
   ]
 </script>
+
+{#if watching}
+  <FrameLightbox {name} bind:frame item="skip" onItem={stepSkip} onClose={() => (watching = null)}>
+    · {position(watching, frame)} · skip {shown.indexOf(watching) + 1} of {shown.length}
+    <svelte:fragment slot="actions">
+      <button on:click={() => watching && (frame = watching.before.frame)}>Before</button>
+      <button on:click={() => watching && (frame = watching.after.frame)}>After</button>
+    </svelte:fragment>
+  </FrameLightbox>
+{/if}
 
 {#if current}
   <div class="skips">
@@ -75,11 +110,13 @@
             {s.after.frame - s.before.frame} frames apart ·
             {KINDS.find((k) => k.key === s.kind)?.label}{s.new === null ? '' : `: ${s.repeated.length} lines already seen, ${s.new} new`}
           </span>
+          <button on:click={() => watch(s)}>Browse video</button>
         </h4>
         {#each sides(s) as { side, frame, marked } (side)}
           {@const [top, bottom] = rows(current, frame, side === 'before' || !isSkip(s), whole)}
           {#if side === 'after'}<div class="cut {s.kind}"></div>{/if}
           {#if bottom > top}
+            <button class="excerpt" title="Show this frame of the video" on:click={() => watch(s, frame.frame)}>
             <svg viewBox="0 {top} {current.width} {bottom - top}" role="img"
                  aria-label="The chat {side}, frame {frame.frame}">
               <image href={frame.image_url} />
@@ -87,6 +124,7 @@
                 <rect class={s.kind} x="0" y={current.line_ys[line] - 1} width={current.width} height={LINE} />
               {/each}
             </svg>
+            </button>
           {:else}
             <p class="empty">{s.kind === 'unknown' ? 'No image' : 'Empty window'}</p>
           {/if}
@@ -111,7 +149,9 @@
   i.covered, .cut.covered { background: var(--covered); }
 
   .note { margin: 0; font-size: 0.82rem; color: var(--text2); }
-  h4 { margin: 0 0 0.4rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+  h4 { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 0.4rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+  h4 button { margin-left: auto; }
+  button.excerpt { display: block; width: 100%; padding: 0; border: none; border-radius: 0; cursor: zoom-in; }
   h4 span { margin-left: 0.4rem; font-weight: 400; color: var(--text2); }
   section { padding-top: 0.7rem; border-top: 1px solid var(--border); }
   svg { display: block; width: 100%; background: #000; }
