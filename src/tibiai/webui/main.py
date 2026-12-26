@@ -18,6 +18,7 @@ import urllib.request
 from collections.abc import AsyncIterator
 from difflib import SequenceMatcher
 from pathlib import Path
+from typing import Literal
 
 import cv2
 import numpy as np
@@ -30,7 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from tibiai import paths
-from tibiai.webui import auto_calibrate, pipeline_state, report, tasks, videos_meta
+from tibiai.webui import auto_calibrate, media, pipeline_state, report, tasks, videos_meta
 
 # Every path this module touches, named once. `paths` is the single source of
 # truth; these are local aliases so the handlers below stay readable.
@@ -91,11 +92,17 @@ def health() -> dict:
 
 @app.get("/api/videos")
 def list_videos() -> list[dict]:
-    out = []
-    for v in videos_meta.list_videos():
+    videos = videos_meta.list_videos()
+    for v, info in zip(videos, media.probe_all(v["name"] for v in videos), strict=True):
         v["status"] = pipeline_state.all_step_statuses(v["name"])
-        out.append(v)
-    return out
+        v["media"]  = info
+    return videos
+
+
+@app.get("/api/summaries")
+def get_summaries() -> dict:
+    """Headline numbers of every analysed hunt, keyed by video stem."""
+    return report.build_summaries()
 
 
 @app.get("/api/videos/{name}")
@@ -104,6 +111,7 @@ def get_video(name: str) -> dict:
     if rec is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
     rec["status"] = pipeline_state.all_step_statuses(name)
+    rec["media"]  = media.probe(name)
     return rec
 
 
@@ -115,7 +123,7 @@ def list_steps() -> list[str]:
 
 @app.put("/api/videos/{name}/tags")
 def update_tags(name: str, body: TagsUpdate) -> dict:
-    updates = {k: v for k, v in body.model_dump().items() if v is not None}
+    updates = body.model_dump(exclude_unset=True)   # an explicit null clears the level
     try:
         return videos_meta.update_meta(name, updates)
     except KeyError as exc:
@@ -178,28 +186,16 @@ async def cancel_task(task_id: str) -> dict:
 # ── Video thumbnail ────────────────────────────────────────────────────────────
 
 @app.get("/api/videos/{name}/thumbnail")
-def get_thumbnail(name: str) -> Response:
+def get_thumbnail(name: str, view: Literal["full", "game"] = "full") -> Response:
+    """Serve a mid-video still: the whole frame, or only the game world."""
     if videos_meta.get_video(name) is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
-    video_path = videos_meta.VIDEOS_DIR / name
-    cap = cv2.VideoCapture(str(video_path))
-    if not cap.isOpened():
-        raise HTTPException(status_code=500, detail="could not open video")
     try:
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, total // 2))
-        ok, frame = cap.read()
-        if not ok:
-            raise HTTPException(status_code=500, detail="could not read frame")
-        # Scale down to max 960px wide to keep response small
-        h, w = frame.shape[:2]
-        if w > 960:
-            scale = 960 / w
-            frame = cv2.resize(frame, (960, int(h * scale)), interpolation=cv2.INTER_AREA)
-        _, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
-        return Response(content=buf.tobytes(), media_type="image/jpeg")
-    finally:
-        cap.release()
+        data = media.still(name, view)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return Response(content=data, media_type="image/jpeg",
+                    headers={"Cache-Control": "max-age=3600"})
 
 
 # ── Calibration result viewer ─────────────────────────────────────────────────

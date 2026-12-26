@@ -206,3 +206,24 @@ def draw_windows(frame: np.ndarray, panels: list[Window], regions: dict) -> np.n
         cv2.rectangle(out, (r["x"], r["y"]),
                       (r["x"] + r["w"] - 1, r["y"] + r["h"] - 1), (0, 255, 0), 1)
     return out
+
+
+# ── Game viewport ──────────────────────────────────────────────────────────────
+
+def find_game_view(frame: np.ndarray) -> tuple[int, int, int, int] | None:
+    """Return the (x, y, w, h) of the game world, or None if it is not found.
+
+    The view always shows 15x11 tiles, so its bottom border gives the height.
+    Only the bottom and right borders are lit; the other two are drawn dark.
+    """
+    lit    = _gray(frame) > BRIGHTNESS_THRESHOLD
+    fh, fw = lit.shape
+    for y in range(fh * 3 // 4, fh // 4, -1):
+        for a, b in _runs(lit[y], fw // 4):
+            w = b - a + 1
+            h = round((w - 2) * 11 / 15)
+            if h > y or w > fw * 0.7:
+                continue
+            if _lit_column(lit[y - h : y], b) is not None:
+                return a, y - h, w, h
+    return None

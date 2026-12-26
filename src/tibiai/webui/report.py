@@ -887,6 +887,53 @@ def _build_players(df: pd.DataFrame, disp: dict[str, str],
     return players
 
 
+def build_summaries() -> dict[str, dict]:
+    """Headline numbers for every hunt in the DB, keyed by video stem.
+
+    Counts the same hits as ``build_report``: those whose player is known.
+    Players and creatures are listed by damage, most first.
+    """
+    conn = db.connect()
+    try:
+        hunts = conn.execute("SELECT id, stem, t_start, t_end, duration_s FROM videos").fetchall()
+        rows  = conn.execute(
+            "SELECT video_id, player, creature, SUM(amount) AS damage, "
+            "COALESCE(SUM(kill), 0) AS kills FROM damage "
+            "WHERE player IS NOT NULL GROUP BY video_id, player, creature"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    by_hunt: dict[int, list] = {}
+    for r in rows:
+        by_hunt.setdefault(r["video_id"], []).append(r)
+
+    def totals(hits: list, key: str, disp: dict[str, str]) -> list[dict]:
+        acc: dict[str, dict] = {}
+        for r in hits:
+            if (who := r[key]) is None:
+                continue
+            t = acc.setdefault(who, {"name": disp.get(who, who), "damage": 0, "kills": 0})
+            t["damage"] += int(r["damage"])
+            t["kills"]  += int(r["kills"])
+        return sorted(acc.values(), key=lambda t: -t["damage"])
+
+    out = {}
+    for h in hunts:
+        if not (hits := by_hunt.get(h["id"])):
+            continue
+        out[h["stem"]] = {
+            "t_start":    h["t_start"],
+            "t_end":      h["t_end"],
+            "duration_s": h["duration_s"],
+            "damage":     int(sum(r["damage"] for r in hits)),
+            "kills":      int(sum(r["kills"] for r in hits)),
+            "players":    totals(hits, "player", _player_display_map(h["stem"])),
+            "creatures":  totals(hits, "creature", {}),
+        }
+    return out
+
+
 def build_loot_summary(stem: str) -> dict:
     """Per-creature item drops: how often each item drops, and how much of it.
 

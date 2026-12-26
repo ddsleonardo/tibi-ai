@@ -86,3 +86,19 @@ def test_the_scrollbar_is_left_out_before_it_appears(chat):
 def test_a_rescaled_recording_is_not_recognised(chat):
     small = cv2.resize(chat, None, fx=0.8, fy=0.8, interpolation=cv2.INTER_AREA)
     assert windows.find_chat_regions(small) is None
+
+
+def test_the_game_view_is_found_from_its_lit_borders():
+    gray = np.full((FH, FW), STONE, np.uint8)
+    x, w, bottom = 300, 452, 370
+    h = 330                                  # (452 - 2) * 11 / 15
+    gray[bottom, x : x + w] = LINE
+    gray[bottom - h : bottom, x + w - 1] = LINE
+
+    assert windows.find_game_view(gray) == (x, bottom - h, w, h)
+
+
+def test_a_rule_without_a_side_border_is_not_the_game_view():
+    gray = np.full((FH, FW), STONE, np.uint8)
+    gray[370, 300:752] = LINE
+    assert windows.find_game_view(gray) is None

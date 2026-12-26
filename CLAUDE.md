@@ -64,7 +64,7 @@ src/tibiai/
     core/          ocr.py, templates.py, proficiency.py, db.py, tibiawiki.py
     pipeline/      the stages above
     tools/         learn_word_glyphs.py, ocr_sample.py, enrich_items.py
-    webui/         FastAPI backend (main, report, tasks, pipeline_state, videos_meta)
+    webui/         FastAPI backend (main, report, media, tasks, pipeline_state, videos_meta)
 frontend/          Svelte + Vite web UI
 data/              items.json, creatures.json, spells.json, hunting_places.json
 font_template/     glyph PNGs + glyphs.json / words.json / spells.json + bg_template.png

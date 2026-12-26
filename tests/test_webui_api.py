@@ -74,3 +74,14 @@ def test_step_order_matches_the_task_runner(client):
     from tibiai.webui import tasks
     steps = client.get("/api/steps").json()
     assert set(steps) <= set(tasks.known_steps())
+
+
+def test_videos_carry_file_facts_even_when_unreadable(client):
+    media = client.get("/api/videos").json()[0]["media"]
+    assert media == {"size_bytes": 0, "duration_s": None, "width": None, "height": None}
+
+
+def test_level_can_be_cleared_without_touching_the_rest(client):
+    client.put("/api/videos/hunt.mp4/tags", json={"level": 457, "party": "duo"})
+    r = client.put("/api/videos/hunt.mp4/tags", json={"level": None}).json()
+    assert (r["level"], r["party"]) == (None, "duo")
