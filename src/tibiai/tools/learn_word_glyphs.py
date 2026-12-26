@@ -39,6 +39,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 import cv2
@@ -48,10 +49,15 @@ from tibiai.core import ocr as ocr_mod
 from tibiai.paths import output_dir as output_dir_for
 from tibiai.pipeline.frame_harvesting import (
     LineMap,
+    find_lines,
     load_bg_template,
     load_calibration,
     process_frame,
+    progress_bar,
 )
+
+SAMPLE_RATE = 0.001   # fraction of the frames scanned
+MIN_RUN = 3           # shortest run of characters worth offering
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -203,7 +209,6 @@ def _save_glyph(
 def _save_candidates_non_interactive(
     candidates: dict[str, tuple[int, int, np.ndarray]],
     video_path: Path,
-    words_meta: Path,
 ) -> None:
     """Save all candidates to output/<stem>/_word_glyphs/ and print sentinel.
 
@@ -227,6 +232,7 @@ def _save_candidates_non_interactive(
 
     manifest_path = out_dir / "candidates.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+    (out_dir / "approved.json").unlink(missing_ok=True)   # new candidates, new review
 
     print(f"  Saved {len(manifest)} candidate(s) to {out_dir}")
     print(json.dumps({"GLYPHS_DISCOVERED": True, "count": len(manifest)}))
@@ -239,11 +245,10 @@ def _save_candidates_non_interactive(
 def discover(
     video_path: str,
     region_name: str,
-    sample_rate: float,
-    min_run: int,
-    words_meta: Path,
+    sample_rate: float = SAMPLE_RATE,
+    min_run: int = MIN_RUN,
+    words_meta: Path = ocr_mod.WORDS_META,
     non_interactive: bool = False,
-    frame_indices: list[int] | None = None,
 ) -> None:
     """Sample frames from a video, find perfect character runs, prompt user.
 
@@ -267,13 +272,16 @@ def discover(
         print(f"ERROR: calibration not found at {cal_path}")
         sys.exit(1)
     cal    = load_calibration(str(cal_path))
-    region = cal[region_name]
+    region = cal.get(region_name)
+    if not region:
+        print(f"ERROR: region '{region_name}' not in calibration")
+        sys.exit(1)
 
     linemap_path = output_dir / f"_frames_{region_name}" / "linemap.json"
-    if not linemap_path.exists():
-        print(f"ERROR: linemap not found at {linemap_path}")
-        sys.exit(1)
-    linemap = LineMap.from_dict(json.loads(linemap_path.read_text()))
+    if linemap_path.exists():
+        linemap = LineMap.from_dict(json.loads(linemap_path.read_text()))
+    else:   # not harvested yet
+        linemap = find_lines(region)
 
     # Load per-video background template (preferred) or fall back to global.
     bg_path = output_dir / "_calibration" / f"bg_{region_name}.png"
@@ -289,12 +297,9 @@ def discover(
     # Open video and determine which frames to sample.
     cap = cv2.VideoCapture(str(video_path))
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    if frame_indices is None:
-        sample_every = max(1, int(1.0 / sample_rate))
-        frame_indices = list(range(0, total_frames, sample_every))
-        sampling_desc = f"sampling every {sample_every} frames → {len(frame_indices)} samples ({sample_rate:.3%})"
-    else:
-        sampling_desc = f"using {len(frame_indices)} explicit frame indices"
+    sample_every = max(1, int(1.0 / sample_rate))
+    frame_indices = range(0, total_frames, sample_every)
+    sampling_desc = f"sampling every {sample_every} frames → {len(frame_indices)} samples ({sample_rate:.3%})"
 
     print(f"Video : {video_path.name}  ({total_frames} frames)")
     print(f"Region: {region_name}  |  {sampling_desc}")
@@ -312,17 +317,11 @@ def discover(
     n_total    = len(frame_indices)
     n_empty    = 0   # frames with no readable content
     n_runs     = 0   # total perfect runs found (including duplicates)
+    t_start    = time.time()
 
     for i, frame_idx in enumerate(frame_indices):
-        # Progress line — overwrite in place.
-        pct = (i + 1) / n_total * 100
-        print(
-            f"\r  Scanning {i+1:>{len(str(n_total))}}/{n_total}  "
-            f"({pct:5.1f}%)  "
-            f"candidates so far: {len(candidates)}  "
-            f"empty frames: {n_empty}",
-            end="", flush=True,
-        )
+        print(progress_bar(i + 1, 0, n_total, time.time() - t_start,
+                           {"candidates": len(candidates)}), end="", flush=True)
 
         cap.set(cv2.CAP_PROP_POS_FRAMES, frame_idx)
         ret, full_frame = cap.read()
@@ -387,15 +386,12 @@ def discover(
     print(f"  New candidates  : {len(candidates)}")
     print()
 
-    if not candidates:
-        print("No new word glyph candidates found.")
-        if non_interactive:
-            import json as _json
-            print(_json.dumps({"GLYPHS_DISCOVERED": True, "count": 0}))
+    if non_interactive:
+        _save_candidates_non_interactive(candidates, video_path)
         return
 
-    if non_interactive:
-        _save_candidates_non_interactive(candidates, video_path, words_meta)
+    if not candidates:
+        print("No new word glyph candidates found.")
         return
 
     print(f"Found {len(candidates)} candidate(s). Review each one:\n")
@@ -454,14 +450,14 @@ def main() -> None:
     parser.add_argument(
         "--sample-rate",
         type=float,
-        default=0.001,
+        default=SAMPLE_RATE,
         metavar="RATE",
         help="Fraction of frames to sample, e.g. 0.001 = 0.1%% (default: 0.001)",
     )
     parser.add_argument(
         "--min-run",
         type=int,
-        default=3,
+        default=MIN_RUN,
         metavar="N",
         help="Minimum number of characters in a run to be a candidate (default: 3)",
     )
@@ -476,18 +472,7 @@ def main() -> None:
         action="store_true",
         help="Write candidates to output dir and exit without prompting (web UI mode)",
     )
-    parser.add_argument(
-        "--frame-indices",
-        default=None,
-        metavar="N,N,N",
-        help="Comma-separated frame numbers to scan instead of using --sample-rate",
-    )
     args = parser.parse_args()
-
-    explicit = (
-        [int(x) for x in args.frame_indices.split(",") if x.strip()]
-        if args.frame_indices else None
-    )
 
     discover(
         video_path=args.video,
@@ -496,7 +481,6 @@ def main() -> None:
         min_run=args.min_run,
         words_meta=Path(args.words_meta),
         non_interactive=args.non_interactive,
-        frame_indices=explicit,
     )
 
 

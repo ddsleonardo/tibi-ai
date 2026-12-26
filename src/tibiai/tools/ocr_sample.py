@@ -1,10 +1,14 @@
 """
-ocr_sample.py — Quick OCR diagnostic: sample N evenly-spaced video frames,
-run OCR on the calibrated region, and report any suspicious results.
+ocr_sample.py — Try the OCR on a video before the full run.
+
+Scans the video for words the OCR has no glyph for yet and stages them for
+review (see learn_word_glyphs.py), then reads N evenly-spaced frames and reports
+any suspicious results.
 
 Output (written under output/<stem>/_ocr_sample/):
     <n>_frame.png     — raw region crop for each sampled frame
-    results.json      — list of {frame_no, video_timestamp, lines, warnings}
+    results.json      — list of {frame_no, video_timestamp, lines, warnings};
+                        written last, so it marks the step as done
 
 Prints a JSON sentinel on the last line when done:
     {"OCR_SAMPLE_DONE": true, "count": N}
@@ -32,6 +36,7 @@ from tibiai.pipeline.frame_harvesting import (
     load_calibration,
     process_frame,
 )
+from tibiai.tools.learn_word_glyphs import discover
 
 _TIMESTAMP_RE = re.compile(r'^\d{1,2}:\d{2}')
 
@@ -150,9 +155,6 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
 
     cap.release()
 
-    with open(out_dir / "results.json", "w") as f:
-        json.dump(results, f, indent=2)
-
     # Discovery scan: find all word glyphs that match at >= WORD_DISCOVERY_THRESHOLD.
     # Uses the FULL unfiltered set so blacklisted phrases remain visible for review.
     print("Scanning word glyphs at discovery threshold...", flush=True)
@@ -162,6 +164,9 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
         json.dump(matched_data, f, indent=2)
     print(f"  {len(matched_data)} word glyph(s) matched at "
           f">= {ocr_mod.WORD_DISCOVERY_THRESHOLD}", flush=True)
+
+    with open(out_dir / "results.json", "w") as f:
+        json.dump(results, f, indent=2)
 
     print(json.dumps({"OCR_SAMPLE_DONE": True, "count": len(results)}), flush=True)
 
@@ -173,6 +178,7 @@ def main() -> None:
     ap.add_argument("--region", default="server_log", help="Calibrated region to OCR")
     args = ap.parse_args()
 
+    discover(args.video, args.region, non_interactive=True)
     sample(Path(args.video), args.frames, args.region)
 
 
