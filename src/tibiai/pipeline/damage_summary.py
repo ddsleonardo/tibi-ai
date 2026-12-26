@@ -32,6 +32,9 @@ EXP_GAINED     = "experience_gained"
 # "You lose 67 mana due to an attack by a lost berserker", plus the two names
 # the same line for somebody else has carried as postprocess was reworked.
 MANA_DRAIN_TYPES = {"mana_drain", "player_mana_drain", "mana_drain_by_player"}
+# Hits on a player, and the same without a named attacker (poison, burning…).
+DAMAGE_TAKEN_TYPES = {"damage_taken", "damage_taken_by_player", "damage_taken_no_source",
+                      "damage_taken_by_player_no_source", "entity_damage_no_source"}
 _RECOVERY_TYPES = {"passive_heal", "mana_gained"}
 
 DAMAGE_RUNES = {
@@ -262,6 +265,39 @@ def build_mana_drain_table(entries: list[dict],
         if e.get("type") in MANA_DRAIN_TYPES
         and str(e.get("creature", "")).lower() not in skip
         and _MANA_BUFFER not in str(e.get("bonus") or "").lower()]
+    return pd.DataFrame(rows, columns=["frame", "timestamp", "game_time",
+                                       "player", "creature", "amount"])
+
+
+# ---------------------------------------------------------------------------
+# Damage taken
+# ---------------------------------------------------------------------------
+
+def build_damage_taken_table(entries: list[dict],
+                             exclude: list[str] | set[str] | None = None) -> pd.DataFrame:
+    """One row per hit on a player ("You lose 211 hitpoints due to an attack by a N").
+
+    ``player`` is ``you`` for our own, as in the damage table, and ``creature``
+    is None where the log names no attacker. Creatures hurting each other read
+    the same but for the article ("A gorger inferniarch loses …"), and are left
+    out, as are the creatures (summons) in ``exclude``.
+    """
+    skip = {c.lower() for c in (exclude or ())}
+    rows = []
+    for e in entries:
+        if e.get("type") not in DAMAGE_TAKEN_TYPES:
+            continue
+        player, creature = e.get("player") or e.get("entity") or "you", e.get("creature")
+        if re.match(r"an? ", player, re.IGNORECASE) or str(creature).lower() in skip:
+            continue
+        rows.append({
+            "frame":     e["frame"],
+            "timestamp": e["timestamp"],
+            "game_time": e["game_time"],
+            "player":    player,
+            "creature":  creature,
+            "amount":    e["amount"],
+        })
     return pd.DataFrame(rows, columns=["frame", "timestamp", "game_time",
                                        "player", "creature", "amount"])
 
@@ -785,6 +821,11 @@ def main():
     drains.to_csv(output_dir / "mana_drain.csv", index=False)
     n = db.ingest_mana_drain(video_name, drains)
     print(f"Ingested {n} mana-drain rows")
+
+    taken = build_damage_taken_table(entries, exclude=summons)
+    taken.to_csv(output_dir / "damage_taken.csv", index=False)
+    n = db.ingest_damage_taken(video_name, taken)
+    print(f"Ingested {n} damage-taken rows")
 
 
 if __name__ == "__main__":

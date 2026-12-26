@@ -17,7 +17,11 @@ import pandas as pd
 
 from tibiai.core import db
 from tibiai.paths import OUTPUT_ROOT
-from tibiai.pipeline.damage_summary import build_healing_table, build_mana_drain_table
+from tibiai.pipeline.damage_summary import (
+    build_damage_taken_table,
+    build_healing_table,
+    build_mana_drain_table,
+)
 
 
 def _read_json(path: Path):
@@ -49,7 +53,7 @@ def main() -> None:
             df = pd.read_csv(loot_csv)
             n = db.ingest_loot(stem, df)
             print(f"  loot:   {n} rows")
-        # Hunts processed before healing.csv / mana_drain.csv existed still have
+        # Hunts processed before healing.csv and its siblings existed still have
         # their battle log — rebuild those rows from it, the way damage_summary
         # does.
         entries = _read_json(video_dir / "battle_log.json")
@@ -61,6 +65,9 @@ def main() -> None:
             drains = build_mana_drain_table(entries, exclude=summons)
             n = db.ingest_mana_drain(stem, drains)
             print(f"  drains: {n} rows")
+            taken = build_damage_taken_table(entries, exclude=summons)
+            n = db.ingest_damage_taken(stem, taken)
+            print(f"  taken:  {n} rows")
         videos += 1
 
     print(f"\nBackfilled {videos} video(s) → {db.DB_PATH}")

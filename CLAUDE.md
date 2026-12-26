@@ -47,7 +47,7 @@ rather than setting it up.
 | 3 | `tibiai crops` | `pipeline/overlap_crops.py` | `_crops_<region>/` — canonical crops, new lines only |
 | 4 | `tibiai ocr` | `pipeline/run_ocr.py` | `server_log.json`, `local_chat.json` |
 | 5 | `tibiai postprocess` | `pipeline/postprocess.py` | `battle_log.json`, `spell_log.json`, `loot_log.json`, `rejected_log.json` |
-| 6 | `tibiai damage` | `pipeline/damage_summary.py` | `damage.csv`, `healing.csv`, `mana_drain.csv` + DB ingest |
+| 6 | `tibiai damage` | `pipeline/damage_summary.py` | `damage.csv`, `damage_taken.csv`, `healing.csv`, `mana_drain.csv` + DB ingest |
 | 6 | `tibiai loot` | `pipeline/loot_summary.py` | `loot.csv` + DB ingest |
 
 `tibiai run <video>` chains stages 2–6, calibrating first (`--auto`) if the

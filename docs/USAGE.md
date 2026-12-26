@@ -129,7 +129,7 @@ uv run tibiai damage videos/hunt.mp4 --min-damage 0    # keep DoT ticks too
 uv run tibiai damage videos/hunt.mp4 --min-hits 100    # who counts as a player
 ```
 
-`damage` writes `damage.csv`, `healing.csv` and `mana_drain.csv`; `loot` writes
+`damage` writes `damage.csv`, `damage_taken.csv`, `healing.csv` and `mana_drain.csv`; `loot` writes
 `loot.csv`. Both also ingest into `output/tibiai.db`, replacing that hunt's
 existing rows, so re-running never doubles anything.
 
@@ -230,6 +230,7 @@ output/
     rejected_log.json     lines no template matched
     entity_map.json       cached player/creature classifications
     damage.csv            one row per hit
+    damage_taken.csv      one row per hit on a player
     healing.csv           creature self-heals
     mana_drain.csv        mana taken off players
     loot.csv              one row per dropped item

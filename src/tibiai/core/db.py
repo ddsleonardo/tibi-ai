@@ -44,6 +44,10 @@ _HEALING_COLS = ["frame", "timestamp", "game_time", "creature", "amount"]
 # a lost berserker"), same provenance as the heals.
 _MANA_DRAIN_COLS = ["frame", "timestamp", "game_time", "player", "creature",
                     "amount"]
+# Damage a creature did to a player. ``creature`` is null where the log names no
+# attacker ("You lose 5 hitpoints"), which is mostly poison and burning.
+_DAMAGE_TAKEN_COLS = ["frame", "timestamp", "game_time", "player", "creature",
+                      "amount"]
 _BOOL_COLS = {"critical", "kill", "is_bounty", "is_prey", "is_exposed", "is_echo",
               "skip"}
 
@@ -120,6 +124,17 @@ CREATE TABLE IF NOT EXISTS mana_drain (
     amount    INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS damage_taken (
+    id        INTEGER PRIMARY KEY,
+    video_id  INTEGER NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    frame     INTEGER,
+    timestamp TEXT,
+    game_time TEXT,
+    player    TEXT,
+    creature  TEXT,
+    amount    INTEGER
+);
+
 CREATE INDEX IF NOT EXISTS ix_damage_video_frame    ON damage(video_id, frame);
 CREATE INDEX IF NOT EXISTS ix_damage_video_creature ON damage(video_id, creature);
 CREATE INDEX IF NOT EXISTS ix_damage_video_source   ON damage(video_id, source);
@@ -127,6 +142,7 @@ CREATE INDEX IF NOT EXISTS ix_damage_video_player   ON damage(video_id, player);
 CREATE INDEX IF NOT EXISTS ix_loot_video_creature   ON loot(video_id, creature);
 CREATE INDEX IF NOT EXISTS ix_healing_video_creature ON healing(video_id, creature);
 CREATE INDEX IF NOT EXISTS ix_mana_drain_video_creature ON mana_drain(video_id, creature);
+CREATE INDEX IF NOT EXISTS ix_damage_taken_video_player ON damage_taken(video_id, player);
 """
 
 
@@ -281,6 +297,12 @@ def ingest_mana_drain(stem: str, df: pd.DataFrame, meta: dict | None = None,
     return _ingest("mana_drain", _MANA_DRAIN_COLS, stem, df, meta or {}, db_path)
 
 
+def ingest_damage_taken(stem: str, df: pd.DataFrame, meta: dict | None = None,
+                        db_path: Path | str | None = None) -> int:
+    """Replace this video's damage-taken rows."""
+    return _ingest("damage_taken", _DAMAGE_TAKEN_COLS, stem, df, meta or {}, db_path)
+
+
 # ---------------------------------------------------------------------------
 # Read helpers (used by the report backend)
 # ---------------------------------------------------------------------------
@@ -315,6 +337,13 @@ def load_healing(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:
 def load_mana_drain(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:
     return pd.read_sql_query(
         "SELECT * FROM mana_drain WHERE video_id = ? ORDER BY frame",
+        conn, params=[video_id],
+    )
+
+
+def load_damage_taken(conn: sqlite3.Connection, video_id: int) -> pd.DataFrame:
+    return pd.read_sql_query(
+        "SELECT * FROM damage_taken WHERE video_id = ? ORDER BY frame",
         conn, params=[video_id],
     )
 
