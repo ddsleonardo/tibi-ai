@@ -375,6 +375,11 @@ function json(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
+export interface GameWindows {
+  windows: { title: string; x: number; y: number; w: number; h: number }[]
+  warnings: string[]
+}
+
 export const api = {
   videos: () => request<VideoRecord[]>('/videos'),
   video: (name: string) => request<VideoRecord>(`/videos/${encodeURIComponent(name)}`),
@@ -425,6 +430,7 @@ export const api = {
 
   calibrateReady: () => request<{ ready: boolean }>('/calibrate/ready'),
   calibration: (name: string) => request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/calibration`),
+  windows: (name: string) => request<GameWindows>(`/videos/${encodeURIComponent(name)}/windows`),
 
   calibrateDetect: (name: string) =>
     request<{ frame_w: number; frame_h: number; regions: Record<string, { x: number; y: number; w: number; h: number }> }>(

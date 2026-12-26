@@ -8,11 +8,14 @@ Run with:
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import re
 import socket
 import urllib.error
 import urllib.request
+from collections.abc import AsyncIterator
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -27,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from tibiai import paths
-from tibiai.webui import pipeline_state, report, tasks, videos_meta
+from tibiai.webui import auto_calibrate, pipeline_state, report, tasks, videos_meta
 
 # Every path this module touches, named once. `paths` is the single source of
 # truth; these are local aliases so the handlers below stay readable.
@@ -49,7 +52,18 @@ _hunting_places_cache: list[dict] | None = None
 # bottom of this module needs output/ to exist before the app is built.
 paths.ensure_data_roots()
 
-app = FastAPI(title="tibi-ai webui")
+
+@contextlib.asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Calibrate new recordings for as long as the backend is up."""
+    watcher = asyncio.create_task(auto_calibrate.watch())
+    yield
+    watcher.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await watcher
+
+
+app = FastAPI(title="tibi-ai webui", lifespan=_lifespan)
 
 # Dev: Vite serves the frontend on :5173 and proxies /api -> :8000, but allow
 # direct CORS too so the frontend can be opened standalone during development.
@@ -190,7 +204,8 @@ def get_thumbnail(name: str) -> Response:
 
 # ── Calibration result viewer ─────────────────────────────────────────────────
 
-_CAL_IMAGES = {"bg_local_chat.png", "bg_server_log.png", "linemap_local_chat.png", "linemap_server_log.png"}
+_CAL_IMAGES = {"bg_local_chat.png", "bg_server_log.png", "linemap_local_chat.png",
+               "linemap_server_log.png", "windows.png"}
 
 
 @app.get("/api/videos/{name}/calibration")
@@ -200,6 +215,17 @@ def get_calibration(name: str) -> dict:
     path = _output_dir(name) / "_calibration" / "calibration.json"
     if not path.exists():
         raise HTTPException(status_code=404, detail="calibration not done yet")
+    return _read_json(path)  # type: ignore[return-value]
+
+
+@app.get("/api/videos/{name}/windows")
+def get_windows(name: str) -> dict:
+    """Return the game windows found by calibration, and its warnings."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    path = _output_dir(name) / "_calibration" / "windows.json"
+    if not path.exists():   # calibrated before windows were recorded
+        return {"windows": [], "warnings": []}
     return _read_json(path)  # type: ignore[return-value]
 
 

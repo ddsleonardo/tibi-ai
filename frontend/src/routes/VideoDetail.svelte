@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type GlyphMatchItem } from '../lib/api'
+  import { api, type VideoRecord, type TaskSnapshot, type WebUiInputNeeded, type OcrSampleFrame, type GlyphMatchItem, type GameWindows } from '../lib/api'
   import BuildPanel from '../lib/BuildPanel.svelte'
   import WeaponProficiency from '../lib/WeaponProficiency.svelte'
   import StatusBadge from '../lib/StatusBadge.svelte'
@@ -35,6 +35,7 @@
   // Calibration result viewer
   let showCalibrationResult = false
   let calibrationData: Record<string, unknown> | null = null
+  let gameWindows: GameWindows = { windows: [], warnings: [] }
 
   // Glyph reviewer
   let showGlyphReviewer = false
@@ -143,7 +144,9 @@
   }
 
   async function loadCalibrationData() {
-    try { calibrationData = await api.calibration(name) } catch {}
+    try {
+      ;[calibrationData, gameWindows] = await Promise.all([api.calibration(name), api.windows(name)])
+    } catch {}
   }
 
   async function openCalibration() {
@@ -589,6 +592,9 @@
           <!-- Calibration result viewer -->
           {#if step === 'calibrate' && showCalibrationResult}
             <div class="panel cal-result">
+              {#each gameWindows.warnings as warning}
+                <p class="cal-warning">{warning}</p>
+              {/each}
               {#if calibrationData}
                 <div class="cal-regions">
                   {#each Object.entries(calibrationData) as [region, coords]}
@@ -598,6 +604,13 @@
                       <p class="cal-coords">x={c.x} y={c.y} w={c.w} h={c.h}</p>
                     </div>
                   {/each}
+                </div>
+              {/if}
+              {#if gameWindows.windows.length > 0}
+                <div class="cal-image-group">
+                  <p class="cal-label">Game windows — {gameWindows.windows.length}</p>
+                  <p class="cal-coords">{gameWindows.windows.map(w => w.title).join(' · ')}</p>
+                  <img src="/api/videos/{encodeURIComponent(name)}/calibration/windows.png" alt="game windows" />
                 </div>
               {/if}
               <div class="cal-images">
@@ -1041,6 +1054,7 @@
   .cal-coords { margin: 0; color: var(--text3); font-family: monospace; }
   .cal-images { display: flex; gap: 1.5rem; flex-wrap: wrap; }
   .cal-image-group { display: flex; flex-direction: column; gap: 0.35rem; }
+  .cal-warning { margin: 0; font-size: 0.8rem; color: #f59e0b; }
   .cal-label { margin: 0; font-size: 0.72rem; font-weight: 600; color: var(--text3);
                text-transform: capitalize; text-transform: uppercase; letter-spacing: 0.05em; }
   .cal-image-group img { max-width: 100%; border: 1px solid var(--border); border-radius: 5px; display: block; }

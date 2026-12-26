@@ -64,6 +64,11 @@ def test_unknown_pipeline_step_is_a_400(client):
     assert r.status_code == 400
 
 
+def test_windows_are_empty_until_calibrated(client):
+    assert client.get("/api/videos/hunt.mp4/windows").json() == {"windows": [], "warnings": []}
+    assert client.get("/api/videos/never_recorded.mp4/windows").status_code == 404
+
+
 def test_step_order_matches_the_task_runner(client):
     """The UI's step list and the runner's step table must not drift apart."""
     from tibiai.webui import tasks

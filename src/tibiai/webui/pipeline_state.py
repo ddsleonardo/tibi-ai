@@ -50,6 +50,10 @@ _STEP_MARKERS: dict[str, list[str]] = {
 # These are caches or accumulated state that should be wiped so the step
 # runs as if it had never been run before.
 _STEP_RESET_EXTRAS: dict[str, list[str]] = {
+    "calibrate": [
+        "_calibration/windows.json",
+        "_calibration/windows.png",
+    ],
     "postprocess": [
         "entity_map.json",
         "rejected_log.json",
