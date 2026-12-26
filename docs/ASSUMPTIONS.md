@@ -292,7 +292,7 @@ explicit `_NON_DAMAGE_SPELLS` exclusions (`exori kor`, `exori moe`).
 
 **45. `You gained N experience points` immediately follows the killing blow.**
 The previous row emitted gets `kill = True`. Kill hits are then excluded from
-`true_damage` and `amount_elem_corrected`, because a killing blow is capped at
+`amount_elem_corrected`, because a killing blow is capped at
 the creature's remaining HP and understates the roll.
 
 **46. Recovery lines directly after your damage line belong to that hit.**
@@ -326,12 +326,10 @@ it cannot mask their real casts.
 `--min-hits` lowers it for short clips. Name variants within 0.75 similarity are
 merged into the most frequent spelling.
 
-**52. Damage composes multiplicatively.**
-`true_damage = amount / (resistance × crit × prey × bounty)`, with Expose
-Weakness a flat **+0.04** on the creature's sensitivity, and refined crit
-bonuses **additive** to the base crit multiplier (base 50% + 10% rune refinement
-= 1.6). Anything with an unknown element or resistance stays NaN rather than
-being guessed.
+**52. Resistance is a plain multiplier on damage.**
+`amount_elem_corrected = amount / resistance`. Crit, prey, bounty and Expose
+Weakness are left in. Anything with an unknown element (weapon attacks
+included) or resistance stays NaN rather than being guessed.
 
 **53. TibiaWiki resistances match the game version in the footage.**
 

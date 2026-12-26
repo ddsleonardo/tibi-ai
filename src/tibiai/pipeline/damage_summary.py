@@ -10,7 +10,6 @@ Produces output/<video>/damage.csv.
 
 import argparse
 import bisect
-import contextlib
 import json
 import re
 import sys
@@ -75,8 +74,6 @@ RUNE_ELEMENT: dict[str, str] = {
     "thunderstorm":   "energy",
     "sudden death":   "death",
 }
-
-EXPOSE_WEAKNESS_BONUS = 0.04  # flat boost to creature's elemental sensitivity
 
 
 # ---------------------------------------------------------------------------
@@ -508,194 +505,7 @@ def _normalise_spell_sources(df: pd.DataFrame, spell_list: list[dict]) -> pd.Dat
 
 
 # ---------------------------------------------------------------------------
-# Player modifier prompts
-# ---------------------------------------------------------------------------
-
-# Single-letter codes shown in prompts for element entry
-ELEMENT_CODES: dict[str, str] = {
-    "D": "death", "H": "holy", "F": "fire",
-    "I": "ice",   "P": "physical", "N": "energy", "E": "earth",
-}
-
-_ELEM_CODE_DISPLAY = "[D]eath [H]oly [F]ire [I]ce [P]hysical e[N]ergy [E]arth"
-
-
-def _parse_float(text: str, default: float | None = None) -> float | None:
-    """Parse a float from user input, returning default on empty or failure."""
-    text = text.strip()
-    if not text:
-        return default
-    try:
-        return float(text)
-    except ValueError:
-        return default
-
-
-def _parse_element_bonuses(text: str) -> dict[str, float]:
-    """Parse 'N:5 F:5' into {'energy': 5.0, 'fire': 5.0}."""
-    result: dict[str, float] = {}
-    for token in text.upper().split():
-        if ":" not in token:
-            continue
-        code, _, val_str = token.partition(":")
-        elem = ELEMENT_CODES.get(code)
-        with contextlib.suppress(ValueError, TypeError):
-            result[elem] = float(val_str)
-    return result
-
-
-def _parse_spell_bonuses(text: str) -> dict[str, float]:
-    """Parse 'exevo gran mas vis:10 exori vis:5' into {spell: 10.0, ...}."""
-    result: dict[str, float] = {}
-    for token in text.strip().split("  "):      # double-space separates entries
-        token = token.strip()
-        if not token:
-            continue
-        # split on last colon so spell words with spaces work
-        idx = token.rfind(":")
-        if idx == -1:
-            continue
-        spell = token[:idx].strip().lower()
-        with contextlib.suppress(ValueError):
-            result[spell] = float(token[idx + 1:])
-    return result
-
-
-def _fmt_modifiers(mods: dict) -> str:
-    """Return a compact human-readable summary of modifiers."""
-    def _pct(val: float) -> str:
-        return f"{(val - 1) * 100:g}%"
-
-    lines = [
-        f"  weapon_element:  {mods.get('weapon_element') or '(not set)'}",
-        f"  crit_damage:     {_pct(mods['crit_damage'])}",
-        f"  crit_chance:     {_pct(mods['crit_chance'])}",
-        f"  bounty_talisman: {_pct(mods['bounty_talisman']) if mods.get('bounty_talisman') else '(not set)'}",
-        f"  prey_damage:     {_pct(mods['prey_damage']) if mods.get('prey_damage') else '(not set)'}",
-    ]
-    r = mods.get("refined", {})
-    def _fmt_elem(d: dict) -> str:
-        if not d:
-            return "(not set)"
-        codes = {v: k for k, v in ELEMENT_CODES.items()}
-        return " ".join(f"{codes.get(e, e)}:{v}" for e, v in d.items())
-
-    lines += [
-        "  refined:",
-        f"    crit_chance_by_element:  {_fmt_elem(r.get('crit_chance_by_element', {}))}",
-        f"    crit_damage_by_element:  {_fmt_elem(r.get('crit_damage_by_element', {}))}",
-        f"    crit_chance_all_runes:   {r.get('crit_chance_all_runes', '(not set)')}",
-        f"    crit_damage_all_runes:   {r.get('crit_damage_all_runes', '(not set)')}",
-        f"    crit_chance_by_spell:    {r.get('crit_chance_by_spell') or '(not set)'}",
-        f"    crit_damage_by_spell:    {r.get('crit_damage_by_spell') or '(not set)'}",
-    ]
-    return "\n".join(lines)
-
-
-def _collect_modifiers(existing: dict | None = None) -> dict:
-    """Interactively prompt for damage modifiers. Uses existing values as defaults."""
-    e = existing or {}
-    r = e.get("refined", {})
-
-    def _ask(prompt: str, default: float | None) -> float | None:
-        pct_default = f"{(default - 1) * 100:g}" if default is not None else "skip"
-        raw = input(f"  {prompt} (%) [{pct_default}]: ").strip()
-        pct = _parse_float(raw, (default - 1) * 100 if default is not None else None)
-        return pct / 100 + 1 if pct is not None else None
-
-    def _ask_element(prompt: str, current: str | None) -> str | None:
-        codes = {v: k for k, v in ELEMENT_CODES.items()}
-        shown = codes.get(current, current) if current else "skip"
-        raw = input(f"  {prompt} [{_ELEM_CODE_DISPLAY}] [{shown}]: ").strip().upper()
-        return ELEMENT_CODES.get(raw, current if not raw else None)
-
-    print("\n=== Basic modifiers ===")
-    weapon_element  = _ask_element("Weapon element",        e.get("weapon_element"))
-    crit_damage     = _ask("Critical damage bonus",  e.get("crit_damage",    1.5))
-    crit_chance     = _ask("Critical chance bonus",  e.get("crit_chance",    1.1))
-    bounty_talisman = _ask("Bounty talisman bonus",  e.get("bounty_talisman"))
-    prey_damage     = _ask("Prey damage bonus",      e.get("prey_damage",    1.25))
-
-    print(f"\n=== Refined modifiers (% bonus over base, {_ELEM_CODE_DISPLAY}) ===")
-    ans = input("  Set refined modifiers? [y/N]: ").strip().lower()
-
-    refined: dict = {}
-    if ans == "y":
-        def _ask_elem(prompt: str, key: str) -> dict[str, float]:
-            prev = r.get(key, {})
-            shown = _fmt_modifiers({"crit_damage": 0, "crit_chance": 0,
-                                    "bounty_talisman": None, "prey_damage": 0,
-                                    "refined": {key: prev}}).split(f"{key}:")[1].strip() if prev else "skip"
-            # simpler display
-            codes = {v: k for k, v in ELEMENT_CODES.items()}
-            shown = " ".join(f"{codes.get(e,e)}:{v}" for e, v in prev.items()) if prev else "skip"
-            raw = input(f"    {prompt} (e.g. N:5 F:5) [{shown}]: ").strip()
-            return _parse_element_bonuses(raw) if raw else prev
-
-        def _ask_pct(prompt: str, key: str) -> float | None:
-            prev = r.get(key)
-            shown = str(prev) if prev is not None else "skip"
-            raw = input(f"    {prompt} (%) [{shown}]: ").strip()
-            return _parse_float(raw, prev)
-
-        def _ask_spell(prompt: str, key: str) -> dict[str, float]:
-            prev = r.get(key, {})
-            shown = "  ".join(f"{s}:{v}" for s, v in prev.items()) if prev else "skip"
-            raw = input(f"    {prompt} (e.g. exevo gran mas vis:10) [{shown}]: ").strip()
-            return _parse_spell_bonuses(raw) if raw else prev
-
-        refined = {
-            "crit_chance_by_element": _ask_elem("Crit chance by element",  "crit_chance_by_element"),
-            "crit_damage_by_element": _ask_elem("Crit damage by element",  "crit_damage_by_element"),
-            "crit_chance_all_runes":  _ask_pct( "Crit chance all runes",   "crit_chance_all_runes"),
-            "crit_damage_all_runes":  _ask_pct( "Crit damage all runes",   "crit_damage_all_runes"),
-            "crit_chance_by_spell":   _ask_spell("Crit chance by spell",   "crit_chance_by_spell"),
-            "crit_damage_by_spell":   _ask_spell("Crit damage by spell",   "crit_damage_by_spell"),
-        }
-    else:
-        refined = r  # keep existing refined if user skipped
-
-    return {
-        "weapon_element":  weapon_element,
-        "crit_damage":     crit_damage,
-        "crit_chance":     crit_chance,
-        "bounty_talisman": bounty_talisman,
-        "prey_damage":     prey_damage,
-        "refined":         refined,
-    }
-
-
-def _load_or_prompt_modifiers(output_dir: Path, non_interactive: bool = False) -> dict:
-    """Load modifiers from modifiers.json, or prompt if missing.
-
-    On re-runs, prints existing values and asks if anything needs changing.
-    """
-    path = output_dir / "modifiers.json"
-
-    if path.exists():
-        with open(path) as f:
-            saved = json.load(f)
-        print("\nSaved modifiers:")
-        print(_fmt_modifiers(saved))
-        if non_interactive:
-            return saved
-        ans = input("\nModify anything? [y/N]: ").strip().lower()
-        if ans != "y":
-            return saved
-        mods = _collect_modifiers(saved)
-    elif non_interactive:
-        print(json.dumps({"WEBUI_INPUT_NEEDED": "modifiers"}))
-        sys.exit(2)
-    else:
-        mods = _collect_modifiers()
-
-    with open(path, "w") as f:
-        json.dump(mods, f, indent=2)
-    return mods
-
-
-# ---------------------------------------------------------------------------
-# Creature resistances + true damage
+# Creature resistances
 # ---------------------------------------------------------------------------
 
 def _fetch_resistances(creatures: set[str]) -> dict[str, dict[str, float]]:
@@ -710,33 +520,6 @@ def _fetch_resistances(creatures: set[str]) -> dict[str, dict[str, float]]:
     return result
 
 
-def _effective_crit_damage(source: str | None, element: str | None, mods: dict) -> float:
-    """Return the effective crit damage multiplier for this hit.
-
-    Refined bonuses are additive to the base (e.g. base 50% + 10% rune bonus = 1.6).
-    All applicable bonuses stack: per-spell/all-runes + per-element both apply.
-    Crit × prey × bounty are then multiplied together in _add_true_damage.
-    """
-    base    = mods.get("crit_damage", 1.5)
-    refined = mods.get("refined", {})
-    total_bonus = 0.0
-
-    if source:
-        if source not in DAMAGE_RUNES:
-            b = refined.get("crit_damage_by_spell", {}).get(source)
-        else:
-            b = refined.get("crit_damage_all_runes")
-        if b is not None:
-            total_bonus += b / 100
-
-    if element:
-        b = refined.get("crit_damage_by_element", {}).get(element)
-        if b is not None:
-            total_bonus += b / 100
-
-    return base + total_bonus
-
-
 def _element_map(spell_list: list[dict]) -> dict[str, str]:
     """source → element, over runes, spells and reflection."""
     elem_map: dict[str, str] = dict(RUNE_ELEMENT)
@@ -747,68 +530,17 @@ def _element_map(spell_list: list[dict]) -> dict[str, str]:
     return elem_map
 
 
-def _add_true_damage(
-    df: pd.DataFrame,
-    resistances: dict[str, dict[str, float]],
-    spell_list: list[dict],
-    mods: dict,
-) -> pd.DataFrame:
-    """Add a 'true_damage' column corrected for resistance, crits, prey and bounty.
-
-    true_damage = amount / (eff_resistance * crit_mult * prey_mult * bounty_mult)
-    Rows without a known source element or creature resistance are left as NaN.
-    """
-    elem_map = _element_map(spell_list)
-
-    prey_mult    = mods.get("prey_damage", 1.25)
-    bounty_mult  = mods.get("bounty_talisman")
-
-    true_dmg = []
-    for _, row in df.iterrows():
-        if row["kill"]:
-            true_dmg.append(float("nan"))
-            continue
-
-        source = row["source"]
-        source = None if (not source or isinstance(source, float)) else source
-
-        element = elem_map.get(source) if source else mods.get("weapon_element")
-        if not element:
-            true_dmg.append(float("nan"))
-            continue
-
-        base_resist = resistances.get(row["creature"], {}).get(element)
-        if base_resist is None:
-            true_dmg.append(float("nan"))
-            continue
-
-        divisor = base_resist + (EXPOSE_WEAKNESS_BONUS if row["is_exposed"] else 0.0)
-
-        if row["critical"]:
-            divisor *= _effective_crit_damage(source, element, mods)
-        if row["is_prey"]:
-            divisor *= prey_mult
-        if row["is_bounty"] and bounty_mult is not None:
-            divisor *= bounty_mult
-
-        true_dmg.append(row["amount"] / divisor if divisor > 0 else float("nan"))
-
-    df = df.copy()
-    df["true_damage"] = true_dmg
-    return df
-
-
 def _add_elem_corrected_damage(
     df: pd.DataFrame,
     resistances: dict[str, dict[str, float]],
     spell_list: list[dict],
-    mods: dict,
 ) -> pd.DataFrame:
     """Add 'amount_elem_corrected' = amount / creature_resistance_to_spell_element.
 
     Strips only the creature's elemental resistance/weakness from the raw hit,
     preserving crit / prey / bounty / expose variance. NaN for kill hits, charm
-    proc rows, and any row where element or resistance can't be resolved.
+    proc rows, weapon attacks, and any row where element or resistance can't be
+    resolved.
     """
     elem_map = _element_map(spell_list)
 
@@ -825,7 +557,7 @@ def _add_elem_corrected_damage(
         source = row["source"]
         source = None if (not source or isinstance(source, float)) else source
 
-        element = elem_map.get(source) if source else mods.get("weapon_element")
+        element = elem_map.get(source) if source else None
         if not element:
             if source is not None and source not in warned:
                 warned.add(source)
@@ -1021,14 +753,10 @@ def main():
         df = df[~df["creature"].isin(summons)].reset_index(drop=True)
         print(f"Removed {before - len(df)} rows for summons: {summons}")
 
-    # Player modifiers
-    mods = _load_or_prompt_modifiers(output_dir, non_interactive=args.non_interactive)
-
-    # Creature resistances + true damage
+    # Creature resistances
     creatures = set(df["creature"].dropna().unique())
     resistances = _fetch_resistances(creatures)
-    df = _add_true_damage(df, resistances, spell_list, mods)
-    df = _add_elem_corrected_damage(df, resistances, spell_list, mods)
+    df = _add_elem_corrected_damage(df, resistances, spell_list)
 
     # Summary
     n_ids = df["damage_id"].nunique()

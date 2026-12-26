@@ -102,20 +102,19 @@ def test_mana_buffer_is_not_counted_as_a_drain():
     assert df["amount"].tolist() == [67]
 
 
-def test_parse_element_bonuses():
-    assert ds._parse_element_bonuses("F:12 I:8") == {"fire": 12.0, "ice": 8.0}
-
-
-def test_parse_element_bonuses_skips_unparseable_values():
-    assert ds._parse_element_bonuses("F:12 I:oops") == {"fire": 12.0}
-
-
-def test_parse_spell_bonuses_keeps_multi_word_spell_names():
-    """Entries are double-space separated so spell words can contain spaces."""
-    assert ds._parse_spell_bonuses("exevo gran mas vis:10  exori vis:5") == {
-        "exevo gran mas vis": 10.0,
-        "exori vis": 5.0,
-    }
+def test_only_the_creature_resistance_is_taken_out_of_a_hit():
+    """Spells lose the resistance, crit or not; weapon hits have no known element."""
+    df = pd.DataFrame({
+        "creature": "Rhindeer", "amount": [200, 300, 100, 200],
+        "source": ["exori gran vis", "exori gran vis", None, "exori gran vis"],
+        "critical": [False, True, False, False], "kill": [False, False, False, True],
+        "charms": None,
+    })
+    out = ds._add_elem_corrected_damage(
+        df, {"Rhindeer": {"energy": 0.5, "physical": 0.5}},
+        [{"words": "exori gran vis", "element": "Energy"}],
+    )
+    assert out["amount_elem_corrected"].fillna(-1).tolist() == [400, 600, -1, -1]
 
 
 # ---------------------------------------------------------------------------
