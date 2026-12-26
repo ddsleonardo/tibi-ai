@@ -52,7 +52,6 @@ _CREATURES_PATH      = paths.CREATURES_JSON
 _HUNTING_PLACES_PATH = paths.HUNTING_PLACES_JSON
 _HUNT_PRESETS_PATH   = paths.HUNT_PRESETS
 
-_VALID_ELEMENTS  = {"D", "H", "F", "I", "P", "N", "E", ""}
 _weapons_cache:        list[dict] | None = None
 _bazaar_cache:         list[dict] | None = None
 _creatures_cache:      list[dict] | None = None
@@ -536,40 +535,6 @@ def put_entity_map(name: str, body: EntityMapUpdate) -> dict:
         existing[entity_name] = kind
     for entity_name, corrected in (body.corrected or {}).items():
         existing[f"_name:{entity_name}"] = corrected
-    _write_json(path, existing)
-    return existing
-
-
-# Modifiers (damage_summary)
-
-class ModifiersUpdate(BaseModel):
-    weapon_element: str | None = None
-    crit_damage: float | None = None
-    crit_chance: float | None = None
-    bounty: float | None = None
-    prey: float | None = None
-
-
-@app.get("/api/videos/{name}/modifiers")
-def get_modifiers(name: str) -> dict:
-    if videos_meta.get_video(name) is None:
-        raise HTTPException(status_code=404, detail=f"video not found: {name}")
-    return _read_json(_output_dir(name) / "modifiers.json")  # type: ignore[return-value]
-
-
-@app.put("/api/videos/{name}/modifiers")
-def put_modifiers(name: str, body: ModifiersUpdate) -> dict:
-    if videos_meta.get_video(name) is None:
-        raise HTTPException(status_code=404, detail=f"video not found: {name}")
-    if body.weapon_element is not None and body.weapon_element.upper() not in _VALID_ELEMENTS:
-        raise HTTPException(status_code=400, detail=f"invalid weapon_element: {body.weapon_element!r}")
-    path = _output_dir(name) / "modifiers.json"
-    existing: dict = _read_json(path)  # type: ignore[assignment]
-    _key_map = {"bounty": "bounty_talisman", "prey": "prey_damage"}
-    updates = {_key_map.get(k, k): v for k, v in body.model_dump().items() if v is not None}
-    if "weapon_element" in updates:
-        updates["weapon_element"] = updates["weapon_element"].upper()
-    existing.update(updates)
     _write_json(path, existing)
     return existing
 

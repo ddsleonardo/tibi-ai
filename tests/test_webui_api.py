@@ -32,7 +32,7 @@ def test_health(client):
 def test_videos_are_listed_with_per_step_status(client):
     body = client.get("/api/videos").json()
     assert [v["name"] for v in body] == ["hunt.mp4"]
-    assert set(body[0]["status"]) == {*pipeline_state.STEP_ORDER, "postprocess"}
+    assert set(body[0]["status"]) == set(pipeline_state.STEP_ORDER)
     assert body[0]["status"]["calibrate"] == "not_started"
 
 

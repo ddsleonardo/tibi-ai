@@ -66,14 +66,14 @@ _STEP_RESET_EXTRAS: dict[str, list[str]] = {
     ],
 }
 
-# Order in which steps appear in the UI. "postprocess" is part of the run_ocr
-# card: it starts by itself once the text is read.
+# Order in which steps appear in the UI.
 STEP_ORDER: list[str] = [
     "calibrate",
     "frame_harvest",
     "overlap_crops",
     "ocr_sample",
     "run_ocr",
+    "postprocess",
     "damage_summary",
     "loot_summary",
 ]
@@ -95,7 +95,7 @@ def step_status(video_filename: str, step: str) -> str:
 
 def all_step_statuses(video_filename: str) -> dict[str, str]:
     """Return {step_name: status} for every known step."""
-    return {step: step_status(video_filename, step) for step in _STEP_MARKERS}
+    return {step: step_status(video_filename, step) for step in STEP_ORDER}
 
 
 def reset_step(video_filename: str, step: str) -> list[str]:

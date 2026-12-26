@@ -133,9 +133,8 @@ uv run tibiai damage videos/hunt.mp4 --min-hits 100    # who counts as a player
 `loot.csv`. Both also ingest into `output/tibiai.db`, replacing that hunt's
 existing rows, so re-running never doubles anything.
 
-The damage stage prompts once for your character's modifiers (crit, elemental
-and per-spell bonuses) and stores them in `modifiers.json`. Pass
-`--non-interactive` to reuse what is stored and skip the prompt.
+The damage stage asks once which creatures are summons and stores the answer in
+`summons.json`. With `--non-interactive` it stops instead of asking.
 
 ---
 
@@ -197,9 +196,8 @@ wait on the Pipeline tab for your review. The age comes from the date in the
 filename, or the file's modification time without one. Progress shows live in
 the bar at the bottom of every page. Older videos wait for you to run them.
 
-**Read text** reads the crops and then parses the messages by itself. **Parse
-again** repeats only the parsing, after a template change or to answer the
-player-or-creature questions again.
+**Parse messages** starts by itself once **Read text** finishes. Re-run it alone
+after a template change, or to answer the player-or-creature questions again.
 
 To run the halves separately:
 
@@ -229,7 +227,6 @@ output/
     loot_log.json
     rejected_log.json     lines no template matched
     entity_map.json       cached player/creature classifications
-    modifiers.json        your character's damage modifiers
     damage.csv            one row per hit
     healing.csv           creature self-heals
     mana_drain.csv        mana taken off players

@@ -87,12 +87,6 @@
   let glyphBlacklisted: string[] = []
   let glyphFilterLoaded = false
 
-  // Modifiers panel (damage_summary)
-  let showModifiers = false
-  let modifiersSaving = false
-  let modifiersSaved = false
-  let modifiersPanel = { weapon_element: '', crit_damage: '', crit_chance: '', bounty: '', prey: '' }
-
   async function loadGlyphCandidates() {
     try {
       glyphCandidates = await api.wordGlyphsCandidates(name)
@@ -133,43 +127,6 @@
     if (!showGlyphReviewer) await loadGlyphCandidates()
   }
 
-  async function loadAndShowModifiers() {
-    try {
-      const m = await api.modifiers(name)
-      const pct = (v: unknown) => v != null ? String(((v as number) - 1) * 100) : ''
-      modifiersPanel = {
-        weapon_element: (m.weapon_element as string) || '',
-        crit_damage:    pct(m.crit_damage),
-        crit_chance:    pct(m.crit_chance),
-        bounty:         pct(m.bounty_talisman),
-        prey:           pct(m.prey_damage),
-      }
-    } catch {}
-    showModifiers = true
-  }
-
-  async function saveModifiersPanel(andRerun = false) {
-    modifiersSaving = true
-    error = ''
-    try {
-      const body: Record<string, unknown> = {}
-      if (modifiersPanel.weapon_element) body.weapon_element = modifiersPanel.weapon_element
-      if (modifiersPanel.crit_damage !== '') body.crit_damage = parseFloat(modifiersPanel.crit_damage) / 100 + 1
-      if (modifiersPanel.crit_chance !== '')  body.crit_chance  = parseFloat(modifiersPanel.crit_chance) / 100 + 1
-      if (modifiersPanel.bounty !== '')       body.bounty        = parseFloat(modifiersPanel.bounty) / 100 + 1
-      if (modifiersPanel.prey !== '')         body.prey          = parseFloat(modifiersPanel.prey) / 100 + 1
-      await api.putModifiers(name, body)
-      if (andRerun) {
-        showModifiers = false
-        await resetAndRun('damage_summary')
-      } else {
-        modifiersSaved = true
-        setTimeout(() => { modifiersSaved = false }, 2000)
-      }
-    } catch (e: unknown) { error = String(e) }
-    finally { modifiersSaving = false }
-  }
-
   async function loadCalibrationData() {
     try {
       ;[calibrationData, gameWindows] = await Promise.all([api.calibration(name), api.windows(name)])
@@ -200,7 +157,6 @@
   // Form state
   let playerPickChoice: string = ''
   let entityChoices: Record<string, { kind: 'player' | 'creature'; corrected: string }> = {}
-  let modifiersForm = { weapon_element: '', crit_damage: '', crit_chance: '', bounty: '', prey: '' }
   let summonsChoices: Record<string, boolean> = {}
 
   // Steps that spawn non-interactively without any extra setup
@@ -230,7 +186,7 @@
 
   function checkSentinel(step: string, task: TaskSnapshot) {
     if (task.returncode !== 2) return
-    if (step === 'postprocess' && textStage(tasks) !== step) return   // the text is being read again
+    if (step === 'postprocess' && parseIsStale(tasks)) return   // the text is being read again
     for (const line of [...task.log].reverse()) {
       if (line.startsWith('{"WEBUI_INPUT_NEEDED"')) {
         try {
@@ -353,21 +309,6 @@
     } catch (e: unknown) { error = String(e) }
   }
 
-  async function submitModifiers(step: string) {
-    const body: Record<string, unknown> = {}
-    if (modifiersForm.weapon_element) body.weapon_element = modifiersForm.weapon_element
-    if (modifiersForm.crit_damage)  body.crit_damage  = parseFloat(modifiersForm.crit_damage) / 100 + 1
-    if (modifiersForm.crit_chance)  body.crit_chance  = parseFloat(modifiersForm.crit_chance) / 100 + 1
-    if (modifiersForm.bounty)       body.bounty        = parseFloat(modifiersForm.bounty) / 100 + 1
-    if (modifiersForm.prey)         body.prey          = parseFloat(modifiersForm.prey) / 100 + 1
-    try {
-      await api.putModifiers(name, body)
-      delete pendingInput[step]
-      pendingInput = { ...pendingInput }
-      await runStep(step)
-    } catch (e: unknown) { error = String(e) }
-  }
-
   async function reclassifySummons(step: string) {
     error = ''
     try {
@@ -390,33 +331,22 @@
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
+  /** Whether the last parsing came before the latest reading, so says nothing about the new text. */
+  const parseIsStale = (tasks: Record<string, TaskSnapshot>) =>
+    !!tasks.run_ocr && tasks.postprocess?.started_at < tasks.run_ocr.started_at
+
   function stepStatus(step: string, tasks: Record<string, TaskSnapshot>, video: VideoRecord | null): string {
-    const t = tasks[step]
+    const t = step === 'postprocess' && parseIsStale(tasks) ? undefined : tasks[step]
     if (t?.status === 'running') return 'running'
     if (t?.status === 'done')    return 'done'
     if (t?.status === 'failed' && t.returncode !== 2) return 'failed'
     return video?.status[step] ?? 'not_started'
   }
 
-  /** Which half of the Read text card ran last: reading, or the parsing that follows it. */
-  function textStage(tasks: Record<string, TaskSnapshot>): 'run_ocr' | 'postprocess' {
-    const read = tasks.run_ocr, parse = tasks.postprocess
-    return parse && (!read || parse.started_at >= read.started_at) ? 'postprocess' : 'run_ocr'
-  }
-
-  /** A card's status. Read text is done only once its messages are parsed too. */
-  function cardStatus(step: string, tasks: Record<string, TaskSnapshot>, video: VideoRecord | null): string {
-    if (step !== 'run_ocr') return stepStatus(step, tasks, video)
-    const last = stepStatus(textStage(tasks), tasks, video)
-    if (last !== 'done') return last
-    const both = ['run_ocr', 'postprocess'].every((s) => stepStatus(s, tasks, video) === 'done')
-    return both ? 'done' : 'not_started'
-  }
-
   // Reactive map so Svelte re-derives statuses whenever tasks or video changes.
   // The one step to run next gets the primary button.
   $: nextStep = requiredSteps(steps).find((s) => stepStatuses[s] !== 'done')
-  $: stepStatuses = Object.fromEntries(steps.map(s => [s, cardStatus(s, tasks, video)]))
+  $: stepStatuses = Object.fromEntries(steps.map(s => [s, stepStatus(s, tasks, video)]))
 
   function formatDuration(t: TaskSnapshot): string {
     const end = t.ended_at ?? Date.now() / 1000
@@ -425,7 +355,7 @@
   }
 
   function isRunnable(step: string): boolean {
-    return FULLY_AUTO.has(step) || step === 'damage_summary'
+    return FULLY_AUTO.has(step) || step === 'postprocess' || step === 'damage_summary'
   }
 </script>
 
@@ -464,19 +394,18 @@
     <div class="steps">
       {#each steps as step}
         {@const st = stepStatuses[step] ?? 'not_started'}
-        {@const stage = step === 'run_ocr' ? textStage(tasks) : step}
-        {@const task = tasks[stage]}
-        {@const pending = pendingInput[stage]}
+        {@const task = tasks[step]}
+        {@const pending = pendingInput[step]}
 
         <div class="step-card"
-             class:has-panel={pending || (step === 'overlap_crops' && showSkips) || (step === 'ocr_sample' && (showGlyphReviewer || showOcrSample)) || (step === 'run_ocr' && showGlyphFilter) || (step === 'damage_summary' && showModifiers)}
+             class:has-panel={pending || (step === 'overlap_crops' && showSkips) || (step === 'ocr_sample' && (showGlyphReviewer || showOcrSample)) || (step === 'run_ocr' && showGlyphFilter)}
              class:status-done={st === 'done'}
              class:status-running={st === 'running'}
              class:status-failed={st === 'failed'}>
           {#if st === 'running'}
             <!-- The card fills up as the task runs, or pulses if it reports no progress. -->
             <div class="fill" class:pulse={!task?.progress} style:width="{task?.progress?.percent ?? 100}%"
-                 role="progressbar" aria-label={stepLabel(stage)} aria-valuenow={task?.progress?.percent}></div>
+                 role="progressbar" aria-label={stepLabel(step)} aria-valuenow={task?.progress?.percent}></div>
           {/if}
           <div class="step-header">
             <StatusBadge status={st} {step} />
@@ -484,14 +413,13 @@
               {stepLabel(step)}{#if STEP_INFO[step]?.optional}<span class="optional">Optional</span>{/if}
               <span class="about">{STEP_INFO[step]?.about ?? ''}</span>
             </div>
-            {#if step === 'run_ocr' && st === 'running'}<span class="step-dur">{stage === 'postprocess' ? 'Parsing messages' : 'Reading'}</span>{/if}
             {#if task?.status === 'running'}<TaskProgress {task} bar={false} />{/if}
             {#if task}
               <span class="step-dur">{formatDuration(task)}</span>
             {/if}
             <div class="step-actions">
               {#if st === 'running'}
-                <button class="btn btn-cancel" on:click={() => cancel(stage)}>Cancel</button>
+                <button class="btn btn-cancel" on:click={() => cancel(step)}>Cancel</button>
               {:else if step === 'calibrate'}
                 <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={openCalibration} disabled={calOpening}>
                   {calOpening ? 'Starting…' : st === 'done' ? 'Re-calibrate' : 'Calibrate'}
@@ -516,14 +444,9 @@
                   </button>
                 {/if}
               {:else if step === 'run_ocr'}
-                {@const read = stepStatus('run_ocr', tasks, video) === 'done'}
-                <button class="btn {step === nextStep && !read ? 'btn-run' : 'btn-rerun'}" on:click={() => read ? resetAndRun(step) : runStep(step)}>
-                  {read ? 'Re-run' : 'Run'}
+                <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
+                  {st === 'done' ? 'Re-run' : 'Run'}
                 </button>
-                {#if read}
-                  <button class="btn {step === nextStep ? 'btn-run' : 'btn-view'}" on:click={() => resetAndRun('postprocess')}
-                    title="Sort the text already read again. Asks again who is a player or a creature.">Parse again</button>
-                {/if}
                 {#if glyphFilterLoaded && glyphMatches.length > 0}
                   <button class="btn btn-view" on:click={() => { showGlyphFilter = !showGlyphFilter }}>
                     {showGlyphFilter ? 'Hide filter' : 'Glyph Filter'}
@@ -535,9 +458,6 @@
               {:else if step === 'damage_summary'}
                 <button class="btn {step === nextStep ? 'btn-run' : 'btn-rerun'}" on:click={() => st === 'done' ? resetAndRun(step) : runStep(step)}>
                   {st === 'done' ? 'Re-run' : 'Run'}
-                </button>
-                <button class="btn btn-view" on:click={() => showModifiers ? (showModifiers = false) : loadAndShowModifiers()}>
-                  {showModifiers ? 'Hide modifiers' : 'Modifiers'}
                 </button>
                 <button class="btn btn-view" on:click={() => reclassifySummons(step)}>
                   Summons
@@ -636,39 +556,6 @@
             <div class="panel"><OcrSample {name} frames={ocrSampleFrames} disabled={glyphBlacklisted} onChanged={sampleReread} /></div>
           {/if}
 
-          <!-- Modifiers panel -->
-          {#if step === 'damage_summary' && showModifiers}
-            <div class="panel form-panel">
-              <p class="form-title">Damage modifiers</p>
-              <div class="form-grid">
-                <label>Weapon element
-                  <select bind:value={modifiersPanel.weapon_element}>
-                    <option value="">None</option>
-                    <option value="D">Death</option>
-                    <option value="H">Holy</option>
-                    <option value="F">Fire</option>
-                    <option value="I">Ice</option>
-                    <option value="P">Physical</option>
-                    <option value="N">Energy</option>
-                    <option value="E">Earth</option>
-                  </select>
-                </label>
-                <label>Crit damage bonus %<input type="number" step="0.1" bind:value={modifiersPanel.crit_damage} placeholder="e.g. 50" /></label>
-                <label>Crit chance bonus %<input type="number" step="0.1" bind:value={modifiersPanel.crit_chance} placeholder="e.g. 10" /></label>
-                <label>Bounty talisman %<input type="number" step="0.1" bind:value={modifiersPanel.bounty} placeholder="e.g. 0" /></label>
-                <label>Prey damage %<input type="number" step="0.1" bind:value={modifiersPanel.prey} placeholder="e.g. 25" /></label>
-              </div>
-              <div class="mods-actions">
-                <button class="btn btn-view" on:click={() => saveModifiersPanel(false)} disabled={modifiersSaving}>
-                  {modifiersSaved ? '✓ Saved' : modifiersSaving ? 'Saving…' : 'Save'}
-                </button>
-                <button class="btn btn-run" on:click={() => saveModifiersPanel(true)} disabled={modifiersSaving}>
-                  Save &amp; Re-run
-                </button>
-              </div>
-            </div>
-          {/if}
-
           <!-- Player pick form -->
           {#if pending?.WEBUI_INPUT_NEEDED === 'player_pick'}
             <div class="panel form-panel">
@@ -679,7 +566,7 @@
                   {cname} <span class="count">({count}×)</span>
                 </label>
               {/each}
-              <button class="btn btn-run" on:click={() => submitPlayerPick(stage)}>Save &amp; Run</button>
+              <button class="btn btn-run" on:click={() => submitPlayerPick(step)}>Save &amp; Run</button>
             </div>
           {/if}
 
@@ -698,33 +585,7 @@
                   {/if}
                 </div>
               {/each}
-              <button class="btn btn-run" on:click={() => submitEntityClassify(stage)}>Save &amp; Run</button>
-            </div>
-          {/if}
-
-          <!-- Modifiers form -->
-          {#if pending?.WEBUI_INPUT_NEEDED === 'modifiers'}
-            <div class="panel form-panel">
-              <p class="form-title">Weapon &amp; modifier settings</p>
-              <div class="form-grid">
-                <label>Weapon element
-                  <select bind:value={modifiersForm.weapon_element}>
-                    <option value="">None</option>
-                    <option value="D">Death</option>
-                    <option value="H">Holy</option>
-                    <option value="F">Fire</option>
-                    <option value="I">Ice</option>
-                    <option value="P">Physical</option>
-                    <option value="N">Energy</option>
-                    <option value="E">Earth</option>
-                  </select>
-                </label>
-                <label>Crit damage bonus %<input type="number" step="0.1" bind:value={modifiersForm.crit_damage} placeholder="e.g. 50" /></label>
-                <label>Crit chance bonus %<input type="number" step="0.1" bind:value={modifiersForm.crit_chance} placeholder="e.g. 10" /></label>
-                <label>Bounty talisman %<input type="number" step="0.1" bind:value={modifiersForm.bounty} placeholder="e.g. 0" /></label>
-                <label>Prey damage %<input type="number" step="0.1" bind:value={modifiersForm.prey} placeholder="e.g. 25" /></label>
-              </div>
-              <button class="btn btn-run" on:click={() => submitModifiers(step)}>Save &amp; Run</button>
+              <button class="btn btn-run" on:click={() => submitEntityClassify(step)}>Save &amp; Run</button>
             </div>
           {/if}
 
@@ -751,7 +612,7 @@
               <span class="log-status">{task.status}</span>
               <span class="log-cmd">{task.cmd}</span>
             </div>
-            <pre class="log-body">{(stage === 'postprocess' ? [...(tasks.run_ocr?.log ?? []), ...task.log] : task.log).join('\n') || '(no output yet)'}</pre>
+            <pre class="log-body">{task.log.join('\n') || '(no output yet)'}</pre>
           </div>
         {/if}
       {/each}
@@ -851,15 +712,6 @@
                      padding: 0.18rem 0.4rem; font-size: 0.8rem; color: var(--text); width: 12rem; }
   .corrected-input:focus { outline: none; border-color: var(--blue); }
 
-  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 0.6rem; }
-  .form-grid label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.78rem;
-                     font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text3); }
-  .form-grid input, .form-grid select {
-    background: var(--bg); border: 1px solid var(--border2); border-radius: 5px;
-    padding: 0.28rem 0.45rem; font-size: 0.85rem; color: var(--text);
-  }
-  .form-grid input:focus, .form-grid select:focus { outline: none; border-color: var(--blue); }
-  .form-grid select option { background: var(--surface); }
 
   /* ── Log panel ────────────────────────────────────────────────────────── */
   .log-panel { margin-top: 0.3rem; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
@@ -900,7 +752,6 @@
 
   /* ── OCR sample panel ────────────────────────────────────────────────── */
 
-  .mods-actions { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
 
   .error { color: var(--red); font-size: 0.85rem; background: rgba(239,68,68,0.1);
            border: 1px solid rgba(239,68,68,0.25); border-radius: 5px; padding: 0.5rem 0.75rem; }

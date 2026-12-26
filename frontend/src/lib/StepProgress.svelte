@@ -1,19 +1,19 @@
 <script lang="ts">
-  import { cardOf, isStepDone, requiredSteps, stepLabel } from './steps'
+  import { requiredSteps, stepLabel } from './steps'
 
   export let steps: string[]
   export let status: Record<string, string>
   export let running: string | undefined
 
   $: needed = requiredSteps(steps)
-  $: done   = needed.filter((s) => isStepDone(status, s))
-  $: next   = needed.find((s) => !isStepDone(status, s))
+  $: done   = needed.filter((s) => status[s] === 'done')
+  $: next   = needed.find((s) => status[s] !== 'done')
 </script>
 
 <div class="progress">
   <div class="segments" aria-hidden="true">
     {#each needed as s (s)}
-      <i class:done={isStepDone(status, s)} class:active={!!running && cardOf(running) === s}></i>
+      <i class:done={status[s] === 'done'} class:active={running === s}></i>
     {/each}
   </div>
   <p>{done.length} of {needed.length} steps{next ? ` · next: ${stepLabel(next)}` : ''}</p>

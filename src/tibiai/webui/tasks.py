@@ -55,7 +55,7 @@ _STEP_EXTRA_ARGS: dict[str, list[str]] = {
     "damage_summary":    ["--non-interactive"],
 }
 
-# Steps the UI shows as one: when the first succeeds, the second starts.
+# When the first step succeeds, the second starts by itself.
 _FOLLOW_UP: dict[str, str] = {"run_ocr": "postprocess"}
 
 LOG_BUFFER_LINES = 5000

@@ -191,7 +191,7 @@ export interface BazaarItem {
 }
 
 export interface WebUiInputNeeded {
-  WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'modifiers' | 'summons'
+  WEBUI_INPUT_NEEDED: 'player_pick' | 'entity_classify' | 'summons'
   candidates?: [string, number][]          // player_pick
   unclassified?: { name: string; count: number }[]  // entity_classify
   creatures?: string[]                     // summons
@@ -521,10 +521,6 @@ export const api = {
   entityMap: (name: string) => request<Record<string, string>>(`/videos/${encodeURIComponent(name)}/entity-map`),
   putEntityMap: (name: string, body: { you?: string; entities?: Record<string, string>; corrected?: Record<string, string> }) =>
     request<Record<string, string>>(`/videos/${encodeURIComponent(name)}/entity-map`, json('PUT', body)),
-
-  modifiers: (name: string) => request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/modifiers`),
-  putModifiers: (name: string, body: Record<string, unknown>) =>
-    request<Record<string, unknown>>(`/videos/${encodeURIComponent(name)}/modifiers`, json('PUT', body)),
 
   summons: (name: string) => request<string[]>(`/videos/${encodeURIComponent(name)}/summons`),
   putSummons: (name: string, summons: string[]) =>
