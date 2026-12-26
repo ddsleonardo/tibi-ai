@@ -164,6 +164,9 @@ wide-block check over the full claimed overlap is what rejects it. If a
 amount is wrong.
 
 **22. No detectable overlap means everything on screen is new.**
+A game window over part of the chat breaks the wide-block check, so
+`find_shared_lines` then compares line by line, and everything below the last
+shared line is new. Only if that finds nothing either,
 `n_new_lines = None` → the crop is the full region and every line is emitted.
 This is the failure-safe direction (duplicates rather than silence) and is why
 duplicate entries are possible after a long stall or a scene cut.

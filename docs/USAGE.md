@@ -86,8 +86,8 @@ has to search for them.
 
 A frame that shares no lines with the one before is a full skip, and every line
 in it is kept. The web UI counts them on the **Crop new lines** card and shows
-both sides of each: lines may be missing, the window was cleared or covered, or
-most lines were there already and get read twice.
+both sides of each, along with the frames where a game window covered part of the
+chat and only the lines still visible could be matched.
 
 ## 4. OCR
 

@@ -7,14 +7,17 @@ on screen. This module says what each one most likely was:
     "lost"     — both windows full and nothing in common. The chat turned over
                  completely, so lines in between may never have been seen.
     "cleared"  — a window was not full: cleared, covered, or just opened.
-    "repeated" — most lines are in both frames after all, usually because
-                 something covered part of the window. They are read twice.
+    "covered"  — not a full skip: something covered part of the window, and
+                 cropping matched the rest and kept only the new lines.
+    "repeated" — the same, cropped before it could do that: every line was kept,
+                 so they are read twice. Cropping again fixes it.
     "unknown"  — a frame's image is no longer on disk.
 """
 
 from __future__ import annotations
 
 import json
+from itertools import pairwise
 from pathlib import Path
 from urllib.parse import quote
 
@@ -22,40 +25,17 @@ import cv2
 import numpy as np
 
 from tibiai import paths
-from tibiai.pipeline.overlap_crops import GLYPH_HEIGHT
+from tibiai.pipeline.overlap_crops import find_shared_lines, line_pixels
 
 REGIONS = ("server_log", "local_chat")
-
-# Two lines are the same when this share of their lit pixels coincide.
-SAME_LINE = 0.95
-# Unrelated frames share up to a fifth of their lines by chance ("You gained 22
-# mana."); frames that really overlap shared 60% or more on every hunt checked.
-MIN_SHARED_LINES = 3
-MIN_SHARED_PART = 0.6
-
-
-def _lines(bw: np.ndarray, line_ys: list[int]) -> np.ndarray:
-    """Return one flat row of 0/1 pixels per text line."""
-    bw = np.pad(bw, ((0, GLYPH_HEIGHT), (0, 0)))
-    return np.stack([bw[y : y + GLYPH_HEIGHT].ravel() > 128 for y in line_ys]).astype(np.float32)
 
 
 def compare(before: np.ndarray, after: np.ndarray, line_ys: list[int]) -> tuple[str, list[int]]:
     """Return the kind of skip, and which lines of `after` were already in `before`."""
-    a, b = _lines(before, line_ys), _lines(after, line_ys)
-    lit_a, lit_b = a.any(axis=1), b.any(axis=1)
-    both = a @ b.T
-    either = a.sum(axis=1)[:, None] + b.sum(axis=1)[None] - both
-    same = both > SAME_LINE * np.maximum(either, 1)
-
-    # Scrolling by s moves line i + s of `before` to line i of `after`.
-    n = len(line_ys)
-    scroll = max(range(n), key=lambda s: np.count_nonzero(np.diagonal(same[s:])))
-    shared = np.flatnonzero(np.diagonal(same[scroll:]))
-    comparable = np.count_nonzero(lit_a[scroll:] & lit_b[: n - scroll])
-    if len(shared) >= MIN_SHARED_LINES and len(shared) >= MIN_SHARED_PART * comparable:
-        return "repeated", shared.tolist()
-    return ("lost" if lit_a.all() and lit_b.all() else "cleared"), []
+    if shared := find_shared_lines(before, after, line_ys):
+        return "repeated", shared
+    full = all(line_pixels(bw, line_ys).any(axis=1).all() for bw in (before, after))
+    return ("lost" if full else "cleared"), []
 
 
 def _region_skips(stem: str, region: str) -> dict | None:
@@ -66,6 +46,10 @@ def _region_skips(stem: str, region: str) -> dict | None:
     if not manifest_path.exists() or not linemap_path.exists():
         return None
     manifest = json.loads(manifest_path.read_text())
+    # Frames without new lines are not in the crops manifest, so look here for
+    # what came before.
+    harvested = json.loads((frames_dir / "_manifest.json").read_text())
+    previous = {b["frame_number"]: a for a, b in pairwise(harvested)}
     linemap = json.loads(linemap_path.read_text())
     line_ys = linemap["line_ys"]
 
@@ -75,19 +59,24 @@ def _region_skips(stem: str, region: str) -> dict | None:
         return {
             "frame": entry["frame_number"],
             "timestamp": entry["timestamp"],
-            "lines": [] if bw is None else np.flatnonzero(_lines(bw, line_ys).any(axis=1)).tolist(),
+            "lines": [] if bw is None else np.flatnonzero(line_pixels(bw, line_ys).any(axis=1)).tolist(),
             "image_url": f"/api/output/{quote(stem)}/{frames_dir.name}/{path.name}",
         }, bw
 
     skips = []
-    # The first entry has nothing before it, so it is not a skip.
-    for prev, entry in zip(manifest, manifest[1:], strict=False):
-        if entry["n_new_lines"] is not None:
+    for entry in manifest:
+        covered = entry.get("covered", False)
+        # The first frame has nothing before it, so it is not a skip.
+        if (entry["n_new_lines"] is not None and not covered) or entry["frame_number"] not in previous:
             continue
+        prev = previous[entry["frame_number"]]
         (before, bw_before), (after, bw_after) = frame(prev), frame(entry)
         kind, repeated = ("unknown", []) if bw_before is None or bw_after is None \
             else compare(bw_before, bw_after, line_ys)
-        skips.append({"kind": kind, "before": before, "after": after, "repeated": repeated})
+        if covered:
+            kind = "covered"
+        skips.append({"kind": kind, "before": before, "after": after, "repeated": repeated,
+                      "new": len(line_ys) - 1 - repeated[-1] if repeated else None})
     return {"region": region, "frames": len(manifest), "line_ys": line_ys,
             "width": linemap["crop_width"], "height": linemap["crop_height"], "skips": skips}
 

@@ -12,6 +12,7 @@ pixel on top and 1 on bottom.  Text lines are therefore always at pixel rows
 Output manifest: [(frame_number, n_new_lines, timestamp, crop_path), ...]
   n_new_lines = None  →  full scroll (no detectable overlap with previous frame)
   n_new_lines = int   →  number of new lines that appeared
+  covered = true      →  part of the window was covered; matched line by line
 
 Usage:
     tibiai crops videos/<video>.mp4
@@ -42,6 +43,14 @@ GLYPH_HEIGHT: int = 11
 MIN_OVERLAP_SIMILARITY: float = 80.0  # % — below this → no match
 OVERLAP_WITHIN_PCT: float = 2.0  # % — tie-breaking tolerance (unused here,
 # kept for parity and future extension)
+
+# Matching line by line, for a window that is partly covered. Two lines are the
+# same when this share of their lit pixels coincide.
+SAME_LINE: float = 0.95
+# Unrelated frames share up to a fifth of their lines by chance ("You gained 22
+# mana."); frames that really overlap shared 60% or more on every hunt checked.
+MIN_SHARED_LINES: int = 3
+MIN_SHARED_PART: float = 0.6
 
 
 # ---------------------------------------------------------------------------
@@ -123,6 +132,34 @@ def find_new_lines(
         # else: false positive — identical message repeated; keep scanning
 
     return None  # full scroll
+
+
+def line_pixels(bw: np.ndarray, line_ys: list[int]) -> np.ndarray:
+    """Return one flat row of 0/1 pixels per text line."""
+    bw = np.pad(bw, ((0, GLYPH_HEIGHT), (0, 0)))
+    return np.stack([bw[y : y + GLYPH_HEIGHT].ravel() > 128 for y in line_ys]).astype(np.float32)
+
+
+def find_shared_lines(prev_bw: np.ndarray, curr_bw: np.ndarray, line_ys: list[int]) -> list[int]:
+    """Find the lines of curr that prev already showed, one line at a time.
+
+    find_new_lines() compares the overlap as one block, so a game window over
+    part of the chat hides an overlap that is plain to see in the other lines.
+    Returns line indices into curr, or [] if the frames do not overlap.
+    """
+    prev, curr = line_pixels(prev_bw, line_ys), line_pixels(curr_bw, line_ys)
+    both = prev @ curr.T
+    either = prev.sum(axis=1)[:, None] + curr.sum(axis=1)[None] - both
+    same = both > SAME_LINE * np.maximum(either, 1)
+
+    # Scrolling by s moves line i + s of prev to line i of curr.
+    n = len(line_ys)
+    scroll = max(range(n), key=lambda s: np.count_nonzero(np.diagonal(same[s:])))
+    shared = np.flatnonzero(np.diagonal(same[scroll:]))
+    comparable = np.count_nonzero(prev.any(axis=1)[scroll:] & curr.any(axis=1)[: n - scroll])
+    if len(shared) >= MIN_SHARED_LINES and len(shared) >= MIN_SHARED_PART * comparable:
+        return shared.tolist()
+    return []
 
 
 # ---------------------------------------------------------------------------
@@ -239,10 +276,18 @@ def process_manifests(
                 print(f"  [{name}] Warning: could not read {crop_path} — skipping")
                 continue
 
+            covered = False
             if prev_bw is None:
                 n_new = None  # first frame: full crop by definition
             else:
                 n_new = find_new_lines(prev_bw, curr_bw, line_map)
+                if n_new is None and (shared := find_shared_lines(prev_bw, curr_bw, line_map.line_ys)):
+                    covered = True
+                    n_new = line_map.n_lines - 1 - shared[-1]   # everything below them
+
+            prev_bw = curr_bw
+            if n_new == 0:   # only the cover changed
+                continue
 
             canonical = make_canonical_crop(curr_bw, line_map, n_new)
             out_path = str(crops_dirs[name] / f"{frame_num:06d}.png")
@@ -253,10 +298,9 @@ def process_manifests(
                     "n_new_lines": n_new,
                     "timestamp": timestamp,
                     "crop_path": out_path,
+                    **({"covered": True} if covered else {}),
                 }
             )
-
-            prev_bw = curr_bw
         print()  # newline after progress bar
 
         # Save manifest
