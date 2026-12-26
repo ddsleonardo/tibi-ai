@@ -1,4 +1,4 @@
-"""The overview's timeline of kills, and the lulls it points out."""
+"""The battle report's timeline of kills, and the lulls it points out."""
 
 from __future__ import annotations
 

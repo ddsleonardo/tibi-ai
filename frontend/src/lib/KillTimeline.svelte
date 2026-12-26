@@ -150,7 +150,7 @@
 {/if}
 
 <style>
-  section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.1rem; margin-top: 1.1rem; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.1rem; }
   .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 1rem; margin-bottom: 0.8rem; }
   h2 { margin: 0; font-size: 1rem; font-weight: 650; }
   .head p { margin: 0; font-size: 0.8rem; color: var(--text3); }

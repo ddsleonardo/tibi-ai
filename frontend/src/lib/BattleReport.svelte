@@ -8,6 +8,7 @@
   import CritRates from './CritRates.svelte'
   import CreatureHealing from './CreatureHealing.svelte'
   import ManaDrain from './ManaDrain.svelte'
+  import KillTimeline from './KillTimeline.svelte'
   import LootSummary from './LootSummary.svelte'
 
   export let name: string
@@ -297,6 +298,7 @@
 
     {#if activeTab === SUMMARY}
       <section class="summary-analysis">
+        <KillTimeline {name} />
         <LootSummary {name} />
         <CreatureHealing {name} />
         <ManaDrain {name} />

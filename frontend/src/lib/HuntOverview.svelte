@@ -2,7 +2,6 @@
   import { onMount } from 'svelte'
   import { api, type HuntPreset, type HuntSummary, type LootSummaryData, type VideoRecord } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
-  import KillTimeline from './KillTimeline.svelte'
   import { loadSprites } from './sprites'
   import { clock, compact, dateLabel, videoTitle } from './videoInfo'
 
@@ -81,8 +80,6 @@
     </div>
   {/each}
 </div>
-
-<KillTimeline name={video.name} />
 
 <div class="columns">
   <section>
