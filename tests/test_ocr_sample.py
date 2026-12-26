@@ -109,3 +109,14 @@ def test_a_sample_from_before_recalibrating_is_refused(sampled):
     assert response.status_code == 409
     assert "re-calibrated" in response.json()["detail"]
     assert ocr_sample._load_results("hunt")[0]["lines"] == []
+
+
+def test_random_frames_differ_and_stay_inside_the_video():
+    even = ocr_sample._pick_frames(10_000, 30.0, 5, random_frames=False)
+    assert even == ocr_sample._pick_frames(10_000, 30.0, 5, random_frames=False)
+    picks = [ocr_sample._pick_frames(10_000, 30.0, 5, random_frames=True) for _ in range(20)]
+    assert len({tuple(p) for p in picks}) > 1
+    for p in picks:
+        assert p == sorted(set(p)) and len(p) == 5
+        assert p[0] >= 60 and p[-1] < 9_940
+    assert len(ocr_sample._pick_frames(3, 30.0, 5, random_frames=True)) == 1   # tiny clip

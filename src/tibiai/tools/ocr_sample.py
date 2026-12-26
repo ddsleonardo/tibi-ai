@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -142,7 +143,18 @@ class _Reader:
         (self.out_dir / "results.json").write_text(json.dumps(results))
 
 
-def sample(video_path: Path, n_frames: int, region_name: str) -> None:
+def _pick_frames(total: int, fps: float, n: int, random_frames: bool) -> list[int]:
+    """Pick n frames, at random or evenly spaced, skipping the first and last 2 s."""
+    margin = max(1, int(fps * 2))
+    usable = max(1, total - 2 * margin)
+    if random_frames:
+        return sorted(random.sample(range(margin, margin + usable), min(n, usable)))
+    if n == 1:
+        return [margin + usable // 2]
+    return [margin + int(i * usable / (n - 1)) for i in range(n)]
+
+
+def sample(video_path: Path, n_frames: int, region_name: str, random_frames: bool = False) -> None:
     try:
         reader = _Reader(video_path.stem, region_name)
     except ValueError as exc:
@@ -156,13 +168,7 @@ def sample(video_path: Path, n_frames: int, region_name: str) -> None:
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
 
-    # Evenly distribute sample points across the video (skip first/last 2 s).
-    margin = max(1, int(fps * 2))
-    usable = max(1, total - 2 * margin)
-    if n_frames == 1:
-        indices = [margin + usable // 2]
-    else:
-        indices = [margin + int(i * usable / (n_frames - 1)) for i in range(n_frames)]
+    indices = _pick_frames(total, fps, n_frames, random_frames)
 
     results = []
     for i, frame_no in enumerate(indices):
@@ -242,10 +248,13 @@ def main() -> None:
     ap.add_argument("video", help="Path to video file")
     ap.add_argument("--frames", type=int, default=5, help="Number of frames to sample")
     ap.add_argument("--region", default="server_log", help="Calibrated region to OCR")
+    ap.add_argument("--random", action="store_true",
+                    help="Read random frames, and skip the scan for new words")
     args = ap.parse_args()
 
-    discover(args.video, args.region, non_interactive=True)
-    sample(Path(args.video), args.frames, args.region)
+    if not args.random:
+        discover(args.video, args.region, non_interactive=True)
+    sample(Path(args.video), args.frames, args.region, args.random)
 
 
 if __name__ == "__main__":

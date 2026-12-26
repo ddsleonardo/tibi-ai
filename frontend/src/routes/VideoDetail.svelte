@@ -276,12 +276,12 @@
   })
   onDestroy(() => { clearInterval(timer); stopLive?.() })
 
-  async function runStep(step: string) {
+  async function runStep(step: string, opts?: { randomFrames?: boolean }) {
     error = ''
     pendingInput = { ...pendingInput }
     delete pendingInput[step]
     try {
-      const { task_id } = await api.runStep(name, step)
+      const { task_id } = await api.runStep(name, step, opts)
       const task = await api.task(task_id)
       tasks = { ...tasks, [step]: task }
       checkSentinel(step, task)
@@ -468,6 +468,8 @@
                   {st === 'done' ? 'Re-run' : 'Run'}
                 </button>
                 {#if ocrSampleFrames.length > 0}
+                  <button class="btn btn-view" title="Read 5 other frames, picked at random"
+                    on:click={() => { showOcrSample = true; runStep(step, { randomFrames: true }) }}>5 random frames</button>
                   <button class="btn btn-view" on:click={() => (showOcrSample = !showOcrSample)}>
                     {showOcrSample ? 'Hide results' : 'Results'}
                   </button>

@@ -134,7 +134,8 @@ def update_tags(name: str, body: TagsUpdate) -> dict:
 
 
 @app.post("/api/videos/{name}/run/{step}")
-async def run_step(name: str, step: str, bg_extend: float | None = None) -> dict:
+async def run_step(name: str, step: str, bg_extend: float | None = None,
+                   random_frames: bool = False) -> dict:
     if videos_meta.get_video(name) is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
     # For calibration, let the caller extend the empty-frame search past the
@@ -142,6 +143,8 @@ async def run_step(name: str, step: str, bg_extend: float | None = None) -> dict
     extra_args = None
     if step == "calibrate" and bg_extend is not None and bg_extend > 0:
         extra_args = [*tasks._STEP_EXTRA_ARGS.get(step, []), "--bg-extend", str(bg_extend)]
+    elif step == "ocr_sample" and random_frames:
+        extra_args = ["--random"]
     try:
         task = await tasks.start_task(name, step, extra_args=extra_args)
     except ValueError as exc:
@@ -720,7 +723,9 @@ def ocr_sample_results(name: str) -> list:
         results = json.load(f)
     encoded = _encode_uri_component(name)
     for r in results:
-        r["frame_image_url"] = f"/api/videos/{encoded}/ocr-sample/{r['frame_image']}"
+        # The file name is reused by every sample; the frame number keeps browsers
+        # from showing the previous one's image.
+        r["frame_image_url"] = f"/api/videos/{encoded}/ocr-sample/{r['frame_image']}?frame={r['frame_no']}"
     return results
 
 
