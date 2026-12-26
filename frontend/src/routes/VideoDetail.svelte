@@ -473,6 +473,11 @@
              class:status-done={st === 'done'}
              class:status-running={st === 'running'}
              class:status-failed={st === 'failed'}>
+          {#if st === 'running'}
+            <!-- The card fills up as the task runs, or pulses if it reports no progress. -->
+            <div class="fill" class:pulse={!task?.progress} style:width="{task?.progress?.percent ?? 100}%"
+                 role="progressbar" aria-label={stepLabel(stage)} aria-valuenow={task?.progress?.percent}></div>
+          {/if}
           <div class="step-header">
             <StatusBadge status={st} {step} />
             <div class="step-name">
@@ -480,7 +485,7 @@
               <span class="about">{STEP_INFO[step]?.about ?? ''}</span>
             </div>
             {#if step === 'run_ocr' && st === 'running'}<span class="step-dur">{stage === 'postprocess' ? 'Parsing messages' : 'Reading'}</span>{/if}
-            {#if task?.status === 'running'}<TaskProgress {task} />{/if}
+            {#if task?.status === 'running'}<TaskProgress {task} bar={false} />{/if}
             {#if task}
               <span class="step-dur">{formatDuration(task)}</span>
             {/if}
@@ -798,6 +803,12 @@
   .step-card { background: var(--surface); border: 1px solid var(--border);
                border-left: 3px solid var(--border); border-radius: 8px;
                padding: 0.7rem 1rem; transition: border-left-color 0.2s; }
+  .step-card { position: relative; isolation: isolate; }
+  .fill { position: absolute; z-index: -1; inset: 0 auto 0 0; border-radius: inherit; pointer-events: none;
+          background: color-mix(in srgb, var(--blue) 22%, transparent); transition: width 1s linear; }
+  .fill.pulse { animation: fill-pulse 1.4s ease-in-out infinite; }
+  @keyframes fill-pulse { 50% { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } .fill.pulse { animation: none; opacity: 0.6; } }
   .step-card.status-done    { border-left-color: var(--green); }
   .step-card.status-running { border-left-color: var(--blue); }
   .step-card.status-failed  { border-left-color: var(--red); }

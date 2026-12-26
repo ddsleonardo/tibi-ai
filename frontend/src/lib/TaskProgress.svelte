@@ -3,11 +3,13 @@
   import { clock } from './videoInfo'
 
   export let task: TaskSnapshot
+  /** Off where the surrounding element already shows the bar. */
+  export let bar = true
 </script>
 
 {#if task.progress}
   <span class="wrap">
-    <progress max="100" value={task.progress.percent}></progress>
+    {#if bar}<progress max="100" value={task.progress.percent}></progress>{/if}
     {task.progress.percent}% · {clock(task.progress.eta_s)} left
   </span>
 {/if}
