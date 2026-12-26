@@ -935,13 +935,26 @@ def build_summaries() -> dict[str, dict]:
     return out
 
 
+def _moments(df: pd.DataFrame) -> pd.Series:
+    """Number each run of hits that count as one blow by a pack.
+
+    A run is one species hitting one player on consecutive messages of the log:
+    any other message in between, whatever it says, starts a new one. So does a
+    new video frame or game second.
+    """
+    same = pd.to_numeric(df["log_pos"]).astype(float).diff().eq(1)
+    for col in ("frame", "game_time", "creature", "player"):
+        values = df[col].fillna("")
+        same &= values.eq(values.shift())
+    return (~same).cumsum()
+
+
 def build_damage_taken(stem: str, player: str) -> dict:
     """What each creature did to one player, counted two ways.
 
     A pack often lands several hits at once. ``split`` counts every log line;
-    ``grouped`` adds up what one species did at one moment: same video frame and
-    same game second, since a frame where the log jumped a whole page holds
-    lines from several seconds. Totals are the same either way.
+    ``grouped`` adds up each run of consecutive ones (see ``_moments``). Totals
+    are the same either way.
 
     ``creature`` is None on the row of damage the log names no attacker for.
     """
@@ -956,6 +969,7 @@ def build_damage_taken(stem: str, player: str) -> dict:
         conn.close()
 
     disp = _player_display_map(stem)
+    df["moment"] = _moments(df)
     df = df[df["player"].map(lambda p: disp.get(p, p)) == player]
 
     def stats(amounts: pd.Series) -> dict:
@@ -967,7 +981,7 @@ def build_damage_taken(stem: str, player: str) -> dict:
             "creature": None if pd.isna(creature) else str(creature),
             "total":    int(grp["amount"].sum()),
             "split":    stats(grp["amount"]),
-            "grouped":  stats(grp.groupby(["frame", "game_time"], dropna=False)["amount"].sum()),
+            "grouped":  stats(grp.groupby("moment")["amount"].sum()),
         })
     rows.sort(key=lambda r: (r["creature"] is None, -r["total"]))
     return {"ready": True, "duration_s": seconds, "rows": rows}
@@ -976,20 +990,25 @@ def build_damage_taken(stem: str, player: str) -> dict:
 def build_taken_instances(stem: str) -> dict:
     """Every hit on a player, for the creature side of the damage browser.
 
-    ``creature`` is None where the log names no attacker.
+    ``creature`` is None where the log names no attacker. Rows sharing a
+    ``moment`` are the ones to join up (see ``_moments``).
     """
     conn = db.connect()
     try:
         vid = db.video_id_for(conn, stem)
         if vid is None:
             return {"ready": False, "reason": "no data for this video in the DB", "rows": []}
-        hits = conn.execute(
-            "SELECT frame, game_time, creature, player, amount FROM damage_taken "
-            "WHERE video_id = ? ORDER BY frame, id", (vid,)).fetchall()
+        df = db.load_damage_taken(conn, vid)
     finally:
         conn.close()
     disp = _player_display_map(stem)
-    rows = [{**dict(h), "player": disp.get(h["player"], h["player"])} for h in hits]
+    df["moment"] = _moments(df)
+    cols = ["frame", "game_time", "creature", "player", "amount", "moment"]
+    # As objects, so that a missing creature can be None and not NaN.
+    values = df[cols].astype(object).where(df[cols].notna(), None).values.tolist()
+    rows = [dict(zip(cols, v, strict=True)) for v in values]
+    for r in rows:
+        r["player"] = disp.get(r["player"], r["player"])
     return {"ready": True, "rows": rows, "count": len(rows)}
 
 

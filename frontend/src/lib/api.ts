@@ -267,6 +267,8 @@ export interface TakenInstance {
   creature: string | null
   player: string
   amount: number
+  /** Hits sharing a moment follow each other in the log with nothing between. */
+  moment: number
 }
 
 export interface TakenInstancesData {

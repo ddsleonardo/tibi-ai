@@ -40,11 +40,11 @@
         <p>{n(total)} in all{data?.duration_s ? `, ${n(total / data.duration_s)} per second` : ''}</p>
       {/if}
     </div>
-    <div class="modes" role="group" aria-label="Hits landing at the same moment">
+    <div class="modes" role="group" aria-label="Hits on consecutive log lines">
       <button aria-pressed={mode === 'split'} class:active={mode === 'split'} on:click={() => (mode = 'split')}
               title="Count every hit in the log">Each hit</button>
       <button aria-pressed={mode === 'grouped'} class:active={mode === 'grouped'} on:click={() => (mode = 'grouped')}
-              title="Add up hits by the same kind of creature that land on the same frame">Same frame together</button>
+              title="Add up hits by the same kind of creature when nothing else comes between them in the log">Consecutive together</button>
     </div>
   </div>
 

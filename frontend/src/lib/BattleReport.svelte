@@ -69,22 +69,19 @@
   const TAKEN_COLS: Col[] = [col('frame'), col('game_time'), col('creature'), col('player'), col('amount')]
   const HITS_COL: Col = { key: 'hits', label: 'hits', num: true, cls: 'num mono', width: '56px', ph: '>1' }
 
-  type Row = DamageInstance & { hits: number }
+  type Row = DamageInstance & { hits: number; moment?: number }
   let taken: Row[] = []
   let takenErr = ''
-  let together = false   // add up one species' hits on one player at one moment
+  let together = false   // add up hits on consecutive log lines
 
-  // A frame where the log jumped a page holds lines from several seconds, so
-  // the game second is part of what makes a moment.
   function groupHits(rows: Row[]): Row[] {
-    const groups = new Map<string, Row>()
+    const out: Row[] = []
     for (const r of rows) {
-      const key = JSON.stringify([r.frame, r.game_time, r.creature, r.player])
-      const g = groups.get(key)
-      if (g) { g.amount += r.amount; g.hits += 1 }
-      else groups.set(key, { ...r })
+      const last = out[out.length - 1]
+      if (last && last.moment === r.moment) { last.amount += r.amount; last.hits += 1 }
+      else out.push({ ...r })
     }
-    return [...groups.values()]
+    return out
   }
 
   $: onTaken = activeTab === TAKEN
@@ -398,11 +395,11 @@
             <h2>{onTaken ? 'Hits on players' : 'Damage instances'} <span class="fcount">{filtered.length.toLocaleString()}{filtered.length !== source.length ? ` / ${source.length.toLocaleString()}` : ''}</span></h2>
             <div class="head-tools">
               {#if onTaken}
-                <div class="modes" role="group" aria-label="Hits landing at the same moment">
+                <div class="modes" role="group" aria-label="Hits on consecutive log lines">
                   <button aria-pressed={!together} class:active={!together} on:click={() => setTogether(false)}
                           title="One row for every hit in the log">Each hit</button>
                   <button aria-pressed={together} class:active={together} on:click={() => setTogether(true)}
-                          title="Add up hits by the same kind of creature on the same player and frame">Same frame together</button>
+                          title="Add up hits by the same kind of creature on the same player when nothing else comes between them in the log">Consecutive together</button>
                 </div>
               {/if}
               <input class="frame-filter" type="text" placeholder="search all columns…" bind:value={filterText} />
