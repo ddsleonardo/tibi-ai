@@ -53,15 +53,18 @@ def watched(tmp_path, monkeypatch):
     return videos, output, _run
 
 
-def test_calibrates_then_harvests_only_what_is_missing(watched):
+def test_runs_only_the_missing_steps_in_order(watched):
     videos, output, run = watched
     for name in ("new.mp4", "calibrated.mp4", "done.mp4"):
         (videos / name).write_bytes(b"x")
     _finish(output, "calibrated.mp4", "calibrate")
-    _finish(output, "done.mp4", "calibrate")
-    _finish(output, "done.mp4", "frame_harvest")
-    assert sorted(run()) == [("calibrated.mp4", "frame_harvest"),
-                             ("new.mp4", "calibrate"), ("new.mp4", "frame_harvest")]
+    steps = ["calibrate", "frame_harvest", "overlap_crops"]
+    for step in steps:
+        _finish(output, "done.mp4", step)
+    calls = run()
+    assert [s for n, s in calls if n == "new.mp4"] == steps
+    assert [s for n, s in calls if n == "calibrated.mp4"] == steps[1:]
+    assert not [s for n, s in calls if n == "done.mp4"]
 
 
 def test_a_failed_step_is_not_retried_and_blocks_the_next(watched):
@@ -84,7 +87,7 @@ def test_recordings_a_week_old_are_left_alone(watched):
     undated.write_bytes(b"x")
     week_ago = time.time() - 7.1 * 86400
     os.utime(undated, (week_ago, week_ago))
-    assert run() == [(recent, "calibrate"), (recent, "frame_harvest")]
+    assert run() == [(recent, step) for step in auto_process.STEPS]
 
 
 def test_a_recording_in_progress_is_left_alone(watched):

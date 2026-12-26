@@ -174,8 +174,8 @@ It lists every video with per-step status, runs any stage with live logs, and
 charts the results — damage spread per spell, crit rates, charm trigger rates,
 creature healing and mana drain.
 
-While it is up, the backend calibrates and harvests recordings under 7 days old
-by itself, one at a time and newest first. The age comes from the date in the
+While it is up, the backend calibrates, harvests and crops recordings under 7
+days old by itself, one at a time and newest first. The age comes from the date in the
 filename, or the file's modification time without one. Progress shows live in
 the bar at the bottom of every page. Older videos wait for you to run them.
 

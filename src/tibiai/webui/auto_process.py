@@ -1,10 +1,10 @@
 """
-Calibrate and harvest recent recordings in the background while the web UI runs.
+Calibrate, harvest and crop recent recordings in the background while the web UI runs.
 
 Only recordings less than MAX_AGE old are touched. Each step is tried once per
 backend run, one at a time and newest recording first. A video whose chat
-borders cannot be found is left for the user to calibrate by hand, and is
-harvested once they have.
+borders cannot be found is left for the user to calibrate by hand, and the
+rest runs once they have.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ MAX_AGE = timedelta(days=7)
 STEPS: dict[str, list[str]] = {
     "calibrate":     ["--auto", "--no-browser"],
     "frame_harvest": [],
+    "overlap_crops": [],
 }
 
 # (size, mtime): tells a finished recording from one still being written.
