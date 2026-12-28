@@ -31,6 +31,7 @@ font_template/proficiency/layout_preview.png
 # --- Editors / tooling --------------------------------------------------------
 .claude/settings.local.json
 .idea/
+/.vscode/
 .DS_Store
 *.bak
 *.swp
