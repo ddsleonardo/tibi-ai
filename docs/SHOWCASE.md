@@ -90,8 +90,18 @@ criticals.
 
 ![Critical hit rates per creature and per spell](images/ui-crits.png)
 
-The report also charts how often each spell was cast, how often charms
-triggered, damage taken, creature healing and mana drain.
+**Charms**, per player: how many times each one triggered, and how often it did
+when it had the chance. The thin marks are the chances the game gives for each
+charm tier, so you can see whether a charm is doing what it should.
+
+![Triggers and trigger rates for four charms: Parry, Zap, Low Blow and Divine Wrath](images/ui-charms.png)
+
+Here Zap was set on Hellflayers. It had 1,859 chances and triggered 186 times,
+which is 10.01% against the 10% of its second tier, and it added 146,417 damage.
+The **Numbers** button shows this for every charm.
+
+The report also charts how often each spell was cast, damage taken, creature
+healing and mana drain.
 
 **Damage browser.** Every hit in `damage.csv`, searchable and sortable, next to the
 video frame it was read from. If a number looks wrong, you can check it against
