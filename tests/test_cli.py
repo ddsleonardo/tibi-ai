@@ -52,6 +52,13 @@ def test_delegate_reports_a_failing_stage_by_exit_code(monkeypatch):
     assert cli._delegate("fake", []) == 3
 
 
+@pytest.fixture(autouse=True)
+def _video_in_cwd(tmp_path, monkeypatch):
+    """`tibiai run` refuses a video that does not exist."""
+    (tmp_path / "video.mp4").touch()
+    monkeypatch.chdir(tmp_path)
+
+
 @pytest.fixture
 def calibrated(tmp_path, monkeypatch):
     """Make `tibiai run` see video.mp4 as already calibrated."""
@@ -87,6 +94,29 @@ def test_run_can_resume_from_a_later_stage(monkeypatch):
     monkeypatch.setattr(cli, "_delegate", lambda c, a: calls.append(c) or 0)
     assert cli._cmd_run(["video.mp4", "--from", "postprocess"]) == 0
     assert calls == ["postprocess", "damage", "loot"]
+
+
+def test_run_reports_a_missing_video(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_delegate", lambda c, a: pytest.fail("no stage should run"))
+    assert cli._cmd_run(["nope.mp4"]) == 1
+    assert "Video not found: nope.mp4" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("terminal", [True, False])
+def test_run_prompts_only_in_a_terminal(monkeypatch, terminal):
+    calls = {}
+    monkeypatch.setattr("sys.stdin.isatty", lambda: terminal, raising=False)
+    monkeypatch.setattr(cli, "_delegate", lambda c, a: calls.update({c: a}) or 0)
+    assert cli._cmd_run(["video.mp4", "--from", "postprocess"]) == 0
+    for stage in ("postprocess", "damage"):
+        assert ("--non-interactive" in calls[stage]) is not terminal
+
+
+def test_run_without_a_terminal_says_how_to_answer(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False, raising=False)
+    monkeypatch.setattr(cli, "_delegate", lambda c, a: 2)
+    assert cli._cmd_run(["video.mp4", "--from", "damage"]) == 2
+    assert "tibiai run --from damage video.mp4" in capsys.readouterr().err
 
 
 def test_help_and_version_exit_cleanly(capsys):

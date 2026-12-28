@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import shlex
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -46,7 +47,8 @@ _EXTRAS: dict[str, tuple[str, str]] = {
 
 _COMMANDS = {**_PIPELINE, **_EXTRAS}
 
-# Stages `tibiai run` chains, with the flags that keep them non-interactive.
+# Stages `tibiai run` chains, with the flags that stop them prompting. The flags
+# apply only without a terminal: a party hunt has to ask which character is yours.
 _RUN_STAGES: list[tuple[str, list[str]]] = [
     ("harvest",     []),
     ("crops",       []),
@@ -84,11 +86,22 @@ def _cmd_run(argv: Sequence[str]) -> int:
 
     names  = [s for s, _ in _RUN_STAGES]
     stages = _RUN_STAGES[names.index(args.start_at):]
+    if args.start_at == "harvest" and not Path(args.video).is_file():
+        print(f"Video not found: {args.video}", file=sys.stderr)
+        return 1
     if args.start_at == "harvest" and not calibration_path(args.video).exists():
         stages = [("calibrate", ["--auto"]), *stages]
+    can_prompt = sys.stdin.isatty()
     for stage, extra in stages:
+        if can_prompt:
+            extra = [flag for flag in extra if flag != "--non-interactive"]
         print(f"\n=== tibiai {stage} ===", flush=True)
         code = _delegate(stage, [args.video, *extra])
+        sys.stdout.flush()  # keep the messages below after the stage's own output
+        if code == 2 and "--non-interactive" in extra:
+            print(f"\nStage '{stage}' has a question for you. Run this in a terminal to answer it:\n"
+                  f"  tibiai run --from {stage} {shlex.quote(args.video)}", file=sys.stderr)
+            return code
         if code != 0:
             print(f"\nStage '{stage}' failed (exit {code}); stopping.", file=sys.stderr)
             return code
