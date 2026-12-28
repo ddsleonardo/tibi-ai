@@ -270,6 +270,8 @@ def frame_to_lines():
         dimmed.paste(frame.crop(pane), pane)
 
     c = Canvas(dimmed, body_px=40)
+    c.blur((2212, 1172, 2386, 1302))  # VIP list -- real player names
+
     c.box((351, 890, 805, 1422), CYAN, width=6)
     c.box((811, 890, 2195, 1422), AMBER, width=6)
     _, bottom = c.panel((357, 540, 1057, 0), CYAN, num="1", title="Local Chat", paras=[
