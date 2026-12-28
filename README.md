@@ -11,7 +11,7 @@ it is the characters the game drew.
 ```
 videos/hunt.mp4  ──▶  damage.csv        one row per hit, with crit / charm / element flags
                  ──▶  loot.csv          one row per dropped item
-                 ──▶  clean_log.json    every classified log message
+                 ──▶  battle_log.json   every classified combat message
                  ──▶  output/tibiai.db  the same rows, queryable across every hunt
 ```
 
@@ -21,16 +21,18 @@ rates, creature healing and mana drain.
 
 ## Install
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+Requires [uv](https://docs.astral.sh/uv/), which fetches Python 3.12+ if you
+lack it, and [bun](https://bun.sh/) for the web UI. Developed on Linux (WSL2);
+`start_webui.sh` needs bash.
 
 ```bash
-git clone https://github.com/donleo/tibi-ai.git
+git clone https://github.com/ddsleonardo/tibi-ai.git
 cd tibi-ai
 uv sync --extra webui     # drop --extra webui for the pipeline alone
 ```
 
-Drop your recordings in `videos/` (or point `TIBIAI_VIDEOS_DIR` elsewhere).
-How you record matters — [docs/HOWTO.md](docs/HOWTO.md) covers the chat layout
+Put your recordings in `videos/` (create it if missing), or point
+`TIBIAI_VIDEOS_DIR` elsewhere. How you record matters — [docs/HOWTO.md](docs/HOWTO.md) covers the chat layout
 and the OBS settings the OCR depends on.
 
 ## Use
@@ -41,6 +43,9 @@ to confirm them in the browser only if it is unsure:
 ```bash
 uv run tibiai run videos/hunt.mp4
 ```
+
+It may then ask which character is yours, whether an unknown name is a player
+or a creature, and which creatures are summons. Answers are saved per video.
 
 Results land in `output/hunt/`. Every stage is also runnable on its own, which
 is how you re-run just the part you changed:
@@ -60,11 +65,22 @@ uv run tibiai loot        videos/hunt.mp4
 ### Web UI
 
 ```bash
-./start_webui.sh          # backend on :8000, frontend on :5173
+./start_webui.sh
 ```
 
-Or run the halves separately — `uv run tibiai serve` and, in `frontend/`,
-`bun run dev`.
+Then open <http://localhost:5173>. The first start installs the frontend's
+packages. To run the halves separately, use `uv run tibiai serve` and, in
+`frontend/`, `bun install` once and then `bun run dev`.
+
+### If something goes wrong
+
+| Symptom | Fix |
+|---------|-----|
+| Empty or garbled log | The recording was rescaled. Set OBS to the source size: [HOWTO](docs/HOWTO.md#2-obs). |
+| Calibration warns about text in the background plate | The chat was not cleared early on: [HOWTO](docs/HOWTO.md#3-recording-a-video). |
+| Numbers look wrong | Read `output/<video>/rejected_log.json`, the lines nothing matched. |
+| A party member is missing from a short clip | Players under 500 hits are left out: `uv run tibiai damage <video> --min-hits 1`. |
+| `Stage '…' has a question for you` | Run the printed command in a terminal, or answer in the web UI. |
 
 ## How it works
 
@@ -122,6 +138,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+The reference data in `data/` comes from TibiaWiki and keeps the wiki's own
+license. The glyph images in `font_template/` are cut from the game client and
+belong to CipSoft; the MIT license covers neither.
 
 Not affiliated with or endorsed by CipSoft GmbH. Tibia is a registered
 trademark of CipSoft GmbH. This project only reads pixels from recordings you

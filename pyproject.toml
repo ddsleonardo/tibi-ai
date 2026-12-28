@@ -37,8 +37,8 @@ webui = [
 tibiai = "tibiai.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/donleo/tibi-ai"
-Repository = "https://github.com/donleo/tibi-ai"
+Homepage = "https://github.com/ddsleonardo/tibi-ai"
+Repository = "https://github.com/ddsleonardo/tibi-ai"
 
 [dependency-groups]
 dev = [

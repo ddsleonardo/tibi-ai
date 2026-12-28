@@ -16,6 +16,11 @@ uv run tibiai run videos/hunt.mp4   # calibrates first if needed, then everythin
 `tibiai run --from ocr videos/hunt.mp4` resumes partway through, which is what
 you want after changing something mid-pipeline.
 
+In a terminal, `run` stops to ask which character is yours, whether an unknown
+name is a player or a creature, and which creatures are summons. Answers are
+saved in `output/<video>/`, so a re-run does not ask again. Without a terminal
+it exits with code 2 and prints the command to resume with.
+
 ---
 
 ## 1. Calibrate
@@ -205,7 +210,7 @@ To run the halves separately:
 
 ```bash
 uv run tibiai serve --reload      # backend
-cd frontend && bun run dev        # frontend
+cd frontend && bun install && bun run dev        # frontend
 ```
 
 ---
@@ -257,6 +262,8 @@ uv run tibiai enrich-items --phase objectclass --force  # refresh categories
 uv run tibiai enrich-items --phase proficiency --force  # refresh weapon perks
 uv run tibiai enrich-items --limit 10                   # try it on a subset
 ```
+
+The proficiency phase needs the `webui` extra (`uv sync --extra webui`).
 
 Phase 1 queries `tibiawiki.dev` (20 workers, ~2 min). Phase 2 goes through the
 Fandom MediaWiki parse API — the plain `tibia.fandom.com/wiki/*` URLs return 403

@@ -58,7 +58,6 @@ Replace `extract_log.py`'s frame-scanning phase with a cleaner, more modular mod
 ### Files
 - New: `frame_harvesting.py`
 - Unchanged: `extract_log.py`, `ocr_template.py`
-- Plan: `/home/donleo/.claude/plans/whimsical-stirring-hummingbird.md`
 
 ---
 
