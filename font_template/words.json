@@ -2529,5 +2529,50 @@
     "auto_generated": false,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "hellflayer": {
+    "file": "words/hellflayer.png",
+    "width": 63,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "vexclaw": {
+    "file": "words/vexclaw.png",
+    "width": 52,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "grimeleech": {
+    "file": "words/grimeleech.png",
+    "width": 72,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "rift": {
+    "file": "words/rift.png",
+    "width": 20,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "ham": {
+    "file": "words/ham.png",
+    "width": 27,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
