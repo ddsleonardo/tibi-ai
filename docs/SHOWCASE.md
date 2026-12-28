@@ -109,10 +109,12 @@ by themselves.
 
 ### Hunt Planner
 
-For before a hunt: pick the creatures you expect and it ranks the elements by
-how much damage they do to that mix.
+For before a hunt: pick the creatures you expect and how many of each, and it
+ranks the elements by how much damage they do to that mix. Common creatures count
+for more. In this prison, 217 Demon Outcasts outweigh 6 Juggernauts, and holy comes
+out best. A hunt you have already recorded can fill in the numbers from its kills.
 
-![Hunt Planner ranking ice as the best element against three creatures](images/ui-hunt-planner.png)
+![Hunt Planner ranking holy as the best element against six creatures in uneven numbers](images/ui-hunt-planner.png)
 
 One tab is not shown: **Build**, on each recording, holds the character's level,
 weapon and perks for that hunt.
