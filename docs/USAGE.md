@@ -56,6 +56,9 @@ back to `output/calibration.json`.
 
 ## 2. Harvest frames
 
+Automatic in the web UI for recordings under 7 days old, and part of `tibiai run`.
+Run it by hand to change a flag or redo it.
+
 Walks the video and saves one crop per frame where a chat region changed. Pixel
 diffing only — no OCR, so this is the cheap pass over the whole recording.
 
@@ -75,6 +78,9 @@ processes.
 Writes `output/hunt/_frames_<region>/` with `_manifest.json` and `linemap.json`.
 
 ## 3. Canonical crops
+
+Automatic in the web UI for recordings under 7 days old, and part of `tibiai run`.
+Run it by hand to change a flag or redo it.
 
 Works out how many lines are genuinely new between consecutive frames, and cuts
 one crop per event containing only those lines. This is what stops a message
