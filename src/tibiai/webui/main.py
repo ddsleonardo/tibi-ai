@@ -22,8 +22,6 @@ from typing import Literal
 
 import cv2
 import numpy as np
-import requests
-from bs4 import BeautifulSoup
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
@@ -53,7 +51,6 @@ _HUNTING_PLACES_PATH = paths.HUNTING_PLACES_JSON
 _HUNT_PRESETS_PATH   = paths.HUNT_PRESETS
 
 _weapons_cache:        list[dict] | None = None
-_bazaar_cache:         list[dict] | None = None
 _creatures_cache:      list[dict] | None = None
 _hunting_places_cache: list[dict] | None = None
 
@@ -1032,72 +1029,6 @@ def delete_hunt_preset(name: str) -> list:
     presets = [p for p in _load_presets() if p.get("name", "").lower() != name.lower()]
     _write_json(_HUNT_PRESETS_PATH, presets)
     return presets
-
-
-# ── FF12 Bazaar ───────────────────────────────────────────────────────────────
-
-def _scrape_bazaar() -> list[dict]:
-    resp = requests.get(
-        "https://finalfantasy.fandom.com/api.php",
-        params={"action": "parse", "page": "Bazaar_(Final_Fantasy_XII)",
-                "prop": "text", "format": "json"},
-        headers={"User-Agent": "Mozilla/5.0"},
-        timeout=15,
-    )
-    html = resp.json()["parse"]["text"]["*"]
-    soup = BeautifulSoup(html, "html.parser")
-
-    zodiac_heading = soup.find(id="Zodiac_versions")
-    table: BeautifulSoup | None = None
-    for sibling in zodiac_heading.parent.next_siblings:
-        if getattr(sibling, "name", None) == "table":
-            table = sibling
-            break
-    if table is None:
-        raise ValueError("Zodiac versions table not found in wiki HTML")
-
-    items: list[dict] = []
-    current: dict | None = None
-    remaining_rows = 0
-
-    for row in table.find_all("tr")[1:]:  # skip header
-        th = row.find("th")
-        tds = row.find_all("td")
-
-        if th is not None and len(tds) >= 3:
-            name = th.get_text(" ", strip=True).strip("* \n")
-            rowspan = int(th.get("rowspan", 1))
-            remaining_rows = rowspan - 1
-            contents = tds[0].get_text(" ", strip=True)
-            ingredient = tds[1].get_text(strip=True)
-            try:
-                qty = int(tds[2].get_text(strip=True).replace(",", ""))
-            except ValueError:
-                qty = 0
-            current = {
-                "name": name,
-                "contents": contents,
-                "ingredients": [{"name": ingredient, "qty": qty}],
-            }
-            items.append(current)
-        elif current is not None and remaining_rows > 0 and len(tds) >= 2:
-            ingredient = tds[0].get_text(strip=True)
-            try:
-                qty = int(tds[1].get_text(strip=True).replace(",", ""))
-            except ValueError:
-                qty = 0
-            current["ingredients"].append({"name": ingredient, "qty": qty})
-            remaining_rows -= 1
-
-    return items
-
-
-@app.get("/api/bazaar")
-def get_bazaar() -> list[dict]:
-    global _bazaar_cache
-    if _bazaar_cache is None:
-        _bazaar_cache = _scrape_bazaar()
-    return _bazaar_cache
 
 
 # ── Inline calibration (replaces the iframe/8765 approach) ────────────────────

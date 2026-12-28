@@ -21,8 +21,8 @@ These override any default notion of what a "production-ready" repo needs.
   database, no container registry, no object storage, no domain. Everything
   runs on localhost.
 - **No paid APIs or billable keys.** The only external endpoints are the free
-  `tibiawiki.dev`, `tibia.fandom.com`, `static.tibia.com` and
-  `finalfantasy.fandom.com`, and their results are cached to disk.
+  `tibiawiki.dev`, `tibia.fandom.com` and `static.tibia.com`, and their results
+  are cached to disk.
 - **No paid GitHub features:** Codespaces, Git LFS, private-repo Actions
   minutes.
 - **No publishing elsewhere** — not PyPI, not Docker Hub. The package is built
@@ -154,6 +154,6 @@ commands work from any directory; `TIBIAI_OUTPUT_DIR`, `TIBIAI_VIDEOS_DIR` and
 
 - Python 3.12, uv-managed venv at `./.venv/`
 - Runtime deps: `opencv-python`, `av`, `numpy`, `pandas`; web UI extra adds
-  `fastapi`, `uvicorn`, `pydantic`, `requests`, `beautifulsoup4`
+  `fastapi`, `uvicorn`, `pydantic`, `beautifulsoup4`
 - A GPU is optional: `harvest` decodes video on an NVIDIA card if it can and
   falls back to the CPU. OCR is CPU-bound and parallelized with `ProcessPoolExecutor`.

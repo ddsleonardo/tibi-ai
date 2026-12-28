@@ -1,12 +1,11 @@
 <script lang="ts">
   import VideoList from './routes/VideoList.svelte'
   import VideoDetail from './routes/VideoDetail.svelte'
-  import BazaarLookup from './routes/BazaarLookup.svelte'
   import HuntPlanner from './routes/HuntPlanner.svelte'
   import TaskManager from './lib/TaskManager.svelte'
 
   // The page lives in the URL hash, so refresh and the back button work:
-  //   #/  ·  #/videos/<name>[/<section>]  ·  #/hunt[/<preset>]  ·  #/bazaar
+  //   #/  ·  #/videos/<name>[/<section>]  ·  #/hunt[/<preset>]
   let hash = location.hash
   $: [page, video, section] = parse(hash)
 
@@ -22,7 +21,6 @@
   const LINKS = [
     { page: 'videos', href: '#/',       label: 'Recordings' },
     { page: 'hunt',   href: '#/hunt',   label: 'Hunt Planner' },
-    { page: 'bazaar', href: '#/bazaar', label: 'FF12 Bazaar' },
   ]
 </script>
 
@@ -40,8 +38,6 @@
 
 {#if page === 'hunt'}
   {#key video}<HuntPlanner preset={video} />{/key}
-{:else if page === 'bazaar'}
-  <BazaarLookup />
 {:else if video}
   {#key video}
     <VideoDetail name={video} {section} />
