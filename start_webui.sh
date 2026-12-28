@@ -12,7 +12,10 @@ export PATH="$HOME/node/bin:$PATH"
 command -v uv  >/dev/null || { echo "uv not found — https://docs.astral.sh/uv/"; exit 1; }
 command -v bun >/dev/null || { echo "bun not found — https://bun.sh/"; exit 1; }
 
-uv run tibiai serve --reload &
+# First run on a fresh clone.
+[ -d frontend/node_modules ] || (cd frontend && bun install --frozen-lockfile)
+
+uv run --extra webui tibiai serve --reload &
 BACKEND_PID=$!
 
 (cd "$REPO/frontend" && bun run dev) &
