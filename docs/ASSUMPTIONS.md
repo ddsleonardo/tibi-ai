@@ -290,8 +290,9 @@ downstream (`report.py:_ATTACK_KEY`):
 `SPELL_ATTRIBUTION_FRAMES = 0` — attribution is frame *equality*, not proximity.
 This is why the Local Chat harvest sensitivity matters so much: a cast line
 harvested one frame late attributes nothing at all. Your own hits, logged only as
-"your attack", take casts from every Local Chat speaker who has no hits of their
-own in the log. A bystander casting on the same frame can therefore be credited.
+"your attack", take the casts of the character picked in `postprocess` (`_you`),
+matched at 0.85 similarity. With no `_you`, they take those of every speaker who
+has no hits of their own in the log, bystanders included.
 
 **43. Rune damage follows its `Using one of N <rune>` line within 12 frames.**
 `RUNE_ATTRIBUTION_FRAMES = 12`. The item_use line always *precedes* the damage

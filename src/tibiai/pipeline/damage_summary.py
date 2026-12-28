@@ -51,6 +51,7 @@ REFLECT_ELEMENT = "physical"  # reflection dealt to creatures is always physical
 
 RUNE_ATTRIBUTION_FRAMES  = 12  # max frames between item_use and damage
 SPELL_ATTRIBUTION_FRAMES = 0   # spells and their damage appear on the same frame
+SAME_NAME = 0.85               # similarity at which two readings are one player, as in postprocess
 
 # Death Echo strikes twice off a single cast: on impact, then again one second
 # later for half the damage, repeating the first strike's crit. Only the impact
@@ -317,12 +318,19 @@ def build_damage_taken_table(entries: list[dict],
 # Spell attribution
 # ---------------------------------------------------------------------------
 
-def _assign_spell_sources(df: pd.DataFrame, spell_entries: list[dict]) -> pd.DataFrame:
+def _is_same_name(a: str, b: str) -> bool:
+    """Whether two readings are the same name, allowing for OCR errors."""
+    return SequenceMatcher(None, a.lower(), b.lower()).ratio() >= SAME_NAME
+
+
+def _assign_spell_sources(df: pd.DataFrame, spell_entries: list[dict],
+                          you: str | None = None) -> pd.DataFrame:
     """Assign damage spells from spell_log to unassigned attacks, per player.
 
     Each player's damage rows are matched against spells cast by that same
-    player. For 'you' rows, spells from any player not named in the damage
-    table are used (since 'you' have no explicit name in the server log).
+    player. The server log never names the recording character, so 'you' rows
+    take the casts of ``you``, the name picked in the postprocess stage. Without
+    one, they take those of any player not named in the damage table.
     Only considers exevo/exori spells, excluding _NON_DAMAGE_SPELLS.
     """
     # Build per-player spell frame maps
@@ -340,10 +348,9 @@ def _assign_spell_sources(df: pd.DataFrame, spell_entries: list[dict]) -> pd.Dat
     # Players explicitly named in the damage table (e.g. The Trooper)
     named_players = set(df[df["player"] != "you"]["player"].dropna().unique())
 
-    # "you" = all spell_log players who are not named damage players
     your_frames: dict[int, list[str]] = defaultdict(list)
     for player, frame_map in spells_by_player.items():
-        if player not in named_players:
+        if _is_same_name(player, you) if you else player not in named_players:
             for frame, spells in frame_map.items():
                 your_frames[frame].extend(spells)
 
@@ -764,7 +771,9 @@ def main():
 
     # Spell attribution
     before = int(df["source"].isna().sum())
-    df = _assign_spell_sources(df, spell_entries)
+    entity_path = output_dir / "entity_map.json"
+    you = json.loads(entity_path.read_text()).get("_you") if entity_path.exists() else None
+    df = _assign_spell_sources(df, spell_entries, you)
     after  = int(df["source"].isna().sum())
     print(f"Spell attribution: {before - after} assigned, {after} still unassigned")
 

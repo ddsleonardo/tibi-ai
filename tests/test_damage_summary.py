@@ -263,3 +263,29 @@ def test_the_skip_column_exists_even_with_nothing_to_flag():
     assert "skip" in df.columns
     assert not df["skip"].any()
     assert not ds._flag_skipped_frames(df, set())["skip"].any()
+
+
+def _cast(frame, player, spell):
+    return {"frame": frame, "player": player, "spell": spell}
+
+
+def test_your_hits_take_only_your_own_casts():
+    """A bystander casting on the same frame must not be credited."""
+    df = ds.build_damage_table([hit(100, "Iks Yapunac", 400), hit(140, "Iks Yapunac", 400)])
+    casts = [_cast(100, "Passing Knight", "exori gran"), _cast(100, "Some Mage", "exevo vis hur"),
+             _cast(140, "Passing Knight", "exori")]
+    out = ds._assign_spell_sources(df, casts, you="some mage")
+    assert out["source"].fillna("").tolist() == ["exevo vis hur", ""]
+
+
+def test_your_name_may_be_misread_in_a_cast():
+    df = ds.build_damage_table([hit(100, "Iks Yapunac", 400)])
+    out = ds._assign_spell_sources(df, [_cast(100, "Ashiok Planes alker", "exevo vis hur")],
+                                   you="ashiok planeswalker")
+    assert out["source"].tolist() == ["exevo vis hur"]
+
+
+def test_without_your_name_any_unnamed_caster_counts():
+    df = ds.build_damage_table([hit(100, "Iks Yapunac", 400)])
+    out = ds._assign_spell_sources(df, [_cast(100, "Some Mage", "exevo vis hur")])
+    assert out["source"].tolist() == ["exevo vis hur"]
