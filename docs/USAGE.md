@@ -242,6 +242,8 @@ output/
     proficiency.json      weapon + perks, if the window was on screen
 ```
 
+[SHOWCASE.md](SHOWCASE.md#the-files-you-get) explains the columns of `damage.csv`.
+
 Set `TIBIAI_OUTPUT_DIR`, `TIBIAI_VIDEOS_DIR` or `TIBIAI_DATA_DIR` to move any
 of these roots elsewhere.
 

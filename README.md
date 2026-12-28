@@ -19,6 +19,11 @@ A browser UI on top of that runs the pipeline stage by stage, shows live logs,
 and charts the result: damage spreads per spell, crit rates, charm trigger
 rates, creature healing and mana drain.
 
+[![One hunt in the web UI: damage, kills, loot and the creatures fought](docs/images/ui-overview.jpg)](docs/SHOWCASE.md)
+
+**[See it in pictures](docs/SHOWCASE.md)**: a tour of the UI, and what is in the
+output files.
+
 ## Install
 
 Requires [uv](https://docs.astral.sh/uv/), which fetches Python 3.12+ if you
