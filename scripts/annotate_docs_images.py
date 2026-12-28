@@ -1,4 +1,4 @@
-"""Redraw the annotated screenshots used by docs/HOWTO.md.
+"""Redraw the annotated screenshots used by docs/HOWTO.md and docs/SHOWCASE.md.
 
 Sources are raw screenshots, kept out of git under ``output/doc_sources/``:
 
@@ -6,6 +6,9 @@ Sources are raw screenshots, kept out of git under ``output/doc_sources/``:
   ``/api/videos/<video>/frame/<n>`` endpoint.
 * ``empty_chat_frame.png`` -- a frame with a chat tab's right-click menu open.
 * ``obs_settings.png``     -- OBS with the source's right-click menu open.
+* ``hunt_frame.jpg``       -- a frame of a fight, from the same endpoint, and
+  ``hunt_local_chat.png`` and ``hunt_server_log.png``, the crops the pipeline
+  made of it (``output/<video>/_crops_<region>/<frame>.png``).
 
 Outputs go to ``docs/images/``. Run with the repo root as the working
 directory: ``uv run python scripts/annotate_docs_images.py``.
@@ -17,7 +20,7 @@ rounded corners come out as staircases.
 
 import math
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 from tibiai import paths
 
@@ -180,7 +183,7 @@ class Canvas:
         out = self.im.convert("RGBA")
         for big in (shadow, self.layer):
             out = Image.alpha_composite(out, big.resize(self.im.size, Image.LANCZOS))
-        out.convert("RGB").save(OUT / name, optimize=True)
+        out.convert("RGB").save(OUT / name, optimize=True, quality=82)  # quality: JPEG only
         print(f"wrote {OUT / name}  ({(OUT / name).stat().st_size / 1e6:.1f} MB)")
 
 
@@ -258,8 +261,43 @@ def obs_resize_output():
     c.save("obs-resize-output.png")
 
 
+def frame_to_lines():
+    """One frame of a fight: the two panes that get read, and their new lines."""
+    frame = Image.open(SRC / "hunt_frame.jpg").convert("RGB")
+    chat, log = (357, 896, 799, 1416), (817, 896, 2189, 1416)  # its calibration.json
+    dimmed = ImageEnhance.Brightness(frame).enhance(0.45)
+    for pane in (chat, log):
+        dimmed.paste(frame.crop(pane), pane)
+
+    c = Canvas(dimmed, body_px=40)
+    c.box((351, 890, 805, 1422), CYAN, width=6)
+    c.box((811, 890, 2195, 1422), AMBER, width=6)
+    _, bottom = c.panel((357, 540, 1057, 0), CYAN, num="1", title="Local Chat", paras=[
+        "Who cast which spell.",
+    ])
+    c.panel((1240, 540, 2189, 0), AMBER, num="2", title="Server Log", paras=[
+        "What happened: damage, healing, kills, loot.",
+    ])
+    c.arrow([(580, bottom), (580, 884)], CYAN, width=9, head=42)
+    c.arrow([(1640, bottom), (1640, 884)], AMBER, width=9, head=42)
+    c.save("frame-panes.jpg")
+
+    # The crops at double size, with the lines behind the example row outlined.
+    for source, name, width, row, color in (
+        ("hunt_local_chat.png", "local-chat-lines.png", 442, 0, CYAN),
+        ("hunt_server_log.png", "server-log-lines.png", 800, 3, AMBER),
+    ):
+        crop = Image.open(SRC / source).convert("RGB")
+        crop = crop.crop((0, 0, width, crop.height))
+        crop = crop.resize((crop.width * 2, crop.height * 2), Image.NEAREST)
+        c = Canvas(crop, body_px=20)
+        c.box((1, row * 26, crop.width - 2, row * 26 + 25), color, width=2, radius=3)
+        c.save(name)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     chat_layout()
     clear_window()
     obs_resize_output()
+    frame_to_lines()

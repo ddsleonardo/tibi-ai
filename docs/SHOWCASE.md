@@ -10,27 +10,40 @@ It only looks at the video. It never touches the game client.
 Everything below comes from one real recording, a two-player hunt of 1 hour
 10 minutes, unless it says otherwise.
 
-- [From pixels to a row](#from-pixels-to-a-row)
+- [From a frame to a row](#from-a-frame-to-a-row)
 - [The web UI](#the-web-ui)
 - [The files you get](#the-files-you-get)
 - [What it can't tell you](#what-it-cant-tell-you)
 
-## From pixels to a row
+## From a frame to a row
 
-This is the bottom of the chat window in one frame of the video, at double size:
+**1. Find the two chat panes.** This is one frame of the video. The combat log
+comes from the two outlined areas alone, which tibi-ai finds by their borders. The
+right-hand tab is named Loot, but it is set to show the Server Log's messages too.
 
-![Twelve lines of Tibia's Server Log](images/server-log-lines.png)
+![A full Tibia screenshot, dimmed except for the Local Chat pane on the left and the Server Log pane on the right](images/frame-panes.jpg)
 
-The sixth line, the hit on the vexclaw, becomes this row (some columns left out):
+**2. Keep only the new lines.** Most of the text was already there in the frame
+before, so it is cut away, along with the stone background. This frame added one
+line to Local Chat:
+
+<img src="images/local-chat-lines.png" width="500" alt="01:01:27 Ashiok Planeswalker [531]: exevo mort ora">
+
+and ten to the Server Log:
+
+![Ten Server Log lines, with the hit on a vexclaw for 205 outlined](images/server-log-lines.png)
+
+**3. Read them and put them together.** The two outlined lines become one row of
+the damage table (some columns left out):
 
 | frame | game_time | player | creature | amount | source | kill | is_prey | is_exposed | recovery_mana |
 |---|---|---|---|---|---|---|---|---|---|
 | 8602 | 01:01:27 | you | Vexclaw | 205 | exevo mort ora | True | True | True | 38 |
 
-Some of that is not in the line itself. The spell, *exevo mort ora* (Death
-Echo), comes from the other chat pane, where the cast shows up in the same frame.
-The kill and the 38 mana come from the lines that follow the hit. The green line
-becomes a row of its own in the loot table.
+The Server Log never says which spell caused a hit. That comes from Local Chat,
+where *exevo mort ora* (Death Echo) was cast in the same frame. The kill and the
+38 mana come from the lines just below the hit, and the vexclaw talon becomes a
+row of its own in the loot table.
 
 The whole recording had 67,729 lines like these. All but 931 of them (1.4%)
 matched a known message, and those 931 are kept in a file of their own rather
