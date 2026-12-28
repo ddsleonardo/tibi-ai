@@ -139,9 +139,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
 
 MIT — see [LICENSE](LICENSE).
 
-The reference data in `data/` comes from TibiaWiki and keeps the wiki's own
-license. The glyph images in `font_template/` are cut from the game client and
-belong to CipSoft; the MIT license covers neither.
+The MIT license covers the code, not these:
+
+- **`data/`** is adapted from [TibiaWiki](https://tibia.fandom.com/) and its
+  contributors, under [CC BY-SA](https://www.fandom.com/licensing). Changes:
+  selected fields were extracted from the wiki pages and converted to JSON. The
+  adapted data stays under the same license.
+- **The glyph images in `font_template/`** are cut from the game client and
+  belong to CipSoft.
 
 Not affiliated with or endorsed by CipSoft GmbH. Tibia is a registered
 trademark of CipSoft GmbH. This project only reads pixels from recordings you
