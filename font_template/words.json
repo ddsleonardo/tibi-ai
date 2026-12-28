@@ -2574,5 +2574,23 @@
     "auto_generated": false,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "turban": {
+    "file": "words/turban.png",
+    "width": 43,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "mystic": {
+    "file": "words/mystic.png",
+    "width": 42,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
