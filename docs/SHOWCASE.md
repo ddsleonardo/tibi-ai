@@ -114,9 +114,8 @@ how much damage they do to that mix.
 
 ![Hunt Planner ranking ice as the best element against three creatures](images/ui-hunt-planner.png)
 
-Two smaller pages are not shown: **Build**, which records the character's level,
-weapon and perks for a hunt, and **FF12 Bazaar**, an unrelated lookup tool for
-Final Fantasy XII.
+One tab is not shown: **Build**, on each recording, holds the character's level,
+weapon and perks for that hunt.
 
 ## The files you get
 
