@@ -33,7 +33,8 @@ heuristics in [2]–[5] and [8].
 **1c. Left is Local Chat, right is Server Log.** Nothing checks this. `--auto`
 would swap the two logs without noticing if the panes were swapped.
 
-**2. The chat top border is exactly 2 px thick; every other UI border is 1 px.**
+**2. The chat top border is 2 px thick; no other line across the middle of the
+lower half of the screen is.**
 `auto_detect` finds `y_top` by scanning the *bottom half* of the frame for the
 first consecutive pair of rows ≥70% filled. Toolbar and action-bar lines are
 single-pixel and would otherwise win.
@@ -69,7 +70,8 @@ same edge.
 
 **6. The chat panels never move or resize for the whole video.**
 One calibration is applied to every frame of the video. Dragging a window mid-
-recording invalidates everything downstream from that point.
+recording invalidates everything downstream from that point. `--auto` refuses a
+video whose panes differ between its three sample frames; nothing checks the rest.
 
 **7. Both regions share the same vertical geometry.**
 `post_calibration` derives `y`, `h` and `line_start_phase` from one region and
@@ -87,7 +89,7 @@ That is what makes `offset = rough_line_ys[0] - 1` safe and fixes
 `line_start_phase = 1` for every calibrated region.
 
 **10. A line counts as present once its 11 glyph rows fit; the trailing gap
-row is optional.** `tighten_to_lines` and `build_line_map` must agree on this,
+row is optional.** `tighten_to_lines` and `find_lines` must agree on this,
 or the crop and the line map disagree about how many lines the region holds.
 Since lines sit on phase 1, `n` lines need `n * 13 - 1` rows. Flooring the
 height to whole strides drops the last line whenever the text area ends right
@@ -112,20 +114,18 @@ plate (`BG_DIFF_THRESHOLD = 30` per channel).
 
 **13. Text is the only thing brighter than 128 after background subtraction.**
 `process_frame` is bg-subtract → grayscale → threshold 128
-(`frame_harvesting.py:47`). Coloured damage numbers (green/yellow) are assumed
-bright enough in grayscale to survive that single threshold — the two-pass
-white/coloured binarization in `core/ocr.py` (`binarize_colored`) is used by the
-sampling tools, **not** by the live pipeline, which OCRs the already-binarized
-crops this stage writes.
+(`BINARIZE_THRESHOLD`). Coloured damage numbers (green/yellow) are assumed
+bright enough in grayscale to survive that single threshold — `binarize_colored` in
+`core/ocr.py` plays no part in reading the log; the only stage that uses it is
+`calibrate`, to check the background plate for leftover text.
 
 **14. New log content always appears at the bottom; existing lines scroll up.**
 `frames_differ` compares the *bottom* text line first as the cheapest signal
 that something happened.
 
-**15. If the bottom line and the 20 lines above it are unchanged, nothing changed.**
-`frames_differ` scans at most 20 lines up from the bottom
-(`frame_harvesting.py:266`). A change confined to line 21+ of a region is
-invisible.
+**15. If the bottom 20 lines are unchanged, nothing changed.**
+`frames_differ` compares the bottom line and at most 19 above it. A change
+confined to line 21 or higher, counted from the bottom, is invisible.
 
 **16. A real new line moves ≥ 20 pixels by more than 20 brightness levels at ¼ scale.**
 The cheap pre-filter (`CHEAP_PIXEL_DELTA`, `CHEAP_MIN_PIXELS`). This is an
@@ -140,8 +140,10 @@ costs one wasted `process_frame`, a false negative loses data forever.
 10% change regardless of how much text is on screen.
 
 **18. Frame number is the timeline.**
-Video timestamps are `frame_number / fps` (`format_timestamp`). Every later
-stage's `timestamp` is a position in the video, distinct from `game_time`, which
+Video timestamps are `frame_number / fps` (`format_timestamp`). The reader numbers
+frames from their timestamps and the average frame rate, so the recording must
+have a constant one. Every later stage's `timestamp` is a position in the video,
+distinct from `game_time`, which
 is the in-game clock read out of the message text.
 
 ---
@@ -155,7 +157,8 @@ distance is the number of new lines.
 
 **20. Two renderings of the same line are ≥80% pixel-identical.**
 `MIN_OVERLAP_SIMILARITY = 80.0` over the union of lit pixels. H.264 artefacts
-are assumed to stay under that.
+are assumed to stay under that. The line-by-line fallback in [22] is stricter:
+95% per line (`SAME_LINE`), over at least 3 lines and 60% of those comparable.
 
 **21. A whole block does not repeat, even when a single line does.**
 Step 1's single-line probe can hit on a repeated identical message; step 2's
@@ -208,8 +211,10 @@ considers a position a word glyph already occupies. Ties between phrases within
 lit. This is a pixel test, deliberately independent of whether a glyph matched.
 
 **30. In the Server Log, every message starts with a game timestamp.**
-`assemble_entries` joins non-timestamped lines onto the previous entry
-(`join_continuations=True`). **In Local Chat it does not** — every non-empty
+`assemble_entries` joins indented lines ([29]) onto the previous entry
+(`join_continuations=True`). A line that is neither indented nor timestamped
+becomes its own entry, which `postprocess` rejects ([32]).
+**In Local Chat it does not** — every non-empty
 line is its own entry.
 
 **31. A continuation line at the top of a crop is unrecoverable and dropped.**
@@ -226,18 +231,20 @@ space, single-digit hour) but nothing beyond that.
 
 **33. The server log's grammar is a closed set, and first match wins.**
 `_TEMPLATES` is an ordered list; anything not in it is rejected rather than
-partially parsed. Ordering matters — e.g. `experience_gained` must precede
-`mana_gained`, and specific third-party forms precede the bare
-`entity_damage_no_source` catch-all.
+partially parsed. Ordering matters where two patterns fit
+the same line: `experience_gained` must precede `player_experience`, which would
+otherwise read "You" as a player's name.
 
 **34. Capitalisation is what separates a creature from a player.**
 `A/An <lowercase>` is a creature; a bare capitalised name is a player. This is
 the *only* disambiguator in the third-party damage templates.
 
-**35. OCR makes at most one wrong character per word.**
+**35. OCR makes at most one wrong character per fixed word.**
 Stage-2 matching snaps each token to the closest `_VOCAB` word within
 Levenshtein distance 1, and merges two adjacent out-of-vocab tokens to repair a
-spurious space. Two errors in one word is a rejection.
+spurious space. Two errors in
+one of the template's own words is a rejection. Names and numbers are not
+repaired here, so a misread digit goes through unnoticed.
 
 **36. A trailing parenthesised clause is always a bonus modifier.**
 `_strip_bonus` removes it before matching and returns it in `bonus` — that is
@@ -248,17 +255,21 @@ from downstream.
 `_group_similar_names` (0.85) then `_match_to_creatures` (0.80). Whatever is left
 and is not obviously garbled (length < 3, or all-caps and long) is presumed to be
 a player and put to the user. The answers are cached in `entity_map.json`, so a
-wrong call sticks until that file is edited or deleted.
+wrong call sticks until that file is edited or deleted. The player/creature
+answer no longer changes how a line is classified, since the templates decide
+that ([34]); what matters downstream is the corrected creature name and `_you`.
 
 **38. TibiaWiki's creature list is complete and matches in-game names.**
-An unknown creature is misclassified as a player.
+A creature the wiki lacks is put to the user as a likely player, and keeps its
+OCR'd name unless they correct it.
 
 **39. The most frequent speaker in Local Chat is the recording character.**
 `_seed_players_from_chat` ranks speakers by frequency and defaults to the top
 one; the user confirms. Stored as `_you`.
 
-**40. "Loot of" reliably OCRs its leading L as a 1.**
-Hard-coded in `_OCR_REPLACEMENTS` before template matching.
+**40. "1 oot of" is always a misread "Loot of".**
+About one loot line in five comes out this way. Hard-coded in
+`_OCR_REPLACEMENTS` before template matching.
 
 ---
 
@@ -278,7 +289,9 @@ downstream (`report.py:_ATTACK_KEY`):
 **42. A spell's cast line and its damage land on the same frame.**
 `SPELL_ATTRIBUTION_FRAMES = 0` — attribution is frame *equality*, not proximity.
 This is why the Local Chat harvest sensitivity matters so much: a cast line
-harvested one frame late attributes nothing at all.
+harvested one frame late attributes nothing at all. Your own hits, logged only as
+"your attack", take casts from every Local Chat speaker who has no hits of their
+own in the log. A bystander casting on the same frame can therefore be credited.
 
 **43. Rune damage follows its `Using one of N <rune>` line within 12 frames.**
 `RUNE_ATTRIBUTION_FRAMES = 12`. The item_use line always *precedes* the damage
@@ -290,14 +303,16 @@ arrives, unless a newer rune was used in between.
 Everything else in `spell_log.json` is ignored for attribution, minus the
 explicit `_NON_DAMAGE_SPELLS` exclusions (`exori kor`, `exori moe`).
 
-**45. `You gained N experience points` immediately follows the killing blow.**
-The previous row emitted gets `kill = True`. Kill hits are then excluded from
+**45. The last hit logged before `You gained N experience points` is the killing blow.**
+That row gets `kill = True`, whoever dealt it and whatever was logged in between.
+Kill hits are then excluded from
 `amount_elem_corrected`, because a killing blow is capped at
 the creature's remaining HP and understates the roll.
 
 **46. Recovery lines directly after your damage line belong to that hit.**
 `build_damage_table` walks forward from `i+1` while the type is `passive_heal`
-or `mana_gained`, and assumes `battle_log.json` is still in log order.
+or `mana_gained`, and assumes `battle_log.json` is still in log order. Only your
+own hits get this.
 
 **47. Hits at or under 50 damage are DoT ticks or noise.**
 `MIN_DAMAGE = 50`, overridable with `--min-damage`. Reflection is explicitly
@@ -307,10 +322,11 @@ on a creature.
 
 **48. Death Echo strikes twice off one cast: ~1 s later, at ≤ half damage.**
 `_assign_echo_second_hits`. The delayed strike has no cast line of its own, so
-frame-equality can never see it. It is identified by: delay in 0.90–1.20 s,
-same creature, same crit flag, damage ≤ 50% (+2% tolerance) of a first-strike
-hit, and — importantly — a candidate frame where *every* hit is still
-unattributed. The matched hits inherit the impact's `damage_id`, which is the
+frame-equality can never see it. Candidates are frames 0.90–1.20 s later where *every* hit is
+still unattributed. They are scored by the share of hits that repeat a
+first-strike hit: same creature, same crit flag, damage ≤ 50% (+2 points of
+tolerance). The best one wins, and a single matching hit is enough. All hits on
+that frame inherit the impact's `damage_id`, which is the
 one place a `damage_id` is not strictly one frame.
 
 **49. Damage reflection is always physical and never a cast.**
@@ -321,7 +337,7 @@ Other players' runes and melee are not logged, so their leftover unsourced hits
 are filled with `"(unknown)"` rather than dropped — after spell attribution, so
 it cannot mask their real casts.
 
-**51. A player with fewer than 500 hits is not a participant.**
+**51. A player other than you with fewer than 500 hits is not a participant.**
 `_normalise_players(min_hits=500)` maps them to `None` and they are dropped.
 `--min-hits` lowers it for short clips. Name variants within 0.75 similarity are
 merged into the most frequent spelling.
@@ -329,7 +345,8 @@ merged into the most frequent spelling.
 **52. Resistance is a plain multiplier on damage.**
 `amount_elem_corrected = amount / resistance`. Crit, prey, bounty and Expose
 Weakness are left in. Anything with an unknown element (weapon attacks
-included) or resistance stays NaN rather than being guessed.
+included) or resistance stays NaN rather than being guessed, as do kills ([45])
+and every hit tagged with a charm.
 
 **53. TibiaWiki resistances match the game version in the footage.**
 
@@ -338,8 +355,12 @@ It rides the same log line but is an order of magnitude larger (thousands vs a
 median ~90), so `_MANA_BUFFER` rows are excluded from `mana_drain.csv`.
 
 **55. Summons are excluded entirely.**
-Classified once per video by the user, cached in `summons.json`, and applied to
-damage, healing and mana-drain tables alike.
+Classified once per video by the user, cached in `summons.json`, and applied to the
+damage, healing, mana-drain and damage-taken tables alike.
+
+**55b. A victim named with an article is a creature, not a player.**
+`build_damage_taken_table` drops "A gorger inferniarch loses …" and keeps every
+other name as a player's.
 
 ---
 
@@ -383,7 +404,7 @@ double-counts.
 
 **62. One attack = `(player, damage_id, source)`.**
 `_ATTACK_KEY`. Player is in the key because two players can hit on the same
-frame; source is in the key because of the exceptions in #38.
+frame; source is in the key because of the exceptions in [41].
 
 **63. A critical is rolled once per attack, not once per creature hit.**
 Crit rates count over attacks, never over damage instances — otherwise one area
@@ -399,3 +420,8 @@ character's crit rate.
 
 **65. A player below 1 damage instance per minute of footage is noise.**
 `MIN_INSTANCES_PER_MINUTE`, which gates whether they get their own analysis tab.
+
+**66. Hits on consecutive log messages are one moment.**
+`_moments` joins hits by the same kind of creature on the same player when they
+directly follow each other in the server log (`log_pos` in `damage_taken.csv`).
+Any other message in between, a new video frame or a new game second splits them.
