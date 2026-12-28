@@ -18,7 +18,7 @@ Pipeline for a single frame
      a. Trim line to the first all-empty 25-column window after x=60.
      b. Match word/phrase glyphs first (they cover large regions confidently).
      c. Match single-character glyphs; greedily pick by score.
-     d. Insert spaces wherever the gap between tokens is ≥ 3 px.
+     d. Insert spaces wherever the gap between tokens is ≥ 4 px.
 5. Continuation detection  — flag lines that have no text in the first 12
    columns; in Tibia these are message continuations indented to the right.
 

@@ -95,7 +95,7 @@ packages. To run the halves separately, use `uv run tibiai serve` and, in
 
 The OCR itself is [`tibiai.core.ocr`](src/tibiai/core/ocr.py): background
 subtraction, two binarization passes (white text and coloured damage numbers),
-word-level glyphs matched before character-level ones, and a 3px gap rule for
+word-level glyphs matched before character-level ones, and a 4px gap rule for
 word boundaries. Collision-prone pairs (`rt`, `tt`, `rf`) get their own ligature
 templates.
 
