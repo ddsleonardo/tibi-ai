@@ -74,6 +74,15 @@ def test_lines_read_off_one_frame_use_the_log_clock(intervals):
     assert _gaps(row) == [8.0, 11.0]
 
 
+def test_casts_a_second_apart_on_one_frame_are_not_simultaneous(intervals):
+    row = intervals([
+        ("00:10.00", "10:00:10", "Knight Name", "exori"),
+        ("00:13.00", "10:00:12", "Knight Name", "exori"),
+        ("00:13.00", "10:00:13", "Knight Name", "exori"),
+        ("00:15.20", "10:00:15", "Knight Name", "exori")])["Berserk"]
+    assert _gaps(row) == [2.0, 1.0, 2.2]
+
+
 def test_a_hunt_past_midnight_keeps_its_order(intervals):
     row = intervals([
         ("00:10.00", "23:59:50", "Knight Name", "exori"),

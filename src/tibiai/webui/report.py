@@ -361,14 +361,16 @@ def _cast_gaps(casts: pd.DataFrame) -> list[dict]:
     the second time. The log's own HH:MM:SS doesn't have that problem, so it
     orders the casts, drops the re-read ones (nothing can be cast twice within a
     second), and replaces the video's gap wherever the two disagree by more than
-    rounding explains.
+    rounding explains. Of several casts read off one frame only the newest can
+    have been cast just then, so the others have no video time at all.
     """
     df = casts.sort_values("frame")
     start = df["clock"].iloc[0]
     # A hunt that runs past midnight.
     clock = df["clock"].where(df["clock"] >= start - 43200, df["clock"] + 86400)
     df = df.assign(clock=clock).drop_duplicates("clock").sort_values("clock")
-    by_video, by_clock = df["t"].diff(), df["clock"].diff()
+    t = df["t"].where(~df["frame"].duplicated(keep="last"))
+    by_video, by_clock = t.diff(), df["clock"].diff()
     gaps = by_video.where((by_video - by_clock).abs() <= 1.5, by_clock)
     return [{"v": round(float(v), 2), "f": int(f)}
             for v, f in zip(gaps.iloc[1:], df["frame"].iloc[1:], strict=True)]
