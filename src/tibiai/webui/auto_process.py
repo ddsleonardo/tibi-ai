@@ -2,7 +2,8 @@
 Take recent recordings as far as the OCR sample while the web UI runs, then
 read their Weapon Proficiency window.
 
-Only recordings less than MAX_AGE old are touched. Each step is tried once per
+Only recordings less than MAX_AGE old are touched (PROFICIENCY_MAX_AGE for the
+weapon, which needs none of the other steps). Each step is tried once per
 backend run, one at a time and newest recording first. A video whose chat
 borders cannot be found is left for the user to calibrate by hand, and the
 rest runs once they have.
@@ -20,6 +21,7 @@ logger = logging.getLogger("uvicorn.error")
 
 POLL_SECONDS = 15.0
 MAX_AGE = timedelta(days=7)
+PROFICIENCY_MAX_AGE = timedelta(days=10)
 
 # Steps done without being asked, in order, with their arguments.
 STEPS: dict[str, list[str]] = {
@@ -36,11 +38,11 @@ Signature = tuple[int, int]
 
 
 def _recent() -> dict[str, Signature]:
-    """Return every video less than MAX_AGE old, newest first."""
+    """Return every video young enough for any step, newest first."""
     found = {}
     for name in videos_meta.discover_videos():
         recorded = videos_meta.recorded_at(name)
-        if datetime.now() - recorded < MAX_AGE:
+        if datetime.now() - recorded < max(MAX_AGE, PROFICIENCY_MAX_AGE):
             stat = (videos_meta.VIDEOS_DIR / name).stat()
             found[name] = (recorded, (stat.st_size, stat.st_mtime_ns))
     return {n: sig for n, (_, sig) in sorted(found.items(), key=lambda kv: kv[1][0], reverse=True)}
@@ -50,7 +52,10 @@ def _next_step(name: str) -> str | None:
     """Return the first step still to do, or None if done or already running."""
     if any(tasks.running_task_id(name, step) for step in STEPS):
         return None
-    return next((s for s in STEPS if pipeline_state.step_status(name, s) != "done"), None)
+    age = datetime.now() - videos_meta.recorded_at(name)
+    return next((s for s in STEPS
+                 if age < (PROFICIENCY_MAX_AGE if s == "proficiency" else MAX_AGE)
+                 and pipeline_state.step_status(name, s) != "done"), None)
 
 
 async def _run(name: str, step: str) -> None:

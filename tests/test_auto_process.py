@@ -73,21 +73,21 @@ def test_a_failed_step_is_not_retried_and_blocks_the_next(watched):
     assert run(succeed=False) == [("new.mp4", "calibrate")]
 
 
-def test_recordings_a_week_old_are_left_alone(watched):
+def test_older_recordings_get_the_weapon_only_then_nothing(watched):
     videos, _, run = watched
 
     def named(days: float) -> str:
         return f"{datetime.now() - timedelta(days=days):%Y-%m-%d_%H-%M-%S}.mp4"
 
     # The date in the name wins: a copied file gets a fresh mtime.
-    recent = named(6.9)
-    (videos / named(7.1)).write_bytes(b"x")
-    (videos / recent).write_bytes(b"x")
+    recent, older = named(6.9), named(9.9)
+    for name in (recent, older, named(10.1)):
+        (videos / name).write_bytes(b"x")
     undated = videos / "undated.mp4"
     undated.write_bytes(b"x")
-    week_ago = time.time() - 7.1 * 86400
-    os.utime(undated, (week_ago, week_ago))
-    assert run() == [(recent, step) for step in auto_process.STEPS]
+    long_ago = time.time() - 10.1 * 86400
+    os.utime(undated, (long_ago, long_ago))
+    assert run() == [*((recent, step) for step in auto_process.STEPS), (older, "proficiency")]
 
 
 def test_a_recording_in_progress_is_left_alone(watched):
