@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import json
 import re
 import socket
 import urllib.error
 import urllib.request
 from collections.abc import AsyncIterator
-from difflib import SequenceMatcher
+from difflib import SequenceMatcher, get_close_matches
 from pathlib import Path
 from typing import Literal
 
@@ -872,10 +873,11 @@ def list_weapons() -> list:
 
 # ── Weapon Proficiency detection → canonical build values ─────────────────────
 
-# Below this fuzzy-match ratio a proficiency reading is treated as unresolved
-# (weapon dropped / that perk column left unselected) rather than guessed.
+# Below this fuzzy-match ratio the weapon is treated as unresolved, not guessed.
 _PROF_WEAPON_MIN = 0.55
-_PROF_PERK_MIN   = 0.55
+
+# Misreadings that spell-checking against _perk_vocabulary can't put right.
+_PERK_FIXES = {"cham e": "chance", "ahave": "above"}
 
 
 def _norm_prof(s: str) -> str:
@@ -895,29 +897,72 @@ def _best_match(query: str, choices: list, key) -> tuple[float, object]:
     return best_ratio, best_choice
 
 
+@functools.cache
+def _spell_names() -> list[str]:
+    if not paths.SPELLS_JSON.exists():
+        return []
+    return [sp["name"] for sp in json.loads(paths.SPELLS_JSON.read_text()) if sp.get("name")]
+
+
+@functools.cache
+def _perk_vocabulary() -> frozenset[str]:
+    """Every word used by a listed perk or a spell name, lowercase."""
+    texts = [p["text"] for w in _load_weapons() for tier in w["proficiency"] for p in tier]
+    return frozenset(re.findall(r"[a-z']+", " ".join(texts + _spell_names()).lower()))
+
+
+def _clean_perk(text: str) -> str:
+    """Put an OCR'd perk right: '1% critical hit cham e' → '+1% critical hit chance'."""
+    for wrong, right in _PERK_FIXES.items():
+        text = text.replace(wrong, right)
+    vocab = _perk_vocabulary()
+
+    def _word(m: re.Match) -> str:
+        w = m[0]
+        if w.lower() in vocab:
+            return w
+        return next(iter(get_close_matches(w.lower(), vocab, 1, 0.75)), w)
+
+    text = re.sub(r"[A-Za-z']+", _word, text)
+    for spell in _spell_names():
+        if " " in spell:
+            text = re.sub(rf"\b{re.escape(spell)}\b", spell, text, flags=re.IGNORECASE)
+    return "+" + text.lstrip("+ ")
+
+
+def _perk_key(text: str) -> list[str | float]:
+    """What two wordings of one perk share: '+5%' and '5.00%' are the same, and
+    the wiki writes "critical extra hit chance" where the game has no "extra"."""
+    return [float(t.rstrip("%")) if t[0].isdigit() else t
+            for t in re.findall(r"\d+(?:\.\d+)?%?|[a-z']+", text.lower()) if t != "extra"]
+
+
 def _resolve_proficiency(reading: dict) -> dict:
     """Map a raw OCR reading {weapon, perks:[{column,text}]} to canonical build
-    values: the matched weapon name and perks as 'T{tier}:{canonical text}'
-    (the exact format WeaponProficiency.svelte stores). Columns map 1:1 to
-    proficiency tiers."""
+    values: the matched weapon name and perks as 'T{tier}:{text}' (the exact
+    format WeaponProficiency.svelte stores). Columns map 1:1 to tiers.
+
+    The game lets a perk be swapped for one the weapon doesn't list. Only the
+    same words and numbers count as a listed perk, since a swapped one can differ
+    in a single word; anything else is passed on as read, with ``swapped`` set."""
     weapons = _load_weapons()
     wr, wmatch = _best_match(reading.get("weapon", ""), weapons, key=lambda w: w["name"])
     if wmatch is None or wr < _PROF_WEAPON_MIN:
         return {"weapon": "", "weapon_ratio": round(wr, 3), "perks": [], "perk_matches": []}
 
     tiers = wmatch["proficiency"]
-    perks: list[str] = []
-    perk_matches: list[dict] = []
+    matches: list[dict] = []
     for perk in reading.get("perks", []):
         col = perk["column"]
-        tier = tiers[col] if col < len(tiers) else []
-        pr, pmatch = _best_match(perk["text"], tier, key=lambda p: p["text"])
-        if pmatch is not None and pr >= _PROF_PERK_MIN:
-            perks.append(f"T{col}:{pmatch['text']}")
-            perk_matches.append({"column": col, "text": pmatch["text"], "ratio": round(pr, 3),
-                                 "ocr": perk["text"]})
+        if col >= len(tiers):
+            continue
+        text = _clean_perk(perk["text"])
+        listed = next((p["text"] for p in tiers[col]
+                       if _perk_key(p["text"]) == _perk_key(text)), None)
+        matches.append({"column": col, "text": listed or text, "swapped": listed is None,
+                        "ocr": perk["text"]})
     return {"weapon": wmatch["name"], "weapon_ratio": round(wr, 3),
-            "perks": perks, "perk_matches": perk_matches}
+            "perks": [f"T{m['column']}:{m['text']}" for m in matches], "perk_matches": matches}
 
 
 @app.get("/api/videos/{name}/proficiency")

@@ -148,11 +148,11 @@ export interface BuildConfig {
 export interface ProficiencyDetection {
   detected:      boolean
   weapon?:       string          // canonical weapon name (matched)
-  perks?:        string[]        // "T{tier}:{canonical text}" — ready for build.perks
+  perks?:        string[]        // "T{tier}:{text}" — ready for build.perks
   weapon_ratio?: number
   event_count?:  number
   raw?:          { weapon: string; perks: { column: number; text: string }[] }
-  matches?:      { column: number; text: string; ratio: number; ocr: string }[]
+  matches?:      { column: number; text: string; swapped: boolean; ocr: string }[]
 }
 
 export interface ProficiencyPerk {
@@ -160,6 +160,7 @@ export interface ProficiencyPerk {
   img:       string
   small_img: string
   title:     string
+  swapped?:  boolean         // not on the weapon's own list; see withPerks()
 }
 
 export interface WeaponEntry {

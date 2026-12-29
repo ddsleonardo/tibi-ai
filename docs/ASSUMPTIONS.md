@@ -392,6 +392,9 @@ geometry relative to the title bar never changes.
 **60. Proficiency text has no timestamp zone and may be centred.**
 Hence `_ocr_band`'s generic 2D glyph matching instead of `ocr_line`, which bakes
 in the Server Log's left-aligned layout.
+Perks can be swapped in the game for ones the weapon doesn't list, so a reading
+counts as a listed perk only if its words and numbers match one in that column.
+Otherwise the web UI keeps it as read and marks it swapped.
 
 ---
 

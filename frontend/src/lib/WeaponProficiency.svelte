@@ -27,8 +27,47 @@
     ? weapons.filter(w => w.name.toLowerCase().includes(query.toLowerCase()))
     : weapons
 
-  // The detection is "applied" once the selected weapon matches what was detected.
-  $: applied = !!(detection?.detected && selected && selected.name === detection.weapon)
+  // The detection is "applied" once the weapon and perks match what was detected.
+  $: applied = !!(detection?.detected && selected && selected.name === detection.weapon
+    && perkEntries(selected, selection).join('|') === (detection.perks ?? []).join('|'))
+
+  $: hasSwapped = !!selected?.proficiency.some(t => t.some(p => p.swapped))
+
+  /** The chosen perks as the build stores them: "T{tierIdx}:{perkText}", which
+   *  survives the same text appearing in different tiers. */
+  function perkEntries(w: WeaponEntry, sel: Record<number, number>): string[] {
+    return Object.entries(sel)
+      .sort((a, b) => +a[0] - +b[0])
+      .map(([t, p]) => {
+        const text = w.proficiency[+t]?.[p]?.text
+        return text ? `T${t}:${text}` : ''
+      })
+      .filter(Boolean)
+  }
+
+  /** The weapon with those perks selected. The game lets a perk be swapped for
+   *  one the weapon doesn't list, so an unlisted one is added to its tier. */
+  function withPerks(w: WeaponEntry, entries: string[], allowSwapped = true) {
+    const tiers = w.proficiency.map(t => [...t])
+    const sel: Record<number, number> = {}
+    for (const entry of entries) {
+      const m = entry.match(/^T(\d+):(.+)$/)
+      if (m) {
+        const tier = tiers[+m[1]]
+        if (!tier) continue
+        let idx = tier.findIndex(p => p.text === m[2])
+        if (idx < 0 && allowSwapped) {
+          idx = tier.push({ text: m[2], img: '', small_img: '', title: 'Swapped perk', swapped: true }) - 1
+        }
+        if (idx >= 0) sel[+m[1]] = idx
+      } else {
+        // Legacy plain text: match first occurrence across all tiers
+        const t = tiers.findIndex((tier, i) => !(i in sel) && tier.some(p => p.text === entry))
+        if (t >= 0) sel[t] = tiers[t].findIndex(p => p.text === entry)
+      }
+    }
+    return { weapon: { ...w, proficiency: tiers }, sel }
+  }
 
   onMount(async () => {
     try {
@@ -84,18 +123,11 @@
     if (!detection?.detected || !detection.weapon) return
     const w = weapons.find(x => x.name === detection!.weapon)
     if (!w) return
-    selected = w
-    query    = w.name
-    open     = false
-    const newSel: Record<number, number> = {}
-    for (const entry of (detection.perks ?? [])) {
-      const m = entry.match(/^T(\d+):(.+)$/)
-      if (!m) continue
-      const t = +m[1]
-      const idx = w.proficiency[t]?.findIndex(p => p.text === m[2]) ?? -1
-      if (idx >= 0) newSel[t] = idx
-    }
-    selection = newSel
+    const { weapon, sel } = withPerks(w, detection.perks ?? [])
+    selected  = weapon
+    selection = sel
+    query     = w.name
+    open      = false
     if (name) {
       try {
         const build = await api.build(name)
@@ -113,9 +145,10 @@
       if (!build.weapon) return
       const w = weapons.find(x => x.name === build.weapon)
       if (!w) return
-      selected = w
-      query    = w.name
-      await loadPerksFromBuild(w)
+      const { weapon, sel } = withPerks(w, build.perks ?? [])
+      selected  = weapon
+      selection = sel
+      query     = w.name
     } catch (_) {
       // no build.json yet — fine
     }
@@ -126,9 +159,16 @@
     query    = w.name
     open     = false
     selection = {}
-    if (name) {
-      await loadPerksFromBuild(w)
-      saveWeapon(w.name)
+    if (!name) return
+    try {
+      const build = await api.build(name)
+      // Perks swapped in on another weapon don't follow to this one.
+      const { weapon, sel } = withPerks(w, build.perks ?? [], build.weapon === w.name)
+      selected  = weapon
+      selection = sel
+      await api.putBuild(name, { ...build, weapon: w.name, perks: perkEntries(weapon, sel) })
+    } catch (e) {
+      console.error('Failed to save weapon', e)
     }
   }
 
@@ -165,47 +205,14 @@
     savePerks()
   }
 
-  // Perks are stored as "T{tierIdx}:{perkText}" to survive same-text perks in different tiers
   async function savePerks() {
     if (!name || !selected) return
-    const perks = Object.entries(selection)
-      .sort((a, b) => +a[0] - +b[0])
-      .map(([t, p]) => {
-        const text = selected!.proficiency[+t]?.[p]?.text ?? ''
-        return text ? `T${t}:${text}` : ''
-      })
-      .filter(Boolean)
+    const perks = perkEntries(selected, selection)
     try {
       const build = await api.build(name)
       await api.putBuild(name, { ...build, perks })
     } catch (e) {
       console.error('Failed to save perks', e)
-    }
-  }
-
-  async function loadPerksFromBuild(weapon: WeaponEntry) {
-    try {
-      const build = await api.build(name)
-      const newSel: Record<number, number> = {}
-      for (const entry of (build.perks ?? [])) {
-        // Support both new "T{n}:text" format and plain text (legacy)
-        const m = entry.match(/^T(\d+):(.+)$/)
-        if (m) {
-          const t = +m[1]
-          const text = m[2]
-          const idx = weapon.proficiency[t]?.findIndex(p => p.text === text) ?? -1
-          if (idx >= 0) newSel[t] = idx
-        } else {
-          // Legacy plain text: match first occurrence across all tiers
-          outer: for (let t = 0; t < weapon.proficiency.length; t++) {
-            const idx = weapon.proficiency[t].findIndex(p => p.text === entry)
-            if (idx >= 0 && !(t in newSel)) { newSel[t] = idx; break outer }
-          }
-        }
-      }
-      selection = newSel
-    } catch (_) {
-      // No build.json yet — fine, start with empty selection
     }
   }
 </script>
@@ -298,17 +305,22 @@
       <tbody><tr>
         {#each selected.proficiency as tier, tierIdx}
           <td>
-            <div class="prof-block bevel">
+            <div class="prof-block bevel" class:has-swapped={hasSwapped}>
               {#each tier as perk, perkIdx}
                 <div
                   class="prof-perk-row"
                   class:is-selected={selection[tierIdx] === perkIdx}
                   class:is-locked={locked}
+                  class:is-swapped={perk.swapped}
                   on:click={() => togglePerk(tierIdx, perkIdx)}
                   role="button"
                   tabindex={locked ? -1 : 0}
                   on:keydown={e => { if (!locked && (e.key === 'Enter' || e.key === ' ')) togglePerk(tierIdx, perkIdx) }}
                 >
+                  {#if perk.swapped}
+                    <!-- Known only from its text in the video, so there is no icon. -->
+                    <div class="prof-swapped">Swapped</div>
+                  {:else}
                   <div class="prof-icon" title={perk.title}>
                     <!--
                       Three child divs match the wiki's nth-child CSS:
@@ -322,6 +334,7 @@
                       {#if perk.img}<img src={perk.img} alt={perk.title} />{/if}
                     </div>
                   </div>
+                  {/if}
                   <div class="prof-text bevel">{perk.text}</div>
                 </div>
               {/each}
@@ -501,6 +514,12 @@
   .prof-perk-row.is-locked {
     cursor: default;
   }
+
+  /* A perk that isn't on the weapon's list: a label in place of the icon. Every
+     column grows, so they stay the same height. */
+  .prof-block.has-swapped { height: 425px; }
+  .prof-perk-row.is-swapped { height: 75px; }
+  .prof-swapped { font-size: 9px; color: #ffc828; }
 
   /* 38×38 icon container — three child divs stack via nth-child rules below */
   .prof-icon {
