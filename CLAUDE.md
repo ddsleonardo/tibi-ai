@@ -52,8 +52,8 @@ rather than setting it up.
 
 `tibiai run <video>` chains stages 2–6, calibrating first (`--auto`) if the
 video has no calibration. The web UI calibrates, harvests, crops and OCR-samples
-recordings under 7 days old by itself, and reads the proficiency of those under 10
-(`webui/auto_process.py`). `tibiai proficiency` feeds no other stage: it scans the first ~60s for the Weapon Proficiency window and reads
+recordings under 7 days old by itself, and reads the proficiency and
+equipment of those under 10 (`webui/auto_process.py`). `tibiai proficiency` feeds no other stage: it scans the first ~60s for the Weapon Proficiency window and reads
 the weapon + perks straight off raw frames.
 
 ## Layout
@@ -87,6 +87,7 @@ videos/            raw footage (git-ignored)
 | `core/tibiawiki.py` | Single place the TibiaWiki API is called from (`fetch_json`). |
 | `core/windows.py` | Finds the chat panes and every titled sidebar panel from their borders. |
 | `core/video.py` | Sequential frame reader for scans: brightness per frame, BGR on request, GPU decoding when available. |
+| `core/equipment.py` | Worn items, by comparing each inventory slot with the official item pictures; imbuements off their tracker. |
 | `core/proficiency.py` | Weapon Proficiency window detection and field reading. |
 | `webui/report.py` | Queries the DB and shapes JSON for the Svelte charts. |
 | `webui/tasks.py` | Spawns stages as `python -m tibiai.pipeline.<stage>`, streams their logs. |

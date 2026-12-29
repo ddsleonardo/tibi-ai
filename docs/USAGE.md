@@ -153,6 +153,7 @@ The damage stage asks once which creatures are summons and stores the answer in
 
 ```bash
 uv run tibiai proficiency  videos/hunt.mp4    # read the Weapon Proficiency window
+uv run tibiai equipment    videos/hunt.mp4    # read worn items and imbuements
 uv run tibiai ocr-sample   videos/hunt.mp4    # sanity-check a few frames, find new words
 uv run tibiai learn-glyphs videos/hunt.mp4    # review new words in the terminal
 uv run tibiai enrich-items                    # add wiki data to data/items.json
@@ -177,6 +178,12 @@ scan.
 near-perfectly, and offers them as whole-phrase templates. Confirmed ones land
 in `font_template/words/` and are registered in `words.json`; matching a phrase
 in one shot is both faster and more reliable than assembling it letter by letter.
+
+**`equipment`** is automatic too. It looks halfway through the video; `--at 600`
+picks another second. Imbuements need the Imbuements tracker open. The first run
+downloads ~1,800 item pictures from `static.tibia.com` into
+`output/_item_sprites/`. To teach it an imbuement, save its 32x32 cell as
+`font_template/imbuements/<name>.png`.
 
 **`proficiency`** is automatic in the web UI for recordings under 10 days old. It
 can also rebuild its own detection assets from a frame where
@@ -206,7 +213,7 @@ creature healing and mana drain.
 
 While it is up, the backend calibrates, harvests, crops and OCR-samples
 recordings under 7 days old by itself, one at a time and newest first, then
-looks for the Weapon Proficiency window (up to 10 days old) to fill in the Build tab. New words
+reads the Weapon Proficiency window and the worn equipment (up to 10 days old). New words
 wait on the Pipeline tab for your review. The age comes from the date in the
 filename, or the file's modification time without one. Progress shows live in
 the bar at the bottom of every page. Older videos wait for you to run them.
@@ -248,6 +255,7 @@ output/
     mana_drain.csv        mana taken off players
     loot.csv              one row per dropped item
     proficiency.json      weapon + perks, if the window was on screen
+    equipment.json        worn items + imbuements, halfway through
 ```
 
 [SHOWCASE.md](SHOWCASE.md#the-files-you-get) explains the columns of `damage.csv`.

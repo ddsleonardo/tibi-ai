@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { api, type HuntPreset, type HuntSummary, type LootSummaryData, type VideoRecord } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
+  import HuntEquipment from './HuntEquipment.svelte'
   import HuntWeapon from './HuntWeapon.svelte'
   import { clock, compact, dateLabel, videoTitle } from './videoInfo'
 
@@ -81,39 +82,43 @@
 </div>
 
 <div class="columns">
-  <section>
-    <div class="head">
-      <h2>Creatures</h2>
-      {#if inPlanner}
-        <a class="more" href="#/hunt/{encodeURIComponent(presetName)}">Open in Hunt Planner</a>
-      {:else if presets && killed.length}
-        <button class="more" on:click={addToPlanner} disabled={adding}
-          title="Save these creatures as a preset, weighted by kills">{adding ? 'Adding…' : 'Add to Hunt Planner'}</button>
+  <div class="side">
+    <section>
+      <div class="head">
+        <h2>Creatures</h2>
+        {#if inPlanner}
+          <a class="more" href="#/hunt/{encodeURIComponent(presetName)}">Open in Hunt Planner</a>
+        {:else if presets && killed.length}
+          <button class="more" on:click={addToPlanner} disabled={adding}
+            title="Save these creatures as a preset, weighted by kills">{adding ? 'Adding…' : 'Add to Hunt Planner'}</button>
+        {/if}
+      </div>
+      {#if addError}<p class="error" role="alert">{addError}</p>{/if}
+      <table>
+        <thead><tr><th colspan="2">Creature</th><th class="num">Damage taken</th><th class="num">Kills</th></tr></thead>
+        <tbody>
+          {#each creatures as c (c.name)}
+            <tr title="{c.name}: {n(c.damage)} damage, {n(c.kills)} kills">
+              <td class="pic"><CreatureSprite name={c.name} size={36} /></td>
+              <td class="bar-cell">
+                <span>{c.name}</span>
+                <span class="track"><i style="width:{(100 * c.damage) / topDamage}%"></i></span>
+              </td>
+              <td class="num">{compact(c.damage)}</td>
+              <td class="num">{n(c.kills)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      {#if summary.creatures.length > TOP}
+        <button class="more" on:click={() => (allCreatures = !allCreatures)}>
+          {allCreatures ? 'Show fewer' : `Show all ${summary.creatures.length}`}
+        </button>
       {/if}
-    </div>
-    {#if addError}<p class="error" role="alert">{addError}</p>{/if}
-    <table>
-      <thead><tr><th colspan="2">Creature</th><th class="num">Damage taken</th><th class="num">Kills</th></tr></thead>
-      <tbody>
-        {#each creatures as c (c.name)}
-          <tr title="{c.name}: {n(c.damage)} damage, {n(c.kills)} kills">
-            <td class="pic"><CreatureSprite name={c.name} size={36} /></td>
-            <td class="bar-cell">
-              <span>{c.name}</span>
-              <span class="track"><i style="width:{(100 * c.damage) / topDamage}%"></i></span>
-            </td>
-            <td class="num">{compact(c.damage)}</td>
-            <td class="num">{n(c.kills)}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-    {#if summary.creatures.length > TOP}
-      <button class="more" on:click={() => (allCreatures = !allCreatures)}>
-        {allCreatures ? 'Show fewer' : `Show all ${summary.creatures.length}`}
-      </button>
-    {/if}
-  </section>
+    </section>
+
+    <HuntEquipment name={video.name} />
+  </div>
 
   <div class="side">
     <section>

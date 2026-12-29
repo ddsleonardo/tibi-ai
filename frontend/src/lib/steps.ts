@@ -10,6 +10,7 @@ export const STEP_INFO: Record<string, { label: string; about: string; optional?
   postprocess:       { label: 'Parse messages', about: 'Sort lines into battle, spell and loot logs. Starts by itself after Read text' },
   damage_summary:    { label: 'Damage summary', about: 'Attribute every hit and build the report' },
   loot_summary:      { label: 'Loot summary',   about: 'Count and price the drops' },
+  equipment:         { label: 'Equipment', about: 'Read worn items and imbuements' },
   proficiency:       { label: 'Weapon proficiency', about: 'Read the weapon and its perks' },
 }
 

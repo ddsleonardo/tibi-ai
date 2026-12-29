@@ -155,6 +155,19 @@ export interface ProficiencyDetection {
   matches?:      { column: number; text: string; swapped: boolean; ocr: string }[]
 }
 
+export interface WornItem {
+  item:        string | null     // null when it could not be told apart
+  id?:         number            // the client's item id
+  image?:      string            // data URI off the video, when item is null
+  imbuements?: { name: string | null; image: string }[]
+}
+
+export interface EquipmentData {
+  found:      boolean
+  read_at_s?: number
+  slots:      Record<string, WornItem>
+}
+
 export interface ProficiencyPerk {
   text:      string
   img:       string
@@ -592,6 +605,8 @@ export const api = {
   putBuild: (name: string, body: BuildConfig) =>
     request<BuildConfig>(`/videos/${encodeURIComponent(name)}/build`, json('PUT', body)),
 
+  equipment: (name: string) =>
+    request<EquipmentData>(`/videos/${encodeURIComponent(name)}/equipment`),
   proficiency: (name: string) =>
     request<ProficiencyDetection>(`/videos/${encodeURIComponent(name)}/proficiency`),
 

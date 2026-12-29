@@ -58,7 +58,7 @@ def test_runs_only_the_missing_steps_in_order(watched):
     for name in ("new.mp4", "calibrated.mp4", "done.mp4"):
         (videos / name).write_bytes(b"x")
     _finish(output, "calibrated.mp4", "calibrate")
-    steps = ["calibrate", "frame_harvest", "overlap_crops", "ocr_sample", "proficiency"]
+    steps = ["calibrate", "frame_harvest", "overlap_crops", "ocr_sample", "proficiency", "equipment"]
     for step in steps:
         _finish(output, "done.mp4", step)
     calls = run()
@@ -73,7 +73,7 @@ def test_a_failed_step_is_not_retried_and_blocks_the_next(watched):
     assert run(succeed=False) == [("new.mp4", "calibrate")]
 
 
-def test_older_recordings_get_the_weapon_only_then_nothing(watched):
+def test_older_recordings_get_the_gear_only_then_nothing(watched):
     videos, _, run = watched
 
     def named(days: float) -> str:
@@ -87,7 +87,7 @@ def test_older_recordings_get_the_weapon_only_then_nothing(watched):
     undated.write_bytes(b"x")
     long_ago = time.time() - 10.1 * 86400
     os.utime(undated, (long_ago, long_ago))
-    assert run() == [*((recent, step) for step in auto_process.STEPS), (older, "proficiency")]
+    assert run() == [*((recent, step) for step in auto_process.STEPS), (older, "proficiency"), (older, "equipment")]
 
 
 def test_a_recording_in_progress_is_left_alone(watched):

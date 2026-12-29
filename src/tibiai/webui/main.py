@@ -871,6 +871,14 @@ def list_weapons() -> list:
     return _load_weapons()
 
 
+@app.get("/api/videos/{name}/equipment")
+def get_equipment(name: str) -> dict:
+    """What the player wore mid-video; ``found`` is false until that was read."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return _read_json(_output_dir(name) / "equipment.json") or {"found": False, "slots": {}}
+
+
 # ── Weapon Proficiency detection → canonical build values ─────────────────────
 
 # Below this fuzzy-match ratio the weapon is treated as unresolved, not guessed.

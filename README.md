@@ -59,8 +59,10 @@ any recording under 7 days old in `videos/` and, one recording at a time:
 3. **crops** the lines not seen before
 4. reads a small **OCR sample**, for you to check and to find new words
 5. reads your **weapon and perks**, if you opened the Weapon Proficiency window
-   in the first minute, and fills in the **Build** tab (for recordings under
-   10 days old)
+   in the first minute, and fills in the **Build** tab
+6. reads what you **wore**, with its imbuements, off the middle of the video
+
+The last two go back 10 days.
 
 There is nothing to click for these. If it can't find the chat windows, it leaves
 that recording for you to calibrate on its **Pipeline** tab, then carries on.

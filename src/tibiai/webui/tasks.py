@@ -46,6 +46,7 @@ _STEP_MODULE: dict[str, str] = {
     "damage_summary":    "tibiai.pipeline.damage_summary",
     "loot_summary":      "tibiai.pipeline.loot_summary",
     "proficiency":       "tibiai.pipeline.extract_proficiency",
+    "equipment":         "tibiai.pipeline.extract_equipment",
 }
 
 # Some scripts take additional flags beyond the video path. Empty list = none.
