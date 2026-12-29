@@ -30,6 +30,12 @@ def test_an_item_page_is_read():
     }
 
 
+def test_only_a_wearable_item_gets_a_slot_and_ids():
+    page = PAGE.replace("| notes ", "| slot = Head\n| itemid = 3387, 3388\n| notes ")
+    item = fetch_items.parse_infobox(page)
+    assert (item["slot"], item["itemid"]) == ("Head", [3387, 3388])
+
+
 def test_an_empty_field_does_not_swallow_the_next_line():
     item = fetch_items.parse_infobox(PAGE.replace("= a\n", "=\n"))
     assert (item["article"], item["stackable"]) == (None, True)

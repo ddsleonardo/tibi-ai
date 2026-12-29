@@ -15,6 +15,8 @@ script does not fetch (the weapon proficiencies) are kept.
     objectclass  e.g. "Weapons"
     stackable    true / false, or null when unrecorded
     npcvalue     what an NPC pays, or null when unrecorded
+    slot         where it is worn, e.g. "Head"; only on wearable items
+    itemid       the client's ids for it, likewise
 
 Items the wiki no longer lists are dropped, and printed.
 
@@ -44,6 +46,11 @@ def parse_infobox(wikitext: str) -> dict | None:
     name = raw.get("name", "").strip()
     if not name or "{{Infobox" not in wikitext:
         return None
+    slot = clean_str(raw.get("slot"))
+    worn = {} if slot in (None, "--") else {
+        "slot":   slot,
+        "itemid": [int(i) for i in re.findall(r"\d+", raw.get("itemid", ""))],
+    }
     return {
         "name":        name,
         "plural":      clean_str(raw.get("plural")),
@@ -51,6 +58,7 @@ def parse_infobox(wikitext: str) -> dict | None:
         "objectclass": clean_str(raw.get("objectclass")),
         "stackable":   _as_bool(raw.get("stackable")),
         "npcvalue":    _as_int(raw.get("npcvalue")),
+        **worn,
     }
 
 

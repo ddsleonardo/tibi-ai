@@ -396,6 +396,18 @@ Perks can be swapped in the game for ones the weapon doesn't list, so a reading
 counts as a listed perk only if its words and numbers match one in that column.
 Otherwise the web UI keeps it as read and marks it swapped.
 
+## `extract_equipment.py` (automatic in the web UI)
+
+**The equipment halfway through the video stands for the whole hunt.** Swaps
+before or after are not seen.
+
+**The interface is drawn at 1:1.** Items are compared pixel for pixel, so a
+rescaled recording is reported as having no inventory.
+
+**An item is only named when nothing else looks as close.** Otherwise its picture
+is shown. Two states of one item (charged and not) count as one, told apart by
+the timer.
+
 ---
 
 ## Downstream: `core/db.py` and `webui/report.py`

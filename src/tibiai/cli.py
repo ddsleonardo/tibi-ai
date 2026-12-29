@@ -39,6 +39,7 @@ _PIPELINE: dict[str, tuple[str, str]] = {
 
 _EXTRAS: dict[str, tuple[str, str]] = {
     "proficiency":  ("tibiai.pipeline.extract_proficiency", "read the Weapon Proficiency window from a video"),
+    "equipment":    ("tibiai.pipeline.extract_equipment",   "read worn items and imbuements from mid-video"),
     "learn-glyphs": ("tibiai.tools.learn_word_glyphs",      "discover new word glyphs from video frames"),
     "ocr-sample":   ("tibiai.tools.ocr_sample",             "OCR a handful of frames as a quick sanity check"),
     "enrich-items": ("tibiai.tools.enrich_items",           "add objectclass + proficiency data to data/items.json"),
