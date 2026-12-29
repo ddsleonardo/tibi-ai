@@ -44,6 +44,9 @@ _STEP_MARKERS: dict[str, list[str]] = {
     ],
     "damage_summary": ["damage.csv"],
     "loot_summary":   ["loot.csv"],
+    # Written even when the window never showed up. Not in STEP_ORDER: it lives
+    # on the Build tab, and nothing downstream waits for it.
+    "proficiency":    ["proficiency.json"],
 }
 
 # Extra files deleted on full reset (beyond the markers themselves).

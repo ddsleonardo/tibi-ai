@@ -379,7 +379,7 @@ are still recorded under their cleaned raw text so they surface in `loot.csv`.
 
 ---
 
-## `extract_proficiency.py` (standalone)
+## `extract_proficiency.py` (automatic in the web UI)
 
 **58. The Weapon Proficiency window is opened in the first ~60 s, and the last opening is canonical.**
 Players often open it once on the wrong weapon before correcting.

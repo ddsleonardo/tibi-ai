@@ -178,7 +178,8 @@ near-perfectly, and offers them as whole-phrase templates. Confirmed ones land
 in `font_template/words/` and are registered in `words.json`; matching a phrase
 in one shot is both faster and more reliable than assembling it letter by letter.
 
-**`proficiency`** can also rebuild its own detection assets from a frame where
+**`proficiency`** is automatic in the web UI for recordings under 7 days old. It
+can also rebuild its own detection assets from a frame where
 the window is open:
 
 ```bash
@@ -204,7 +205,8 @@ charts the results — damage spread per spell, crit rates, charm trigger rates,
 creature healing and mana drain.
 
 While it is up, the backend calibrates, harvests, crops and OCR-samples
-recordings under 7 days old by itself, one at a time and newest first. New words
+recordings under 7 days old by itself, one at a time and newest first, then
+looks for the Weapon Proficiency window to fill in the Build tab. New words
 wait on the Pipeline tab for your review. The age comes from the date in the
 filename, or the file's modification time without one. Progress shows live in
 the bar at the bottom of every page. Older videos wait for you to run them.
