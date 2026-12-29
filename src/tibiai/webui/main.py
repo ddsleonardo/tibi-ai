@@ -372,6 +372,13 @@ def get_spell_usage(name: str, player: str | None = None) -> dict:
     return report.build_spell_usage(Path(name).stem, player=player)
 
 
+@app.get("/api/videos/{name}/cast-intervals")
+def get_cast_intervals(name: str, player: str | None = None) -> dict:
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return report.build_cast_intervals(Path(name).stem, player=player)
+
+
 @app.get("/api/videos/{name}/charm-usage")
 def get_charm_usage(name: str, player: str | None = None) -> dict:
     """Charm triggers + trigger rate per charm, for the charm charts."""

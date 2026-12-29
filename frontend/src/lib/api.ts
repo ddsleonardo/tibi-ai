@@ -291,6 +291,30 @@ export interface SpellUsageData {
   totals: SpellUsageTotals
 }
 
+export interface CastGap {
+  v: number            // seconds since the previous cast of the same spell
+  f: number            // frame of the later cast
+}
+
+export interface CastIntervalRow {
+  source: string
+  words: string | null  // null for runes, which have no incantation
+  n: number             // gaps plotted
+  over: number          // gaps left out for exceeding max_gap
+  mean: number
+  median: number
+  box: SpreadBox | null
+  points: CastGap[]
+}
+
+export interface CastIntervalData {
+  ready: boolean
+  reason?: string
+  player: string | null
+  max_gap: number
+  rows: CastIntervalRow[]
+}
+
 export interface CharmUsageRow {
   charm: string
   label: string
@@ -491,6 +515,9 @@ export const api = {
     request<InstancesData>(`/videos/${encodeURIComponent(name)}/instances`),
   spellUsage: (name: string, player?: string) =>
     request<SpellUsageData>(`/videos/${encodeURIComponent(name)}/spell-usage`
+      + (player ? `?player=${encodeURIComponent(player)}` : '')),
+  castIntervals: (name: string, player?: string) =>
+    request<CastIntervalData>(`/videos/${encodeURIComponent(name)}/cast-intervals`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
   charmUsage: (name: string, player?: string) =>
     request<CharmUsageData>(`/videos/${encodeURIComponent(name)}/charm-usage`

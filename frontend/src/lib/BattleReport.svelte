@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte'
   import { api, type BattleReportData, type DamageInstance } from './api'
   import SpellUsageChart from './SpellUsageChart.svelte'
+  import CastIntervals from './CastIntervals.svelte'
   import CharmChart from './CharmChart.svelte'
   import DamageSpread from './DamageSpread.svelte'
   import CritRates from './CritRates.svelte'
@@ -383,6 +384,7 @@
     {:else if activePlayer}
       <section class="player-analysis">
         <SpellUsageChart {name} player={activePlayer.name} />
+        <CastIntervals {name} player={activePlayer.name} />
         <DamageSpread {name} player={activePlayer.name} />
         <CritRates {name} player={activePlayer.name} />
         <CharmChart {name} player={activePlayer.name} />

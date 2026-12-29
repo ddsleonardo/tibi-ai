@@ -9,8 +9,8 @@ rates, distributions, loot) was stripped out — the analysis is being rebuilt
 from scratch. What exists so far: `build_instances` for the damage-instance
 table, `build_report` for the hunt's header meta, `build_creature_healing` for
 the hunt-wide summary, and — for the rebuilt per-player analysis —
-`build_spell_usage`, `build_charm_usage`, `build_crit_rates` and
-`build_damage_spread`. `build_loot_summary` covers per-creature drops.
+`build_spell_usage`, `build_cast_intervals`, `build_charm_usage`,
+`build_crit_rates` and `build_damage_spread`. `build_loot_summary` covers per-creature drops.
 The old aggregation code lives in git history (see commit 7f47582's parent).
 """
 
@@ -32,6 +32,13 @@ DAMAGE_RUNES = {
 # Stackable currency: the only loot whose drop size varies enough for a
 # min/max to say anything. Everything else drops in ones.
 COIN_ITEMS = {"gold coin", "platinum coin", "crystal coin"}
+
+# Spells data/spells.json has never heard of, but which players do cast.
+EXTRA_SPELL_NAMES = {"exori kor": "Sap Strength", "exori moe": "Expose Weakness"}
+
+# Two casts of a spell further apart than this were not one after the other in
+# any useful sense: the player was walking, looting or saving it.
+MAX_CAST_GAP_S = 60.0
 
 # Not a spell — a passive counter-hit, tagged as its own source by
 # damage_summary so it can be told apart from what we actually cast.
@@ -335,6 +342,118 @@ def build_spell_usage(stem: str, player: str | None = None) -> dict:
             "damage": int(ev["damage"].sum()),
         },
     }
+
+
+def _clock_seconds(game_time) -> float | None:
+    """'14:48:13' → seconds since midnight."""
+    try:
+        h, m, s = (int(x) for x in str(game_time).split(":"))
+    except ValueError:
+        return None
+    return float(h * 3600 + m * 60 + s)
+
+
+def _cast_gaps(casts: pd.DataFrame) -> list[dict]:
+    """Seconds since the previous cast, for one player's casts of one spell.
+
+    The video timestamp is the finer clock but says when a line was *read*:
+    after a full scroll a page of old lines is read off one frame, sometimes for
+    the second time. The log's own HH:MM:SS doesn't have that problem, so it
+    orders the casts, drops the re-read ones (nothing can be cast twice within a
+    second), and replaces the video's gap wherever the two disagree by more than
+    rounding explains.
+    """
+    df = casts.sort_values("frame")
+    start = df["clock"].iloc[0]
+    # A hunt that runs past midnight.
+    clock = df["clock"].where(df["clock"] >= start - 43200, df["clock"] + 86400)
+    df = df.assign(clock=clock).drop_duplicates("clock").sort_values("clock")
+    by_video, by_clock = df["t"].diff(), df["clock"].diff()
+    gaps = by_video.where((by_video - by_clock).abs() <= 1.5, by_clock)
+    return [{"v": round(float(v), 2), "f": int(f)}
+            for v, f in zip(gaps.iloc[1:], df["frame"].iloc[1:], strict=True)]
+
+
+def build_cast_intervals(stem: str, player: str | None = None) -> dict:
+    """Time between consecutive casts of the same spell, one row per spell.
+
+    Casts come from the spell log rather than from damage events, which miss the
+    casts that hit nothing — merging two gaps into one — and every healing or
+    support spell. Runes are the exception: using one says nothing in Local
+    Chat, so theirs come from the damage they dealt.
+
+    Rune-making spells ("adori …", "adevo …") are left out: they are cast in
+    bursts between fights, and share their name with the rune.
+
+    Gaps over ``MAX_CAST_GAP_S`` are not plotted or averaged, only counted
+    (``over``). For a spell with a cooldown near that limit what remains is the
+    fast end of its gaps, so the count matters there.
+    """
+    names = {**EXTRA_SPELL_NAMES, **_load_spell_name_map()}
+    disp = _player_display_map(stem)
+    parts = []
+
+    path = output_dir(stem) / "spell_log.json"
+    if path.exists():
+        with open(path) as f:
+            log = json.load(f)
+        # Anything else a player says lands in the same log.
+        parts.append(pd.DataFrame([
+            (e["player"], e["spell"], names[e["spell"]], e["frame"],
+             e["timestamp"], e.get("game_time"))
+            for e in log
+            if e.get("player") and e.get("spell") in names
+            and not e["spell"].startswith("ad")
+        ], columns=["player", "words", "source", "frame", "timestamp", "game_time"]))
+
+    conn = db.connect()
+    try:
+        vid = db.video_id_for(conn, stem)
+        df = db.load_damage(conn, vid) if vid is not None else pd.DataFrame()
+    finally:
+        conn.close()
+    if not df.empty:
+        runes = df[df["source"].fillna("").str.lower().isin(DAMAGE_RUNES)
+                   & df["player"].notna()]
+        runes = runes.drop_duplicates(["player", "damage_id", "source"])
+        parts.append(pd.DataFrame({
+            "player": runes["player"].map(lambda p: disp.get(p, p)), "words": None,
+            "source": runes["source"].str.title(), "frame": runes["frame"],
+            "timestamp": runes["timestamp"], "game_time": runes["game_time"],
+        }))
+
+    if not parts:
+        return {"ready": False, "reason": "no spell log for this video"}
+    parts = [p for p in parts if not p.empty]
+    out = {"ready": True, "player": player, "max_gap": MAX_CAST_GAP_S, "rows": []}
+    if not parts:
+        return out
+
+    casts = pd.concat(parts, ignore_index=True)
+    # The display name is title-cased, the chat has it as the game spells it.
+    casts["player"] = casts["player"].str.lower()
+    if player:
+        casts = casts[casts["player"] == player.lower()]
+    casts = casts.assign(t=casts["timestamp"].map(_video_seconds),
+                         clock=casts["game_time"].map(_clock_seconds))
+    casts = casts.dropna(subset=["t", "clock"])
+
+    for source, spell in casts.groupby("source"):
+        gaps = [g for _, own in spell.groupby("player") for g in _cast_gaps(own)]
+        points = [g for g in gaps if g["v"] <= MAX_CAST_GAP_S]
+        if not points:
+            continue
+        values = pd.Series([g["v"] for g in points])
+        words = spell["words"].iloc[0]
+        out["rows"].append({
+            "source": source,
+            "words": words if isinstance(words, str) else None,
+            "n": len(points), "over": len(gaps) - len(points),
+            "mean": float(values.mean()), "median": float(values.median()),
+            "box": _box(values), "points": points,
+        })
+    out["rows"].sort(key=lambda r: r["mean"])
+    return out
 
 
 def _split_charms(v) -> list[str]:
