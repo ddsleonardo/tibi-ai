@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { api, type HuntPreset, type HuntSummary, type LootSummaryData, type VideoRecord } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
+  import HuntWeapon from './HuntWeapon.svelte'
   import { clock, compact, dateLabel, videoTitle } from './videoInfo'
 
   export let video: VideoRecord
@@ -137,6 +138,8 @@
         </tbody>
       </table>
     </section>
+
+    <HuntWeapon name={video.name} />
 
     {#if items.length}
       <section>
