@@ -89,3 +89,11 @@ def test_every_committed_imbuement_icon_reads_as_itself():
     assert len(icons) == len(list(IMBUEMENTS_DIR.glob("*.png"))) > 0
     for name, cell in icons.items():
         assert eq._name_imbuement(cell, icons) == f"Powerful {name}"
+
+
+def test_a_shield_of_another_colour_is_another_imbuement():
+    icons = eq._load_icons()
+    red = icons["Cloud Fabric"].copy()
+    shield = np.ptp(red.astype(int), axis=2) > 90
+    red[shield, 0] = 20         # magenta without its blue: Dragon Hide's red
+    assert eq._name_imbuement(red, icons) is None

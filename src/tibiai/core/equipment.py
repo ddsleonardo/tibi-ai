@@ -70,7 +70,8 @@ MAX_IMBUEMENTS = 3
 ICON_ROWS      = slice(14, 27)          # below the timer, above the tier dots
 DOT_ROWS, DOT_COLS = slice(26, 30), (9, 14, 19)
 DOT_RED        = 28                     # how much redder a dot is than its cell
-ICON_MAX_DIFF  = 14.0                   # mean absolute difference, 0-255
+ICON_MAX_DIFF  = 8.0                    # mean absolute difference, 0-255; two shields
+                                        # of different colours are 12 apart
 TIERS          = {1: "Basic", 2: "Intricate", 3: "Powerful"}
 
 
