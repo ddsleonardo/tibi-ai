@@ -9,6 +9,7 @@
   let error = ''
   let loadedKey = ''
   let asTable = false
+  let withCharms = true   // off leaves only the character's own crit roll
 
   async function load(video: string, who: string | null) {
     loading = true
@@ -33,8 +34,21 @@
     }
   }
 
-  $: creatures = data?.creatures ?? []
-  $: spells = data?.spells ?? []
+  const byRate = (a: { rate: number | null }, b: { rate: number | null }) => (b.rate ?? 0) - (a.rate ?? 0)
+
+  // Low Blow is the one charm that makes a hit crit. It only gets its turn when
+  // the attack did not crit by itself, so taking its crits out, and leaving the
+  // rolls alone, gives exactly the base rate.
+  $: allCreatures = data?.creatures ?? []
+  $: allSpells = data?.spells ?? []
+  $: creatures = withCharms ? allCreatures : allCreatures.map((r) => {
+    const crits = r.crits - r.low_crits
+    return { ...r, crits, low_crits: 0, rate: r.attacks ? crits / r.attacks : null }
+  }).sort(byRate)
+  $: spells = withCharms ? allSpells : allSpells.map((r) => {
+    const crits = r.crits - r.low_only
+    return { ...r, crits, low_only: 0, rate: r.casts ? crits / r.casts : null }
+  }).sort(byRate)
   $: minAttacks = data?.min_creature_attacks ?? 0
   $: minCasts = data?.min_spell_casts ?? 0
   // A ratio over too few rolls is noise, so it stays off the bars — the Numbers
@@ -46,11 +60,15 @@
 
   // Each chart scales to its own busiest bar, but never tighter than the average
   // mark, or a run of below-average rows would push the reference off the track.
-  $: avgAttack = data?.overall.attack_rate ?? null
-  $: avgCast = data?.overall.cast_rate ?? null
-  $: creatureMax = Math.max(0.0001, ...shownCreatures.map((r) => r.rate ?? 0), avgAttack ?? 0)
-  $: spellMax = Math.max(0.0001, ...shownSpells.map((r) => r.rate ?? 0), avgCast ?? 0)
-  $: hasLow = creatures.some((r) => r.low_crits > 0) || spells.some((r) => r.low_only > 0)
+  // Charms stay in the scale when they are off, so bars only shrink by their share.
+  $: all = data?.overall
+  $: lowAttacks = withCharms ? 0 : allCreatures.reduce((t, r) => t + r.low_crits, 0)
+  $: lowCasts = withCharms ? 0 : allSpells.reduce((t, r) => t + r.low_only, 0)
+  $: avgAttack = all?.attacks ? (all.attack_crits - lowAttacks) / all.attacks : null
+  $: avgCast = all?.casts ? (all.cast_crits - lowCasts) / all.casts : null
+  $: creatureMax = Math.max(0.0001, ...allCreatures.filter((r) => r.enough).map((r) => r.rate ?? 0), all?.attack_rate ?? 0)
+  $: spellMax = Math.max(0.0001, ...allSpells.filter((r) => r.enough).map((r) => r.rate ?? 0), all?.cast_rate ?? 0)
+  $: hasLow = allCreatures.some((r) => r.low_crits > 0) || allSpells.some((r) => r.low_only > 0)
 
   const width = (v: number | null, max: number) =>
     `${Math.min(100, ((v ?? 0) / max) * 100)}%`
@@ -109,6 +127,11 @@
       {#if avgCast !== null}
         <span class="avg-note">{pct(avgCast)} of casts crit</span>
       {/if}
+      {#if hasLow}
+        <label class="toggle" title="Count the crits caused by the Low Blow charm">
+          <input type="checkbox" bind:checked={withCharms} /> Charm procs
+        </label>
+      {/if}
       <button class="btn ghost small" on:click={() => (asTable = !asTable)}>
         {asTable ? 'Chart' : 'Numbers'}
       </button>
@@ -128,7 +151,7 @@
           <tr>
             <th>creature</th><th class="num">attacks</th><th class="num">hits</th>
             <th class="num">crit attacks</th>
-            <th class="num">low blow</th><th class="num">rate</th>
+            {#if withCharms}<th class="num">low blow</th>{/if}<th class="num">rate</th>
           </tr>
         </thead>
         <tbody>
@@ -138,7 +161,7 @@
               <td class="num">{n(r.attacks)}</td>
               <td class="num dim">{n(r.hits)}</td>
               <td class="num">{n(r.crits)}</td>
-              <td class="num dim">{r.low_crits ? n(r.low_crits) : '—'}</td>
+              {#if withCharms}<td class="num dim">{r.low_crits ? n(r.low_crits) : '—'}</td>{/if}
               <td class="num">{pct(r.rate)}</td>
             </tr>
           {/each}
@@ -149,7 +172,7 @@
         <thead>
           <tr>
             <th>spell</th><th class="num">casts</th><th class="num">hits</th>
-            <th class="num">crit casts</th><th class="num">low blow</th>
+            <th class="num">crit casts</th>{#if withCharms}<th class="num">low blow</th>{/if}
             <th class="num">rate</th>
           </tr>
         </thead>
@@ -160,7 +183,7 @@
               <td class="num">{n(r.casts)}</td>
               <td class="num dim">{n(r.hits)}</td>
               <td class="num">{n(r.crits)}</td>
-              <td class="num dim">{r.low_only ? n(r.low_only) : '—'}</td>
+              {#if withCharms}<td class="num dim">{r.low_only ? n(r.low_only) : '—'}</td>{/if}
               <td class="num">{pct(r.rate)}</td>
             </tr>
           {/each}
@@ -272,7 +295,7 @@
   {#if !loading && !error && !asTable && (creatures.length || spells.length)}
     <div class="legend">
       <span class="key dot-base">Base crit</span>
-      {#if hasLow}<span class="key dot-low">Low Blow</span>{/if}
+      {#if hasLow && withCharms}<span class="key dot-low">Low Blow</span>{/if}
       <span class="key tick-key">Hunt average</span>
     </div>
   {/if}
@@ -308,6 +331,8 @@
     font-family: var(--mono, monospace); font-size: 0.7rem; color: var(--text3);
     font-variant-numeric: tabular-nums;
   }
+  .toggle { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; color: var(--text2); cursor: pointer; }
+  .toggle input { margin: 0; accent-color: var(--amber); cursor: pointer; }
   h2 { font-size: 0.95rem; margin: 0; font-weight: 600; }
   .btn {
     background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px;
