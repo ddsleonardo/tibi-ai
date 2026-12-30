@@ -2592,5 +2592,95 @@
     "auto_generated": false,
     "left_pad": 1,
     "right_pad": 1
+  },
+  "tunnel": {
+    "file": "words/tunnel.png",
+    "width": 41,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "tyrant": {
+    "file": "words/tyrant.png",
+    "width": 41,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "flash": {
+    "file": "words/flash.png",
+    "width": 32,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "cave devourer": {
+    "file": "words/cave_devourer.png",
+    "width": 95,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "bomb": {
+    "file": "words/bomb.png",
+    "width": 35,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "nose": {
+    "file": "words/nose.png",
+    "width": 30,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "ogre": {
+    "file": "words/ogre.png",
+    "width": 29,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "undead": {
+    "file": "words/undead.png",
+    "width": 47,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "two-headed": {
+    "file": "words/two-headed.png",
+    "width": 77,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
+  },
+  "bone": {
+    "file": "words/bone.png",
+    "width": 31,
+    "height": 11,
+    "source": "ocr_sample",
+    "auto_generated": false,
+    "left_pad": 1,
+    "right_pad": 1
   }
 }
