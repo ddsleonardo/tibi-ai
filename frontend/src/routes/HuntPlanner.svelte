@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import CharmPlanner from '../lib/CharmPlanner.svelte'
   import { api, type HuntingPlace, type HuntPreset } from '../lib/api'
   import {
     analyzeElements, getMod, ELEMENTS,
@@ -31,6 +32,7 @@
   let presetName  = ''
   let saving      = false
 
+  $: mix = selection.map(s => ({ name: s.creature.name, count: s.proportion }))
   $: analysis = analyzeElements(selection)
   // Element column order follows the summary table (best-first).
   $: orderedElements = analysis.length ? analysis.map(r => r.element) : [...ELEMENTS]
@@ -64,7 +66,7 @@
       presets = await api.saveHuntPreset({
         name,
         hunting_place: placeQuery.trim() || null,
-        creatures: selection.map(s => ({ name: s.creature.name, count: s.proportion })),
+        creatures: mix,
       })
       presetName = name
     } catch (e) {
@@ -148,7 +150,8 @@
     <h2 class="hp-title">Hunt Planner</h2>
     <p class="hp-sub">
       Add the creatures you expect to hunt and set their relative proportion. The planner shows
-      which elements deal the most damage across your selection.
+      which elements deal the most damage across your selection, and which creature each of your
+      charms belongs on.
     </p>
   </div>
 
@@ -311,6 +314,8 @@
         </table>
       </div>
     </div>
+
+    <CharmPlanner {mix} />
   {/if}
 </div>
 

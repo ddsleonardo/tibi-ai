@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { api, type CharmPlanData, type CharmPlanRow, type CharmSettings } from './api'
+  import { onDestroy, onMount } from 'svelte'
+  import { api, type CharmPlanData, type CharmPlanRow, type CharmSettings, type HuntPresetCreature } from './api'
   import CreatureSprite from './CreatureSprite.svelte'
 
-  export let name: string
-  export let player: string
+  /** The hunt being planned: its creatures, weighed by kills. */
+  export let mix: HuntPresetCreature[]
 
   const GROUPS = [
     { title: 'Major', charms: ['low blow', 'savage blow', 'overpower', 'overflux', 'carnage', 'parry', 'dodge',
@@ -17,34 +17,67 @@
     { key: 'max_mana', label: 'Max mana' },
   ] as const
 
+  let characters: string[] | null = null
+  let player = ''
   let settings: CharmSettings | null = null
   let plan: CharmPlanData | null = null
   let error = ''
   let editing = false
   let asTable = false
+  let asked = 0   // only the latest plan asked for is shown; typing a count asks several
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
   onMount(async () => {
     try {
-      settings = await api.charms(player)
-      editing = !Object.keys(settings.tiers).length
-      plan = await api.charmPlan(name, player)
+      characters = await api.charmCharacters()
+      if (characters.length) await pick(characters[0])
     } catch (e) {
       error = message(e)
     }
   })
 
+  async function pick(who: string) {
+    player = who
+    asked++   // drop an answer still on its way for someone else
+    settings = plan = null
+    try {
+      const loaded = await api.charms(who)
+      if (who !== player) return
+      settings = loaded
+      editing = !Object.keys(loaded.tiers).length
+      error = ''
+    } catch (e) {
+      error = message(e)
+    }
+  }
+
+  let timer: ReturnType<typeof setTimeout>
+  onDestroy(() => clearTimeout(timer))
+  function replan(who: string, creatures: HuntPresetCreature[]) {
+    clearTimeout(timer)
+    const id = ++asked
+    timer = setTimeout(async () => {
+      try {
+        const answer = await api.charmPlan(who, creatures)
+        if (id !== asked) return
+        plan = answer
+        error = ''
+      } catch (e) {
+        if (id === asked) error = message(e)
+      }
+    }, 250)
+  }
+  $: if (settings) replan(player, mix)
+
   // One save at a time, so quick clicks cannot land out of order.
   let saving = Promise.resolve()
   function save() {
-    const body = settings!
+    const who = player, body = settings!
     saving = saving.then(async () => {
-      if (body !== settings) return   // a newer change is queued behind this one
       try {
-        await api.putCharms(player, body)
-        plan = await api.charmPlan(name, player)
-        error = ''
+        await api.putCharms(who, body)
+        if (body === settings) replan(who, mix)
       } catch (e) {
         error = message(e)
       }
@@ -70,6 +103,7 @@
   $: byCreature = creatures
     .map((c) => ({ ...c, charms: placed.filter((r) => r.creature === c.name) }))
     .filter((c) => c.charms.length)
+  $: sized = creatures.filter((c) => !c.recordings).map((c) => c.name)
   $: gain = placed.filter((r) => r.unit === 'damage').reduce((t, r) => t + (r.value ?? 0), 0)
 
   const title = (s: string) => s.replace(/(^| )[a-z]/g, (c) => c.toUpperCase())
@@ -79,20 +113,13 @@
     return Math.round(x).toLocaleString()
   }
 
-  /** Where the charm was during the hunt, when that is not where it should be. */
-  function before(r: CharmPlanRow): string {
-    const elsewhere = r.used_on.filter((c) => c !== r.creature)
-    if (elsewhere.length) return `was on ${elsewhere.map((c) => c in r.values ? `${c} (${compact(r.values[c])})` : c).join(', ')}`
-    return r.used_on.length ? 'already there' : ''
-  }
-
   function whyNot(r: CharmPlanRow): string {
     if (Object.keys(r.values).length) {
       return Object.values(r.values).some((v) => v > 0) ? 'no creature left' : 'nothing to gain here'
     }
     if (r.charm === 'overpower' && !settings?.max_hp) return 'needs your max HP'
     if (r.charm === 'overflux' && !settings?.max_mana) return 'needs your max mana'
-    return 'creature stats unknown'
+    return 'no data on these creatures'
   }
 </script>
 
@@ -100,10 +127,17 @@
   <div class="head">
     <h2>Charm planner</h2>
     <div class="tools">
+      {#if characters && characters.length > 1}
+        <select aria-label="Character" value={player} on:change={(e) => pick(e.currentTarget.value)}>
+          {#each characters as c (c)}<option>{c}</option>{/each}
+        </select>
+      {/if}
       {#if rows.length}
         <button class="btn" on:click={() => (asTable = !asTable)}>{asTable ? 'Plan' : 'Numbers'}</button>
       {/if}
-      <button class="btn" aria-expanded={editing} on:click={() => (editing = !editing)}>My charms</button>
+      {#if settings}
+        <button class="btn" aria-expanded={editing} on:click={() => (editing = !editing)}>My charms</button>
+      {/if}
     </div>
   </div>
 
@@ -138,12 +172,12 @@
     </div>
   {/if}
 
-  {#if !plan}
+  {#if characters && !characters.length}
+    <div class="state">Analyse a recording first: the planner learns how your hunts go from it.</div>
+  {:else if !plan}
     {#if !error}<div class="state">Loading charm plan…</div>{/if}
-  {:else if !plan.ready}
-    <div class="state err">{plan.reason ?? 'No data.'}</div>
   {:else if !creatures.length}
-    <div class="state">Too few attacks in this hunt to plan for.</div>
+    <div class="state">No recording or HP to go by for these creatures.</div>
   {:else if !rows.length}
     <div class="state">Pick the charms you have unlocked.</div>
   {:else if asTable}
@@ -176,7 +210,6 @@
               <div class="pick-row">
                 <strong class:minor={r.kind === 'minor'}>{title(r.charm)}</strong>
                 <span class="value">+{compact(r.value ?? 0)} {r.unit}</span>
-                <span class="dim">{before(r)}</span>
               </div>
             {/each}
           </div>
@@ -184,25 +217,29 @@
       {/each}
     </ul>
     {#if gain > 0}
-      <p class="note">Together about +{compact(gain)} damage over this hunt, next to the {compact(plan.damage)} you dealt.</p>
+      <p class="note">Together about +{compact(gain)} damage, {(100 * gain / plan.damage).toFixed(1)}% on top of the {compact(plan.damage)} you would deal.</p>
     {/if}
     {#if spare.length}
       <p class="note">Not placed: {spare.map((r) => `${title(r.charm)} (${whyNot(r)})`).join(', ')}.</p>
     {/if}
   {/if}
 
-  {#if rows.length && creatures.length}
+  {#if plan && rows.length && creatures.length}
     <p class="note fine">
-      Estimates from this hunt's attacks, crits and kills. Parry reads low, because it reflects damage before your
-      protections. Carnage counts one neighbour per trigger. Leech ignores any area-spell reduction.
+      Per {plan.per_kills.toLocaleString()} kills of this mix, from {player}'s latest recordings of each creature.
+      {#if sized.length}Never recorded, so estimated from HP: {sized.join(', ')}.{/if}
+      {#if plan.unknown.length}Left out, nothing to go by: {plan.unknown.join(', ')}.{/if}
+      Parry reads low, because it reflects damage before your protections. Carnage counts one neighbour per trigger.
+      Leech ignores any area-spell reduction.
     </p>
   {/if}
 </div>
 
 <style>
-  .card { max-width: 900px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.1rem 1.15rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.1rem 1.15rem; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.9rem; }
-  .tools { display: flex; gap: 0.4rem; }
+  .tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+  select { background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; color: var(--text); font-size: 0.72rem; padding: 0.25rem 0.4rem; }
   h2 { font-size: 0.95rem; margin: 0; font-weight: 600; }
   h3 { font-size: 0.75rem; margin: 0 0 0.4rem; font-weight: 600; color: var(--text2); }
   .btn { background: transparent; border: 1px solid var(--border2); border-radius: 6px; color: var(--text2); cursor: pointer; font-size: 0.72rem; padding: 0.25rem 0.55rem; }

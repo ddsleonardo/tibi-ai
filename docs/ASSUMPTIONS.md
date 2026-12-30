@@ -442,9 +442,13 @@ character's crit rate.
 directly follow each other in the server log (`log_pos` in `damage_taken.csv`).
 Any other message in between, a new video frame or a new game second splits them.
 
-**67. A charm's worth is its expected gain over the hunt, by TibiaWiki's formulas.**
-`webui/charm_planner.py`. Rolls are counted as in the charm rates; crit chance and
-crit bonus are measured from the hunt, with Low Blow and Savage Blow taken out. A
+**67. A charm's worth in a planned hunt is priced from the character's recordings.**
+`webui/charm_planner.py`. Attacks, damage and damage taken per kill are averaged over
+the three latest recordings of each creature, then scaled to 1,000 kills of the
+planned mix. A creature never recorded gets the character's usual attacks and damage
+per HP; what it deals is left unknown. Kills are the whole party's, so the figures
+carry the party size of those recordings. Effects are TibiaWiki's formulas; crit
+chance and crit bonus are measured, with Low Blow and Savage Blow taken out. A
 creature holds one major and one minor charm. Damage charms are placed first and
 Dodge takes what is left. Parry reads low (it reflects damage before the player's
 protections), Carnage is counted as hitting one neighbour per trigger, and leech

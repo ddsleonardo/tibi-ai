@@ -1,10 +1,12 @@
 """
-Which charm to put on which creature, judged on one analysed hunt.
+Which charm to put on which creature of a hunt that is being planned.
 
-Every unlocked charm is priced on every creature the player fought: what it
-would have been expected to add had it been set there for the whole hunt. The
-charms are then spread over the creatures so that the total is highest. A
-creature holds one major and one minor charm, and a charm sits on one creature.
+Every unlocked charm is priced on every creature of the hunt: what it is
+expected to add per ``PER_KILLS`` kills of that mix. How a kill of each creature
+goes (attacks, damage, damage taken) is the character's own average over their
+latest recordings of it. The charms are then spread over the creatures so that
+the total is highest. A creature holds one major and one minor charm, and a
+charm sits on one creature.
 
 Chances and effects are TibiaWiki's (https://tibiawiki.dev/api/charms?expand=true).
 """
@@ -12,12 +14,14 @@ Chances and effects are TibiaWiki's (https://tibiawiki.dev/api/charms?expand=tru
 from __future__ import annotations
 
 import json
+from collections import Counter
+from datetime import datetime
 
 import pandas as pd
 
 from tibiai import paths
 from tibiai.core import db
-from tibiai.webui import report
+from tibiai.webui import report, videos_meta
 
 # The element each elemental charm deals.
 ELEMENTAL = {
@@ -42,11 +46,15 @@ UNITS = {"dodge": "damage avoided", "vampiric embrace": "HP leeched",
          "void's call": "mana leeched", "void inversion": "mana drain turned",
          "gut": "gold"}
 
-# Fewer attacks than this and the creature is a passer-by, not worth a charm.
+# The plan's figures are for this many kills, shared out by the hunt's mix.
+PER_KILLS = 1000
+# Recordings averaged per creature, newest first: older ones are a weaker character.
+RECENT = 3
+# Fewer attacks than this and a recording says little about the creature.
 MIN_ATTACKS = 20
 # Crits needed on one spell and creature before their size is trusted.
 MIN_CRITS = 5
-# The game's own crit bonus, for a hunt with too few crits to measure one.
+# The game's own crit bonus, for recordings with too few crits to measure one.
 DEFAULT_CRIT_BONUS = 0.5
 _PRODUCT_CLASS = "Plants, Animal Products, Food and Drink"
 
@@ -112,7 +120,7 @@ def _products_value(stem: str) -> dict[str, float]:
     }
 
 
-def _facts(df: pd.DataFrame, creatures: dict[str, dict]) -> tuple[dict[str, dict], dict]:
+def _facts(df: pd.DataFrame) -> tuple[dict[str, dict], dict]:
     """What the hunt says about each creature, and about the player's crits.
 
     ``base`` is the damage dealt to the creature with every crit bonus taken
@@ -144,6 +152,7 @@ def _facts(df: pd.DataFrame, creatures: dict[str, dict]) -> tuple[dict[str, dict
     base = (hits["amount"] / scale).groupby(hits["creature"]).sum()
 
     kills = df[df["killed"]].groupby("creature").size()
+    damage = df.groupby("creature")["amount"].sum()
     # A proc that kills swallows the log line of the hit it came from.
     lost = df[proc & df["killed"]].groupby("creature").size()
 
@@ -152,9 +161,8 @@ def _facts(df: pd.DataFrame, creatures: dict[str, dict]) -> tuple[dict[str, dict
         out[str(name)] = {
             "attacks": int(n + lost.get(name, 0)),
             "kills":   int(kills.get(name, 0)),
-            "damage":  int(df.loc[df["creature"] == name, "amount"].sum()),
+            "damage":  int(damage[name]),
             "base":    float(base[name]),
-            "wiki":    creatures.get(str(name).lower(), {}),
         }
     return out, crit
 
@@ -191,7 +199,7 @@ def _value(charm: str, tier: int, f: dict, crit: dict, settings: dict,
         return crit["rate"] * strength * f["base"]
     amount = {"dodge": "taken", "parry": "taken", "vampiric embrace": "damage",
               "void's call": "damage", "void inversion": "drained", "gut": "products"}[charm]
-    return strength * f[amount]
+    return None if f[amount] is None else strength * f[amount]
 
 
 def assign(values: dict[str, dict[str, float]]) -> dict[str, str]:
@@ -217,45 +225,142 @@ def assign(values: dict[str, dict[str, float]]) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
+# What a kill looks like, from the character's recordings
+# ---------------------------------------------------------------------------
+
+def _recorded_at(hunt: dict) -> datetime:
+    try:
+        return videos_meta.recorded_at(hunt["stem"])
+    except OSError:   # no date in the name, and the video file is not there to ask
+        return datetime.min
+
+
+def _recordings(conn) -> list[dict]:
+    """Every hunt in the DB, newest first, with who fought what in it."""
+    hunts = {r["id"]: {"id": r["id"], "stem": r["stem"], "hits": {}}
+             for r in conn.execute("SELECT id, stem FROM videos")}
+    disp = {i: report._player_display_map(h["stem"]) for i, h in hunts.items()}
+    for r in conn.execute("SELECT video_id, player, creature, COUNT(*) AS n FROM damage "
+                          "WHERE player IS NOT NULL AND creature IS NOT NULL "
+                          "GROUP BY video_id, player, creature"):
+        who = disp[r["video_id"]].get(r["player"], r["player"])
+        hunts[r["video_id"]]["hits"].setdefault(who, {})[r["creature"]] = r["n"]
+    return sorted((h for h in hunts.values() if h["hits"]), key=_recorded_at, reverse=True)
+
+
+def characters() -> list[str]:
+    """Who can be planned for: everyone recorded, most recordings first."""
+    conn = db.connect()
+    try:
+        seen = Counter(who for h in _recordings(conn) for who in h["hits"])
+    finally:
+        conn.close()
+    return [who for who, _ in seen.most_common()]
+
+
+def _measure(conn, hunt: dict, player: str, gut: bool) -> tuple[dict[str, dict], dict]:
+    """``_facts`` for one recording, plus what the creatures did in return."""
+    disp = report._player_display_map(hunt["stem"])
+
+    def mine(df: pd.DataFrame) -> pd.DataFrame:
+        return df[df["player"].map(lambda p: disp.get(p, p)) == player]
+
+    damage = db.load_damage(conn, hunt["id"])
+    facts, crit = _facts(mine(damage))
+    # Everyone's kills: a hunt's mix counts what died, whoever killed it.
+    died = damage[report._as_bool(damage["kill"])].groupby("creature").size()
+    taken = mine(db.load_damage_taken(conn, hunt["id"])).groupby("creature")["amount"].sum()
+    drained = mine(db.load_mana_drain(conn, hunt["id"])).groupby("creature")["amount"].sum()
+    products = _products_value(hunt["stem"]) if gut else {}
+    for name, f in facts.items():
+        f |= {"died": int(died.get(name, 0)), "taken": int(taken.get(name, 0)),
+              "drained": int(drained.get(name, 0)), "products": products.get(name, 0)}
+    return facts, crit
+
+
+def _per_kill(player: str, wanted: list[dict], gut: bool) -> tuple[dict[str, dict], dict]:
+    """{creature: its facts for one kill} for the wiki records in ``wanted``.
+
+    A creature the character has no recording of is sized by its HP, at the
+    attacks and damage per HP of their latest hunts. What it would deal, drain
+    or drop stays unknown (None).
+    """
+    conn = db.connect()
+    try:
+        hunts = [h for h in _recordings(conn) if player in h["hits"]]
+        measured: dict[int, tuple[dict[str, dict], dict]] = {}
+
+        def facts_of(hunt: dict) -> dict[str, dict]:
+            if hunt["id"] not in measured:
+                measured[hunt["id"]] = _measure(conn, hunt, player, gut)
+            return measured[hunt["id"]][0]
+
+        out = {}
+        for c in wanted:
+            used = []
+            for h in hunts:
+                name = next((n for n in h["hits"][player] if n.lower() == c["name"].lower()), None)
+                if name is None or h["hits"][player][name] < MIN_ATTACKS or len(used) == RECENT:
+                    continue
+                f = facts_of(h).get(name)
+                if f and f["attacks"] >= MIN_ATTACKS and f["died"]:
+                    used.append(f)
+            if used:
+                died = sum(f["died"] for f in used)
+                out[c["name"]] = {k: sum(f[k] for f in used) / died for k in used[0]}
+                out[c["name"]]["recordings"] = len(used)
+
+        if len(out) < len(wanted):
+            hp = {c["name"].lower(): c["hp"] for c in _wiki() if c.get("hp")}
+            seen = [(f, hp[n.lower()]) for h in hunts[:RECENT] for n, f in facts_of(h).items()
+                    if f["died"] and n.lower() in hp]
+            total = sum(f["died"] * h for f, h in seen)
+            for c in wanted:
+                if c["name"] not in out and c.get("hp") and total:
+                    out[c["name"]] = {
+                        k: sum(f[k] for f, _ in seen) / total * c["hp"]
+                        for k in ("attacks", "damage", "base")
+                    } | {"kills": sum(f["kills"] for f, _ in seen) / sum(f["died"] for f, _ in seen),
+                         "taken": None, "drained": None, "products": None, "recordings": 0}
+    finally:
+        conn.close()
+
+    crits = [(sum(f["attacks"] for f in facts.values()), crit) for facts, crit in measured.values()]
+    n = sum(w for w, _ in crits)
+    crit = {k: sum(w * c[k] for w, c in crits) / n for k in ("rate", "bonus")} if n else {}
+    return out, crit
+
+
+def _wiki() -> list[dict]:
+    return json.loads(paths.CREATURES_JSON.read_text()) if paths.CREATURES_JSON.exists() else []
+
+
+# ---------------------------------------------------------------------------
 # The plan
 # ---------------------------------------------------------------------------
 
-def build_plan(stem: str, player: str) -> dict:
-    """The charms ``player`` should have used in this hunt, and what each is worth.
+def build_plan(player: str, mix: dict[str, float]) -> dict:
+    """The charms ``player`` should set for a hunt of ``mix`` ({creature: kills}).
 
     Damage charms are placed first, for the most damage. Dodge saves damage
     instead of dealing it, so it takes the best creature left. Minor charms each
     count in their own unit, so they are placed to lose the smallest share of
     what each could do on its best creature.
     """
-    conn = db.connect()
-    try:
-        vid = db.video_id_for(conn, stem)
-        if vid is None:
-            return {"ready": False, "reason": "no data for this video in the DB"}
-        frames = {"damage": db.load_damage(conn, vid), "taken": db.load_damage_taken(conn, vid),
-                  "drained": db.load_mana_drain(conn, vid)}
-    finally:
-        conn.close()
-
-    disp = report._player_display_map(stem)
-    mine = {k: d[d["player"].map(lambda p: disp.get(p, p)) == player] for k, d in frames.items()}
     settings = load_settings(player)
     tiers = {c: t for c, t in settings["tiers"].items() if c in CHARMS}
 
-    wiki = {}
-    if paths.CREATURES_JSON.exists():
-        wiki = {c["name"].lower(): c for c in json.loads(paths.CREATURES_JSON.read_text())}
-    facts, crit = _facts(mine["damage"], wiki) if len(mine["damage"]) else ({}, {})
-    facts = {n: f for n, f in facts.items() if f["attacks"] >= MIN_ATTACKS}
-
-    products = _products_value(stem) if "gut" in tiers else {}
-    for key in ("taken", "drained"):
-        totals = mine[key].groupby("creature")["amount"].sum()
-        for name, f in facts.items():
-            f[key] = int(totals.get(name, 0))
-    for name, f in facts.items():
-        f["products"] = products.get(name, 0)
+    share = {name.lower(): n for name, n in mix.items() if n > 0}
+    wanted = [c for c in _wiki() if c["name"].lower() in share]
+    facts, crit = _per_kill(player, wanted, "gut" in tiers) if wanted else ({}, {})
+    total = sum(share.values())
+    for c in wanted:
+        if f := facts.get(c["name"]):
+            kills = PER_KILLS * share[c["name"].lower()] / total
+            for key, v in f.items():
+                if key != "recordings" and v is not None:
+                    f[key] = v * kills
+            f["wiki"] = c
 
     # Carnage hits whatever stands next to the kill, so its resistance is the
     # hunt's average one, not the dead creature's.
@@ -276,14 +381,6 @@ def build_plan(stem: str, player: str) -> dict:
     minor = {c: v for c, v in values.items() if c in MINOR and max(v.values(), default=0) > 0}
     plan |= assign({c: {n: x / max(v.values()) for n, x in v.items()} for c, v in minor.items()})
 
-    used: dict[str, list[str]] = {}
-    tagged = mine["damage"][["creature", "charms"]].dropna().drop_duplicates()
-    for creature, cell in tagged.itertuples(index=False):
-        for charm in report._split_charms(cell):
-            on = used.setdefault(charm.removesuffix(" charm"), [])
-            if creature not in on:
-                on.append(creature)
-
     rows = [{
         "charm":    charm,
         "kind":     "major" if charm in MAJOR else "minor",
@@ -291,16 +388,15 @@ def build_plan(stem: str, player: str) -> dict:
         "unit":     UNITS.get(charm, "damage"),
         "creature": plan.get(charm),
         "value":    values[charm].get(plan.get(charm)),
-        "used_on":  used.get(charm, []),
         "values":   values[charm],
     } for charm, tier in tiers.items()]
     rows.sort(key=lambda r: (r["kind"], r["unit"] != "damage", -(r["value"] or 0)))
 
     return {
-        "ready": True,
-        "crit": crit or None,
-        "damage": int(mine["damage"]["amount"].sum()),
-        "creatures": [{"name": n, "attacks": f["attacks"], "kills": f["kills"], "damage": f["damage"]}
+        "per_kills": PER_KILLS,
+        "damage": sum(f["damage"] for f in facts.values()),
+        "creatures": [{"name": n, "recordings": f["recordings"]}
                       for n, f in sorted(facts.items(), key=lambda kv: -kv[1]["damage"])],
+        "unknown": [name for name in mix if name.lower() not in {n.lower() for n in facts}],
         "rows": rows,
     }

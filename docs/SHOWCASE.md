@@ -100,10 +100,6 @@ Here Zap was set on Hellflayers. It had 1,859 chances and triggered 186 times,
 which is 10.01% against the 10% of its second tier, and it added 146,417 damage.
 The **Numbers** button shows this for every charm.
 
-**Charm planner**, per player: set the charms you have unlocked once, and every hunt
-shows which creature each one belongs on, what it is expected to add, and where it
-was during the hunt.
-
 The report also charts how often each spell was cast, damage taken, creature
 healing and mana drain.
 
@@ -129,6 +125,10 @@ for more. In this prison, 217 Demon Outcasts outweigh 6 Juggernauts, and holy co
 out best. A hunt you have already recorded can fill in the numbers from its kills.
 
 ![Hunt Planner ranking holy as the best element against six creatures in uneven numbers](images/ui-hunt-planner.png)
+
+Below that is the **charm planner**. Set the charms you have unlocked once, and it
+shows which creature of the mix each one belongs on and what it is expected to add,
+going by your latest recordings of those creatures.
 
 One tab is not shown: **Build**, on each recording, holds the character's level,
 weapon and perks for that hunt.

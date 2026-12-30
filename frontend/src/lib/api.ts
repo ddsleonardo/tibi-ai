@@ -364,17 +364,15 @@ export interface CharmPlanRow {
   tier: number
   unit: string
   creature: string | null            // null when no creature is left for it
-  value: number | null               // expected gain there over the whole hunt
-  used_on: string[]                  // where the log shows it during the hunt
+  value: number | null               // expected gain there per `per_kills` kills of the mix
   values: Record<string, number>     // expected gain on every creature
 }
 
 export interface CharmPlanData {
-  ready: boolean
-  reason?: string
-  crit: { rate: number; bonus: number } | null
-  damage: number
-  creatures: { name: string; attacks: number; kills: number; damage: number }[]
+  per_kills: number
+  damage: number                     // what the character deals in that many kills
+  creatures: { name: string; recordings: number }[]   // 0 recordings: sized by its HP
+  unknown: string[]                  // no recording and no HP to go by
   rows: CharmPlanRow[]
 }
 
@@ -567,8 +565,9 @@ export const api = {
   charms: (player: string) => request<CharmSettings>(`/charms/${encodeURIComponent(player)}`),
   putCharms: (player: string, body: CharmSettings) =>
     request<CharmSettings>(`/charms/${encodeURIComponent(player)}`, json('PUT', body)),
-  charmPlan: (name: string, player: string) =>
-    request<CharmPlanData>(`/videos/${encodeURIComponent(name)}/charm-plan?player=${encodeURIComponent(player)}`),
+  charmCharacters: () => request<string[]>('/charms'),
+  charmPlan: (player: string, creatures: HuntPresetCreature[]) =>
+    request<CharmPlanData>('/charm-plan', json('POST', { player, creatures })),
   critRates: (name: string, player?: string) =>
     request<CritRatesData>(`/videos/${encodeURIComponent(name)}/crit-rates`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),

@@ -5,7 +5,6 @@
   import SpellUsageChart from './SpellUsageChart.svelte'
   import CastIntervals from './CastIntervals.svelte'
   import CharmChart from './CharmChart.svelte'
-  import CharmPlanner from './CharmPlanner.svelte'
   import DamageSpread from './DamageSpread.svelte'
   import CritRates from './CritRates.svelte'
   import CreatureHealing from './CreatureHealing.svelte'
@@ -389,7 +388,6 @@
         <DamageSpread {name} player={activePlayer.name} />
         <CritRates {name} player={activePlayer.name} />
         <CharmChart {name} player={activePlayer.name} />
-        {#key activePlayer.name}<CharmPlanner {name} player={activePlayer.name} />{/key}
         <DamageTaken {name} player={activePlayer.name} />
       </section>
     {:else}

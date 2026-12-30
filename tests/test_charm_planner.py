@@ -32,11 +32,17 @@ def plan(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "CREATURES_JSON", creatures)
 
     def _plan(rows, tiers, taken=(), **stats):
-        db.ingest_damage("hunt", pd.DataFrame(rows))
+        """Plan the very mix that was recorded, so the figures are the hunt's own."""
+        # One kill each, of someone else's, so that attacks per kill are known.
+        names = sorted({r["creature"] for r in rows})
+        died = [hit(9000 + i, n, player="Ann", kill=True) for i, n in enumerate(names)]
+        db.ingest_damage("hunt", pd.DataFrame(rows + died))
         if taken:
             db.ingest_damage_taken("hunt", pd.DataFrame(taken))
         cp.save_settings("you", {"tiers": tiers, **stats})
-        out = cp.build_plan("hunt", "you")
+        kills = {n: sum(r["kill"] for r in rows + died if r["creature"] == n) for n in names}
+        monkeypatch.setattr(cp, "PER_KILLS", sum(kills.values()))
+        out = cp.build_plan("you", kills)
         json.dumps(out)   # it is served as JSON
         return {r["charm"]: r for r in out["rows"]}
     return _plan
@@ -85,7 +91,6 @@ def test_crit_charms_already_in_use_do_not_feed_themselves(plan):
     rows = plan(TROLLS[:50] + crits + low + ogres + savage, {"savage blow": 2})
     # Both creatures took a base of 100 x 100, with 50 own crits in 200 attacks.
     assert rows["savage blow"]["values"] == pytest.approx({"Troll": 1000, "Ogre": 1000})
-    assert rows["savage blow"]["used_on"] == ["Ogre"]
 
 
 def test_procs_and_reflection_are_not_attacks(plan):
@@ -121,3 +126,54 @@ def test_settings_are_kept_per_character(plan):
     cp.save_settings("Bob", {"tiers": {"gut": 1}})
     assert cp.load_settings("ann")["tiers"] == {"zap": 3}
     assert cp.load_settings("nobody") == {"tiers": {}, "level": None, "max_hp": None, "max_mana": None}
+
+
+def ingest(stem, *rows):
+    db.ingest_damage(stem, pd.DataFrame([r for part in rows for r in part]))
+
+
+def fight(creature, attacks, kills, **extra):
+    """``attacks`` hits on a creature, the last ``kills`` of them deadly."""
+    return [hit(i, creature, kill=i >= attacks - kills, **extra) for i in range(attacks)]
+
+
+def enflame(mix):
+    return cp.build_plan("you", mix)["rows"][0]["values"]
+
+
+def test_the_mix_decides_the_kills(plan):
+    ingest("hunt", fight("Troll", 100, 10), [hit(500 + i, "Ogre", kill=i >= 60) for i in range(80)])
+    cp.save_settings("you", {"tiers": {"enflame": 2}})
+    # 10 attacks a troll and 4 an ogre, at 10% for 55 and 50.
+    assert enflame({"Troll": 3, "ogre": 1}) == pytest.approx({"Troll": 750 * 55, "Ogre": 250 * 4 * 5})
+
+
+def test_only_the_latest_recordings_count(plan):
+    ingest("2026-01-01_10-00-00", fight("Troll", 1000, 10))
+    for day in (2, 3, 4):
+        ingest(f"2026-01-0{day}_10-00-00", fight("Troll", 50, 10))
+    cp.save_settings("you", {"tiers": {"enflame": 2}})
+    assert enflame({"Troll": 1}) == pytest.approx({"Troll": 1000 * 5 * 5.5})
+
+
+def test_an_unrecorded_creature_is_sized_by_its_hp(plan):
+    ingest("hunt", fight("Troll", 100, 10))
+    cp.save_settings("you", {"tiers": {"enflame": 2, "dodge": 2}})
+    out = cp.build_plan("you", {"Ogre": 1, "Nobody": 1})
+    assert out["creatures"] == [{"name": "Ogre", "recordings": 0}]
+    assert out["unknown"] == ["Nobody"]
+    values = {r["charm"]: r["values"] for r in out["rows"]}
+    assert values["enflame"] == pytest.approx({"Ogre": 500 * 10 * 5})   # same HP as a troll
+    assert values["dodge"] == {}   # how hard it hits is not known
+
+
+def test_a_party_members_kills_count_towards_the_mix(plan):
+    ingest("hunt", fight("Troll", 100, 10), [hit(500 + i, player="Ann", kill=True) for i in range(10)])
+    cp.save_settings("you", {"tiers": {"enflame": 2}})
+    assert enflame({"Troll": 1}) == pytest.approx({"Troll": 1000 * 5 * 5.5})
+
+
+def test_nothing_recorded(plan):
+    db.connect().close()
+    assert cp.characters() == []
+    assert cp.build_plan("you", {"Troll": 1})["creatures"] == []
