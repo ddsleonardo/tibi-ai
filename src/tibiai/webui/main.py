@@ -27,12 +27,13 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from tibiai import paths
 from tibiai.tools import ocr_sample
 from tibiai.webui import (
     auto_process,
+    charm_planner,
     frame_skips,
     media,
     pipeline_state,
@@ -386,6 +387,34 @@ def get_charm_usage(name: str, player: str | None = None) -> dict:
     if videos_meta.get_video(name) is None:
         raise HTTPException(status_code=404, detail=f"video not found: {name}")
     return report.build_charm_usage(Path(name).stem, player=player)
+
+
+class CharmSettings(BaseModel):
+    tiers:    dict[str, Literal[1, 2, 3]] = {}
+    level:    int | None = Field(None, ge=1)
+    max_hp:   int | None = Field(None, ge=1)
+    max_mana: int | None = Field(None, ge=1)
+
+
+@app.get("/api/charms/{player}")
+def get_charms(player: str) -> dict:
+    """The charms a character has unlocked. They hold for every hunt."""
+    return charm_planner.load_settings(player)
+
+
+@app.put("/api/charms/{player}")
+def put_charms(player: str, body: CharmSettings) -> dict:
+    if unknown := sorted(set(body.tiers) - set(charm_planner.CHARMS)):
+        raise HTTPException(status_code=400, detail=f"unknown charm: {', '.join(unknown)}")
+    return charm_planner.save_settings(player, body.model_dump())
+
+
+@app.get("/api/videos/{name}/charm-plan")
+def get_charm_plan(name: str, player: str) -> dict:
+    """Which unlocked charm belongs on which creature of this hunt."""
+    if videos_meta.get_video(name) is None:
+        raise HTTPException(status_code=404, detail=f"video not found: {name}")
+    return charm_planner.build_plan(Path(name).stem, player)
 
 
 @app.get("/api/videos/{name}/crit-rates")

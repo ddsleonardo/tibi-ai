@@ -100,6 +100,10 @@ Here Zap was set on Hellflayers. It had 1,859 chances and triggered 186 times,
 which is 10.01% against the 10% of its second tier, and it added 146,417 damage.
 The **Numbers** button shows this for every charm.
 
+**Charm planner**, per player: set the charms you have unlocked once, and every hunt
+shows which creature each one belongs on, what it is expected to add, and where it
+was during the hunt.
+
 The report also charts how often each spell was cast, damage taken, creature
 healing and mana drain.
 

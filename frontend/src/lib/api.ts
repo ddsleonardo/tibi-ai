@@ -350,6 +350,34 @@ export interface CharmUsageData {
   totals: { triggers: number; damage: number }
 }
 
+/** The charms one character has unlocked, by lowercase name, with their tier. */
+export interface CharmSettings {
+  tiers: Record<string, number>
+  level: number | null
+  max_hp: number | null
+  max_mana: number | null
+}
+
+export interface CharmPlanRow {
+  charm: string
+  kind: 'major' | 'minor'
+  tier: number
+  unit: string
+  creature: string | null            // null when no creature is left for it
+  value: number | null               // expected gain there over the whole hunt
+  used_on: string[]                  // where the log shows it during the hunt
+  values: Record<string, number>     // expected gain on every creature
+}
+
+export interface CharmPlanData {
+  ready: boolean
+  reason?: string
+  crit: { rate: number; bonus: number } | null
+  damage: number
+  creatures: { name: string; attacks: number; kills: number; damage: number }[]
+  rows: CharmPlanRow[]
+}
+
 /** Crit ratio for one creature. A crit is rolled per attack, so the rolls are
  *  the attacks that landed on the creature — once each, however many of it the
  *  attack hit — not the individual damage instances. */
@@ -536,6 +564,11 @@ export const api = {
   charmUsage: (name: string, player?: string) =>
     request<CharmUsageData>(`/videos/${encodeURIComponent(name)}/charm-usage`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),
+  charms: (player: string) => request<CharmSettings>(`/charms/${encodeURIComponent(player)}`),
+  putCharms: (player: string, body: CharmSettings) =>
+    request<CharmSettings>(`/charms/${encodeURIComponent(player)}`, json('PUT', body)),
+  charmPlan: (name: string, player: string) =>
+    request<CharmPlanData>(`/videos/${encodeURIComponent(name)}/charm-plan?player=${encodeURIComponent(player)}`),
   critRates: (name: string, player?: string) =>
     request<CritRatesData>(`/videos/${encodeURIComponent(name)}/crit-rates`
       + (player ? `?player=${encodeURIComponent(player)}` : '')),

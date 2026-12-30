@@ -32,7 +32,7 @@ __all__ = [
     "BG_TEMPLATE", "PROFICIENCY_DIR", "CLOSE_BUTTON",
     "HEART_ICON", "IMBUEMENTS_DIR", "ITEM_SPRITES", "ITEMS_JSON", "CREATURES_JSON",
     "SPELLS_JSON", "HUNTING_PLACES_JSON", "DB_PATH", "VIDEOS_META",
-    "HUNT_PRESETS", "ITEM_VALUES", "GLOBAL_CALIBRATION", "ensure_data_roots",
+    "HUNT_PRESETS", "CHARMS", "ITEM_VALUES", "GLOBAL_CALIBRATION", "ensure_data_roots",
     "output_dir", "calibration_path",
 ]
 
@@ -73,6 +73,8 @@ HUNTING_PLACES_JSON = DATA_DIR / "hunting_places.json"
 DB_PATH            = OUTPUT_ROOT / "tibiai.db"
 VIDEOS_META        = OUTPUT_ROOT / "videos.json"
 HUNT_PRESETS       = OUTPUT_ROOT / "hunt_presets.json"
+# Charms each character has unlocked, for the charm planner.
+CHARMS             = OUTPUT_ROOT / "charms.json"
 # User-edited NPC unit prices, keyed by lowercased item name. Overrides what
 # data/items.json records, which is the wiki's number and sometimes wrong or
 # missing.
